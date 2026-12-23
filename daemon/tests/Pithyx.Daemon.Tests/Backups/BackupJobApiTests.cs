@@ -655,7 +655,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     public async Task APreviewShowsImagesPdfAndTextInlineNeverRunsAFileAndIsLoggedOncePerSession()
     {
         var id = await CreateJobAsync("Media", sources: new[] { new { shareId = _shareId, path = "Photos" } });
-        _versions = JsonSerializer.Serialize(new { id = Made, time = "2026-11-23T03:00:00Z", paths = new[] { Path.Combine(SharePath, "Photos") }, summary = new { files_new = 1 } }) + "\n";
+        _versions = JsonSerializer.Serialize(new[] { new { id = Made, time = "2026-11-23T03:00:00Z", paths = new[] { Path.Combine(SharePath, "Photos") }, summary = new { files_new = 1 } } });
         _stored[Made] = new()
         {
             ["photo.png"] = "0123456789",

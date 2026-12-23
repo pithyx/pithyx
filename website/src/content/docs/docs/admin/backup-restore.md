@@ -26,6 +26,8 @@ At the top a version shows the folders it holds, named after the shared folder o
 
 Selecting one entry shows it in the pane on the right: its owner, permissions and time in the shown version, and its versions: the one on the box now and each version of the backup, with its size and time, or **not there**. A click on a version opens it. **Download this version** downloads a file, or a folder as a zip of its files and folders (symbolic links and devices are left out). **Put next to the current one** restores it with **Keep both** where it was.
 
+An image, a PDF or a text file also shows a preview, read from the version. A text shows its first megabyte; an image or a PDF above 20 MB is not previewed, because the target may be slow, and neither is any other kind of file. Web pages show as their source text and never run.
+
 ## Restoring
 
 Tick files and folders (the selection stays while you switch versions, for entries that are in the new one), then choose **Restore…** in the bar at the bottom:
@@ -37,7 +39,7 @@ Files come back with their owner, group, permissions, ACLs and times. A restore 
 
 The box restores into a hidden folder `.pithyx-restore-<number>` in the target's shared folder and moves the entries from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
 
-Every restore and download is recorded in the Log Center's source **audit**.
+Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once per browse session.
 
 ## Without the box
 

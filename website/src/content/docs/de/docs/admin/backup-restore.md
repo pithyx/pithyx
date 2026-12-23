@@ -26,6 +26,8 @@ Oben zeigt eine Version die Ordner, die sie enthält, benannt nach dem freigegeb
 
 Ein gewählter Eintrag erscheint rechts: sein Besitzer, seine Rechte und seine Zeit in der gezeigten Version und seine Versionen: die auf der Box jetzt und jede Version des Backups, mit Größe und Zeit, oder **nicht vorhanden**. Ein Klick auf eine Version öffnet sie. **Diese Version herunterladen** lädt eine Datei herunter, einen Ordner als Zip seiner Dateien und Ordner (symbolische Links und Geräte bleiben weg). **Neben der aktuellen ablegen** stellt ihn mit **Beide behalten** an seinem Ort wieder her.
 
+Ein Bild, ein PDF oder eine Textdatei zeigt auch eine Vorschau, gelesen aus der Version. Ein Text zeigt sein erstes Megabyte; ein Bild oder PDF über 20 MB hat keine Vorschau, weil das Ziel langsam sein kann, andere Dateiarten ebenso wenig. Webseiten erscheinen als Quelltext und werden nie ausgeführt.
+
 ## Wiederherstellen
 
 Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Einträge, die es in der neuen gibt) und wähle **Wiederherstellen…** in der Leiste unten:
@@ -37,7 +39,7 @@ Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Eine Wied
 
 Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` im freigegebenen Ordner des Ziels wieder her und verschiebt die Einträge von dort, darum braucht eine Wiederherstellung dort Platz für das, was sie zurückholt. Ein freigegebener Ordner oder Home, den es nicht mehr gibt, kann die Einträge nicht an ihren Ort zurücknehmen ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) mit dem Grund place); stelle sie stattdessen in einen anderen Ordner wieder her.
 
-Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**.
+Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**, ebenso jede Datei, deren Vorschau du ansiehst, einmal pro Sitzung beim Durchsuchen.
 
 ## Ohne die Box
 

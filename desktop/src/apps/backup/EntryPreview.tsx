@@ -15,7 +15,7 @@ import styles from './Backup.module.css';
 const MAX_PREVIEW_BYTES = 20 * 1024 * 1024;
 
 /**
- * The selected file as it was in the version (#416, D425): an image, a PDF or text, shown as the viewer shows it.
+ * The selected file as it was in the version (#416, D423): an image, a PDF or text, shown as the viewer shows it.
  * Anything else is only downloaded. Another selection ends the read of the one before.
  */
 export function EntryPreview({
