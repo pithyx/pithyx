@@ -487,17 +487,6 @@ export const backupAnswers: ExtraAnswers = {
       ),
     };
   },
-  // Without a daemon behind the gallery the files come from memory.
-  'internal.admin.backups.preview': (params) => {
-    const pdf = (params as { path: string }).path.endsWith('.pdf');
-    return {
-      url: URL.createObjectURL(
-        pdf
-          ? new Blob([samplePdf()], { type: 'application/pdf' })
-          : new Blob(['Pithyx\n'], { type: 'text/plain' }),
-      ),
-    };
-  },
   'internal.admin.backups.fileHistory': (params) =>
     sampleHistory((params as { path: string }).path),
   'internal.admin.backups.history': (params) => {
