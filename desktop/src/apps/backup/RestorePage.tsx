@@ -44,6 +44,7 @@ import {
 import { describeProblem, formatDate } from '../storage/shared';
 import type { BoardJob } from './data';
 import { EmptyCard } from './EmptyCard';
+import { EntryPreview } from './EntryPreview';
 import styles from './Backup.module.css';
 
 /** Where the page starts: a backup and one of its versions, for example from the backup's own page. */
@@ -77,7 +78,8 @@ const CHANGE_TONES = { added: 'success', modified: 'accent', removed: 'danger' }
  * Restoring (#395, D419): a backup and one of its versions, picked from a list or on a timeline, and its files and
  * folders as they were, each marked when it changed against the version before. Selected entries go back where they
  * were or into another folder, with their owners, permissions and times; a file in place is kept, replaced or left.
- * The selected file's versions sit in the details pane, each to download or to put next to the current one.
+ * The selected file shows in the details pane with a preview and its versions, each to download or to put next to
+ * the current one.
  */
 export function RestorePage({
   app,
@@ -583,6 +585,16 @@ function EntryDetails({
         </Button>
       </div>
       {beside.isError && <ErrorNotice error={describeProblem(beside.error)} />}
+      {entry.kind === 'file' && (
+        <EntryPreview
+          app={app}
+          jobId={job.id}
+          versionId={version.id}
+          path={path}
+          name={entry.name}
+          size={entry.size ?? 0}
+        />
+      )}
       {shown?.kind != null && (
         <dl className={styles.facts}>
           <dt>{t('restore.owner')}</dt>
