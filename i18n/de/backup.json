@@ -527,7 +527,21 @@
     "running": "Wird wiederhergestellt…",
     "runningPercent": "Wird wiederhergestellt … {percent} %",
     "done": "Wiederhergestellt.",
-    "doneCounts": "Wiederhergestellt: {restored} zurückgelegt, {replaced} ersetzt, {renamed} neben der aktuellen abgelegt, {skipped} ausgelassen."
+    "doneCounts": "Wiederhergestellt: {restored} zurückgelegt, {replaced} ersetzt, {renamed} neben der aktuellen abgelegt, {skipped} ausgelassen.",
+    "search": {
+      "label": "Alle Versionen durchsuchen",
+      "results": "Gefundene Dateien und Ordner",
+      "hint": "Ein Doppelklick öffnet den Ordner in der neuesten Version, die die Datei hat.",
+      "versions": "Versionen",
+      "count": "{count, plural, one {in # Version} other {in # Versionen}}",
+      "newest": "neueste {time}",
+      "state": "Neueste Version",
+      "there": "vorhanden",
+      "gone": "weg seit {time}",
+      "none": "Keine Datei und kein Ordner hat das im Namen.",
+      "incomplete": "Die Box hat noch nicht die Namen aller Versionen gelesen, darum können hier Dateien fehlen. Der nächste Lauf dieses Backups liest sie.",
+      "more": "Es gibt weitere Treffer. Gib mehr vom Namen ein."
+    }
   },
   "pulls": {
     "title": "Server-Backups",

@@ -527,7 +527,21 @@
     "running": "Restoring…",
     "runningPercent": "Restoring… {percent} %",
     "done": "Restored.",
-    "doneCounts": "Restored: {restored} put back, {replaced} replaced, {renamed} kept next to the current one, {skipped} left out."
+    "doneCounts": "Restored: {restored} put back, {replaced} replaced, {renamed} kept next to the current one, {skipped} left out.",
+    "search": {
+      "label": "Search all versions",
+      "results": "Files and folders found",
+      "hint": "A double click opens the folder in the newest version that has the file.",
+      "versions": "Versions",
+      "count": "{count, plural, one {in # version} other {in # versions}}",
+      "newest": "newest {time}",
+      "state": "Newest version",
+      "there": "still there",
+      "gone": "gone since {time}",
+      "none": "No file or folder has this in its name.",
+      "incomplete": "The box has not read the names of every version yet, so files may be missing here. The next run of this backup reads them.",
+      "more": "There are more hits. Type more of the name."
+    }
   },
   "pulls": {
     "title": "Server backups",

@@ -476,6 +476,30 @@ export const backupAnswers: ExtraAnswers = {
     const folders = id === 4 ? sampleServerFolders : sampleFolders;
     return { path, compared: true, entries: folders[path] ?? [] };
   },
+  'internal.admin.backups.searchNames': () => ({
+    hits: [
+      {
+        source: 'Documents',
+        path: 'Taxes/2025/tax-return-2025.pdf',
+        kind: 'file',
+        versionId: 40,
+        time: sampleVersions[0]?.time ?? '',
+        versions: 5,
+        goneSince: null,
+      },
+      {
+        source: 'Documents',
+        path: 'Drafts/tax-letter.odt',
+        kind: 'file',
+        versionId: 37,
+        time: sampleVersions[3]?.time ?? '',
+        versions: 7,
+        goneSince: sampleVersions[2]?.time ?? '',
+      },
+    ],
+    complete: true,
+    more: false,
+  }),
   // Without a daemon behind the gallery the files come from memory.
   'internal.admin.backups.preview': (params) => {
     const pdf = (params as { path: string }).path.endsWith('.pdf');

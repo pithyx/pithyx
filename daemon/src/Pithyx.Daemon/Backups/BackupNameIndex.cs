@@ -13,7 +13,7 @@ namespace Pithyx.Daemon.Backups;
 internal sealed record IndexedMatch(string Path, bool Folder, IReadOnlyList<string> Origins, string? GoneIn);
 
 /// <summary>
-/// The names in every version of a box backup (#415, D424): a SQLite file next to restic's cache of the backup, so it
+/// The names in every version of a box backup (#415, D425): a SQLite file next to restic's cache of the backup, so it
 /// sits on the pool, leaves with the backup or the pool, and is in no support bundle or configuration backup. A name is
 /// one row with the first and the last version that have it in a row, not one per version, so sixty versions of the same
 /// million files take little more than one. The versions are added oldest first from <c>restic ls</c> (the first one) and

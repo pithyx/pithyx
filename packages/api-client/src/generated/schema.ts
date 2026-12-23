@@ -1022,6 +1022,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/jobs/{id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The files and folders in every version of a box backup whose names contain every word of q (at most 200 characters), with the newest version that has each and since when it is gone. Reads an index of names each run adds its version to, so it needs no browse session and no connection to the target; complete is false until the next run read the names of every version. */
+        get: operations["SearchBackupNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/jobs/{id}/restore": {
         parameters: {
             query?: never;
@@ -5197,6 +5214,44 @@ export type components = {
         BackupMirrorUpdateRequest: {
             mirror: components["schemas"]["BackupMirrorSettings"];
             settings: components["schemas"]["BackupJobSettings"];
+        };
+        /** @description A file or folder whose name matched a search, in the versions that have it. */
+        BackupNameHit: {
+            /**
+             * Format: date-time
+             * @description When the first version without it was made, UTC; null when the newest version has it.
+             */
+            goneSince: null | string;
+            /** @description Folder, or file for anything else. */
+            kind: components["schemas"]["BackupFileKind"];
+            /** @description Its path below that folder. */
+            path: string;
+            /** @description The folder of the backup that holds it, as at the top of a version. */
+            source: string;
+            /**
+             * Format: date-time
+             * @description When that version was made, UTC.
+             */
+            time: string;
+            /**
+             * Format: int64
+             * @description The newest version that has it.
+             */
+            versionId: number;
+            /**
+             * Format: int32
+             * @description How many versions have it.
+             */
+            versions: number;
+        };
+        /** @description What a search in a backup's versions found. */
+        BackupNameResults: {
+            /** @description False while the box has not read the names of every version yet; the next run reads them. */
+            complete: boolean;
+            /** @description Names that start with the first word first, then the shorter ones; at most 100. */
+            hits: components["schemas"]["BackupNameHit"][];
+            /** @description There are more hits than these. */
+            more: boolean;
         };
         /** @description A new server backup. */
         BackupPullCreateRequest: {
@@ -12621,6 +12676,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupJobKey"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SearchBackupNames: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupNameResults"];
                 };
             };
             /** @description Problem details with a stable error code. */

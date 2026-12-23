@@ -593,6 +593,7 @@ public sealed partial class BackupJobService(
             }
             report.RepositoryBytes = await restic.StatsAsync(location, context.Cancellation);
             await SyncVersionsAsync(row, location, keep, report.Snapshot, sources, context.Cancellation);
+            await IndexNamesAsync(row, location, context.Cancellation);
             await targets.MeasureSpaceAsync(row.TargetId, context.Cancellation);
             return (state, warning);
         }

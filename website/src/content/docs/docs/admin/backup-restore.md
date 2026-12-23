@@ -28,6 +28,12 @@ Selecting one entry shows it in the pane on the right: its owner, permissions an
 
 An image, a PDF or a text file also shows a preview, read from the version. A text shows its first megabyte; an image or a PDF above 20 MB is not previewed, because the target may be slow, and neither is any other kind of file. Web pages show as their source text and never run.
 
+## Searching all versions
+
+**Search all versions** in the toolbar finds files and folders of a box backup by name, in every version at once: where a file was, in how many versions it is, and since when it is gone. Every word has to be in the name, whatever its case. A double click opens the folder in the newest version that has the file, with the file selected, ready to restore.
+
+After each run the box adds the names of the new version to an index beside the backup's cache on the pool, so a search needs no connection to the target. A backup from before this feature is read in once at its next run; until then the page says that files may be missing. The index holds names only, leaves with the backup and is part of no support bundle. Server backups have no search; their newest state is in Files and its search.
+
 ## Restoring
 
 Tick files and folders (the selection stays while you switch versions, for entries that are in the new one), then choose **Restore…** in the bar at the bottom:

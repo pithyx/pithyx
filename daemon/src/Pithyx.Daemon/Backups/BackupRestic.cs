@@ -124,6 +124,14 @@ public sealed class BackupRestic(ICommandRunner commands)
         }
     }
 
+    /// <summary>Hands every line of a version's listing to <paramref name="onLine"/> (<see cref="ResticVersions.Name"/>).</summary>
+    public async Task<CommandResult> ListNamesAsync(ResticRepository repository, string snapshot, Action<string> onLine, CancellationToken cancellationToken) =>
+        await RunAsync(repository, global => ResticCommands.List(global, snapshot), null, StatsTimeout, onLine, cancellationToken);
+
+    /// <summary>Hands every line of what changed between two versions to <paramref name="onLine"/> (<see cref="ResticVersions.Name"/>).</summary>
+    public async Task<CommandResult> DiffNamesAsync(ResticRepository repository, string from, string to, Action<string> onLine, CancellationToken cancellationToken) =>
+        await RunAsync(repository, global => ResticCommands.Diff(global, from, to), null, StatsTimeout, onLine, cancellationToken);
+
     /// <summary>Protects a version or releases it. Returns its new id, or null when restic changed nothing. Throws a connection or repository error.</summary>
     public async Task<string?> ProtectAsync(ResticRepository repository, string snapshot, bool protect, CancellationToken cancellationToken)
     {
