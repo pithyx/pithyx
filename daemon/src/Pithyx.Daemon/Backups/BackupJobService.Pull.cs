@@ -169,29 +169,36 @@ public sealed partial class BackupJobService
             throw DestinationInvalid(folder, share, "failed");
         }
         var mountpoint = await MountpointAsync(dataset, cancellationToken);
-        CommandRequest[] steps = mountpoint is null
-            ? []
-            :
-            [
-                new("chown", ["--reference=" + parentMount, "--", mountpoint]),
-                new("chmod", ["--reference=" + parentMount, "--", mountpoint]),
-                new("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", parentMount], PipeTo: new CommandRequest("setfacl", ["--set-file=-", "--", mountpoint])),
-            ];
-        foreach (var step in steps)
+        if (mountpoint is not null && await CopyRightsAsync(parentMount, mountpoint, cancellationToken) is { } refused)
         {
-            var result = await commands.RunAsync(step, cancellationToken);
-            if (result.ExitCode != 0)
-            {
-                LogDestinationFailed(dataset, result.StandardError);
-                mountpoint = null;
-                break;
-            }
+            LogDestinationFailed(dataset, refused.StandardError);
+            mountpoint = null;
         }
         if (mountpoint is null)
         {
             await commands.RunAsync(ZfsPlans.DestroyPullDataset(dataset), CancellationToken.None);
             throw DestinationInvalid(folder, share, "failed");
         }
+    }
+
+    /// <summary>Gives a folder the owner, mode and ACL of another; returns the step that failed, or null.</summary>
+    private async Task<CommandResult?> CopyRightsAsync(string from, string to, CancellationToken cancellationToken)
+    {
+        CommandRequest[] steps =
+        [
+            new("chown", ["--reference=" + from, "--", to]),
+            new("chmod", ["--reference=" + from, "--", to]),
+            new("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", from], PipeTo: new CommandRequest("setfacl", ["--set-file=-", "--", to])),
+        ];
+        foreach (var step in steps)
+        {
+            var result = await commands.RunAsync(step, cancellationToken);
+            if (result.ExitCode != 0)
+            {
+                return result;
+            }
+        }
+        return null;
     }
 
     /// <summary>Destroys a server backup's dataset with its versions, after checking it is the job's.</summary>

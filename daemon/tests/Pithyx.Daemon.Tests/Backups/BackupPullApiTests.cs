@@ -9,6 +9,7 @@ using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
+using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Tests.Jobs;
 using Pithyx.Daemon.Tests.Support;
 using static Pithyx.Daemon.Tests.Auth.AuthApi;
@@ -22,7 +23,9 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     // The simulation's pool pithyxtestm is mounted, so a shared folder at its root is available.
     private const string ShareDataset = "pithyxtestm";
     private const string Dataset = ShareDataset + "/web01";
-    private static readonly string[] Paths = ["x"];
+    private static readonly string[] Edited = ["etc/app.conf", "srv/www"];
+    private static readonly string[] OneFile = ["etc/app.conf"];
+    private static readonly string[] ThroughLink = ["etc/out/secret"];
     private static readonly string[] WebRoot = ["/var/www"];
     private static readonly CommandResult Ok = new(0, "", "", TimeSpan.Zero);
 
@@ -38,6 +41,8 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     private string? _owner;
     private readonly List<(string Name, DateTimeOffset Created, int Holds)> _snapshots = [];
     private CommandResult _rsync = Ok;
+    // What the next snapshot holds, by path.
+    private readonly Dictionary<string, string> _content = [];
 
     private string SharePath => Path.Combine(_root, "servers");
 
@@ -185,13 +190,12 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     {
         var id = (await CreateAsync("Web")).GetProperty("id").GetInt64();
 
-        foreach (var (path, action) in new[] { ("check", "check"), ("browse", "browse"), ("restore", "restore") })
+        using (var refused = await _admin.PostAsync($"/api/backups/jobs/{id}/check", new { }))
         {
-            using var refused = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/{path}", new { versionId = 1, paths = Paths, conflict = "skip" }, Token);
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
             var problem = await refused.JsonAsync();
             Assert.Equal(ErrorCodes.BackupJobUnsupported, problem.GetProperty("code").GetString());
-            Assert.Equal(action, problem.GetProperty("params").GetProperty("action").GetString());
+            Assert.Equal("check", problem.GetProperty("params").GetProperty("action").GetString());
         }
         using var edit = await _admin.PutAsJsonAsync($"/api/backups/jobs/{id}", Settings("Web", 1), Token);
         Assert.Equal(ErrorCodes.BackupJobUnsupported, await edit.ErrorCodeAsync());
@@ -210,6 +214,91 @@ public sealed class BackupPullApiTests : IAsyncLifetime
         var pull = _commands.Calls.Last(call => call.FileName == "env" && call.Arguments.Contains("--itemize-changes"));
         Assert.DoesNotContain("-pgoAX", pull.Arguments);
         Assert.DoesNotContain("--delete", pull.Arguments);
+    }
+
+    [Fact]
+    public async Task AVersionIsBrowsedAndRestoredFromItsSnapshotWithoutASession()
+    {
+        var id = (await CreateAsync("Web", last: 5)).GetProperty("id").GetInt64();
+        using (var unread = await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+            Assert.Equal(ErrorCodes.BackupDestinationUnavailable, await unread.ErrorCodeAsync());
+        }
+        _content["etc/app.conf"] = "first";
+        _content["srv/www/index.html"] = "<h1>one</h1>";
+        await RunAsync(id);
+        _factory.Time.Advance(TimeSpan.FromHours(1));
+        _content["etc/app.conf"] = "second!";
+        _content["etc/new.conf"] = "new";
+        await RunAsync(id);
+        var versions = await VersionsAsync(id);
+        // After the clock moved: the simulation reads its own pools again then.
+        MountDataset();
+        var (newest, older) = (versions[0].GetProperty("id").GetInt64(), versions[1].GetProperty("id").GetInt64());
+        using (var open = await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+            Assert.True(open.IsSuccessStatusCode);
+        }
+
+        // The top of a version is the backup's folder itself.
+        var top = await FilesAsync(id, newest, "");
+        Assert.Equal(["etc", "srv"], top.GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("name").GetString()));
+        var etc = (await FilesAsync(id, newest, "etc")).GetProperty("entries").EnumerateArray()
+            .ToDictionary(entry => entry.GetProperty("name").GetString()!, entry => entry.GetProperty("change").GetString());
+        Assert.Equal(("modified", "added"), (etc["app.conf"], etc["new.conf"]));
+        var history = JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/history?path=etc/new.conf", Token)).RootElement;
+        Assert.Equal(["file", null], history.GetProperty("versions").EnumerateArray().Select(entry => entry.GetProperty("kind").GetString()));
+        Assert.Equal("first", await _admin.GetStringAsync($"/api/backups/jobs/{id}/versions/{older}/content?path=etc/app.conf", Token));
+
+        // Back in the backup's folder on this box: a file in place is replaced, a missing folder comes back.
+        Directory.CreateDirectory(Path.Combine(DatasetPath, "etc"));
+        File.WriteAllText(Path.Combine(DatasetPath, "etc", "app.conf"), "broken on the box");
+        await RestoreAsync(id, new { versionId = older, paths = Edited, conflict = "overwrite" });
+        Assert.Equal("first", File.ReadAllText(Path.Combine(DatasetPath, "etc", "app.conf")));
+        Assert.Equal("<h1>one</h1>", File.ReadAllText(Path.Combine(DatasetPath, "srv", "www", "index.html")));
+        var inPlace = Assert.Single(_commands.Calls, IsRestore);
+        Assert.DoesNotContain("--chmod=ug-s", inPlace.Arguments);
+
+        // Into another folder the entry goes under its name, without what a server could make run there.
+        Directory.CreateDirectory(Path.Combine(SharePath, "Restored"));
+        await RestoreAsync(id, new { versionId = older, paths = OneFile, destination = new { shareId = _shareId, path = "Restored" }, conflict = "skip" });
+        Assert.Equal("first", File.ReadAllText(Path.Combine(SharePath, "Restored", "app.conf")));
+        var elsewhere = _commands.Calls.Last(IsRestore);
+        Assert.Contains("--chmod=ug-s", elsewhere.Arguments);
+        Assert.Contains("--filter=-x! user.*", elsewhere.Arguments);
+        Assert.Equal(2, (await AuditAsync()).Count(entry => entry == ("backup.version.restored", "Web")));
+        foreach (var folder in new[] { SharePath, DatasetPath, Path.Combine(SharePath, "Restored") })
+        {
+            Assert.DoesNotContain(Directory.EnumerateDirectories(folder), path => Path.GetFileName(path).StartsWith(BackupJobService.StagingPrefix, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task ASymlinkFromTheServerLeadsNowhere()
+    {
+        var outside = Directory.CreateDirectory(Path.Combine(_root, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "secret"), "of the box");
+        var id = (await CreateAsync("Web")).GetProperty("id").GetInt64();
+        MountDataset();
+        _content["etc/app.conf"] = "first";
+        await RunAsync(id);
+        File.CreateSymbolicLink(Path.Combine(DatasetPath, ".zfs", "snapshot", _snapshots[0].Name, "etc", "out"), outside);
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+
+        foreach (var address in new[]
+        {
+            $"versions/{version}/files?path=etc/out",
+            $"versions/{version}/content?path=etc/out",
+            $"versions/{version}/content?path=etc/out/secret",
+            $"versions/{version}/content?path=etc/../../../../../outside/secret",
+        })
+        {
+            using var refused = await _admin.GetAsync($"/api/backups/jobs/{id}/{address}", Token);
+            Assert.False(refused.IsSuccessStatusCode, address);
+        }
+        using var restore = await _admin.PostAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = ThroughLink, conflict = "skip" });
+        Assert.Equal(ErrorCodes.FsEntryNotFound, await restore.ErrorCodeAsync());
+        Assert.DoesNotContain(_commands.Calls, IsRestore);
     }
 
     [Fact]
@@ -294,6 +383,44 @@ public sealed class BackupPullApiTests : IAsyncLifetime
         return JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/runs", Token)).RootElement.GetProperty("runs")[0];
     }
 
+    /// <summary>The box reads its pools again and finds the backup's dataset mounted.</summary>
+    private void MountDataset()
+    {
+        var pools = _daemon.Services.GetRequiredService<PoolInventory>();
+        pools.Replace(pools.Current with
+        {
+            Datasets = [.. pools.Current.Datasets, new(Dataset, ShareDataset, "filesystem", 0, 0, 0, DatasetPath, true, "off", null, null, null, null, "lz4", 131072, null, null, 0)],
+        });
+    }
+
+    private static bool IsRestore(CommandRequest call) => call.FileName == "env" && call.Arguments.Any(argument => argument.Contains("/./", StringComparison.Ordinal));
+
+    private async Task RestoreAsync(long id, object request)
+    {
+        using var started = await _admin.PostAsync($"/api/backups/jobs/{id}/restore", request);
+        Assert.True(started.StatusCode == HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync(Token));
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Succeeded);
+    }
+
+    private async Task<JsonElement> FilesAsync(long id, long versionId, string path) =>
+        JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/versions/{versionId}/files?path={path}", Token)).RootElement;
+
+    /// <summary>Copies like <c>rsync -R</c>: each path below <c>/./</c> with the folders above it.</summary>
+    private static CommandResult Copy(IReadOnlyList<string> arguments)
+    {
+        foreach (var source in arguments.Where(argument => argument.Contains("/./", StringComparison.Ordinal)))
+        {
+            var (from, path) = (source, source[(source.IndexOf("/./", StringComparison.Ordinal) + 3)..]);
+            foreach (var file in File.Exists(from) ? [from] : Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var to = Path.Combine(arguments[^1], path + file[from.Length..]);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(file, to);
+            }
+        }
+        return Ok;
+    }
+
     private async Task<List<JsonElement>> VersionsAsync(long id) =>
         [.. JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/versions", Token)).RootElement.GetProperty("versions").EnumerateArray()];
 
@@ -346,6 +473,13 @@ public sealed class BackupPullApiTests : IAsyncLifetime
                 return Ok;
             case "zfs" when arguments is ["snapshot", var full]:
                 _snapshots.Add((full.Split('@')[1], _factory.Time.GetUtcNow(), 0));
+                foreach (var (path, text) in _content)
+                {
+                    var file = Path.Combine(DatasetPath, ".zfs", "snapshot", full.Split('@')[1], path);
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(file, text);
+                    File.SetLastWriteTimeUtc(file, new DateTime(2026, 11, 1, 0, 0, text.Length, DateTimeKind.Utc));
+                }
                 return Ok;
             case "zfs" when arguments is ["destroy", var full] && full.Contains('@', StringComparison.Ordinal):
                 _snapshots.RemoveAll(snapshot => snapshot.Name == full.Split('@')[1]);
@@ -363,6 +497,8 @@ public sealed class BackupPullApiTests : IAsyncLifetime
                 return Ok;
             case "env" when arguments.Contains("--list-only"):
                 return new CommandResult(0, "drwxr-xr-x          4,096 2026/11/24 10:00:00 .\n", "", TimeSpan.Zero);
+            case "env" when IsRestore(request):
+                return Copy(arguments);
             case "env" when arguments.Contains("--itemize-changes"):
                 return _rsync;
             default:

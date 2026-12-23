@@ -1,0 +1,127 @@
+using Microsoft.Win32.SafeHandles;
+using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Errors;
+using Pithyx.Daemon.Files;
+using Pithyx.Daemon.Jobs;
+
+namespace Pithyx.Daemon.Backups;
+
+/// <summary>
+/// Browsing and restoring the versions of server backups (#421, D424): their snapshots are read below
+/// <c>.zfs/snapshot</c> of the backup's dataset by handles, without a session or a process. What a server put into its
+/// folders is not trusted: nothing is reached through a symlink, and setuid bits and file capabilities, which the
+/// dataset ignores, stay behind when files leave it. A restore ends on this box, never on the server.
+/// </summary>
+public sealed partial class BackupJobService
+{
+    /// <summary>A server backup shows its folder as it is, with the server's paths from the top.</summary>
+    private static readonly IReadOnlyList<BackupVersionSource> _serverTree = [new("", "")];
+
+    /// <summary>The mountpoint of a server backup's dataset as the box last read its pools, so reading a version starts no process.</summary>
+    private string PullMount(JobRow row) =>
+        pools.Current.Datasets.FirstOrDefault(dataset => dataset.Name == row.DestinationDataset) is { Type: "filesystem", Mounted: true, MountPoint: { } mount }
+            ? mount
+            : throw DestinationUnavailable(row.DestinationFolder ?? "", "unavailable");
+
+    /// <summary>The top folder of a version: in the browse session's mount, or a server backup's snapshot.</summary>
+    private SafeFileHandle OpenVersion(long id, BrowseVersion version)
+    {
+        if (version.Mount is not { } mount)
+        {
+            return browser.Version(id, version.Snapshot);
+        }
+        try
+        {
+            using var dataset = LinuxFs.OpenRoot(mount);
+            // Opened for reading, not as a path: that makes ZFS mount the snapshot.
+            return LinuxFs.OpenBeneath(dataset, $"{PreviousVersions.SnapshotFolder}/{version.Snapshot}/.", LinuxFs.ReadOnly | LinuxFs.Directory);
+        }
+        catch (FsError error) when (error.Errno == LinuxFs.ENOENT)
+        {
+            throw new PithyxException(ErrorCodes.BackupVersionNotFound, new Dictionary<string, object?> { ["id"] = version.Id });
+        }
+        catch (FsError error)
+        {
+            throw FsErrors.From(error);
+        }
+    }
+
+    /// <summary>Where a stored path lives on the box now: the folder that holds it and the path below; null when none does.</summary>
+    private static (string Root, string Relative)? LivePlace(BrowseVersion version, string stored, IReadOnlyList<BackupShareRoot> roots) =>
+        version.Mount is { } mount ? (mount, stored.TrimStart('/'))
+        : BackupRestorePaths.Place(stored, roots) is { } place ? (place.Root.Path, place.Relative)
+        : null;
+
+    /// <summary>
+    /// Checks that a server backup's version has every entry, with real folders above it: rsync would walk through a
+    /// symlink there. A snapshot never changes, so this holds until the restore reads it.
+    /// </summary>
+    private static void EnsureInVersion(SafeFileHandle root, IEnumerable<string> stored)
+    {
+        foreach (var path in stored)
+        {
+            var slash = path.LastIndexOf('/');
+            using var parent = BackupRestoreMerge.OpenStaged(root, path[..slash]);
+            if (parent is null || FileService.TryStat(parent, path[(slash + 1)..]) is null)
+            {
+                throw new PithyxException(ErrorCodes.FsEntryNotFound);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copies entries of a server backup's version into <paramref name="target"/>, the private folder their restore
+    /// moves them from. The owners follow the backup: the server's ids and permissions, or the rights of
+    /// <paramref name="place"/>, the folder the entries end up in. Returns how many could not be copied.
+    /// </summary>
+    private async Task<int> CopyVersionAsync(JobRow row, BrowseVersion version, List<string> paths, SafeFileHandle place, string target, bool outside, JobContext context)
+    {
+        var owners = PullSettings(row)!.Owners;
+        if (owners == BackupPullOwners.Box && await CopyRightsAsync(HandlePath(place) + "/.", target, context.Cancellation) is { } refused)
+        {
+            LogRestoreRightsFailed(row.Id, refused.StandardError);
+            throw RestoreFailed(refused.ExitCode);
+        }
+        var report = new RsyncReport();
+        CommandResult result;
+        using (var root = OpenVersion(row.Id, version))
+        {
+            var arguments = BackupRsync.RestoreArguments(HandlePath(root), paths.Select(path => path.TrimStart('/')), target, owners, outside);
+            try
+            {
+                result = await commands.RunAsync(
+                    new CommandRequest("env", arguments, BackupRestic.BackupTimeout, OutputLine: line =>
+                    {
+                        var before = report.Progress;
+                        BackupRsync.ReadLine(line, report);
+                        if (report.Progress is { } progress && !ReferenceEquals(progress, before))
+                        {
+                            context.Report(progress);
+                        }
+                    }, Interruptible: true),
+                    context.Cancellation);
+            }
+            catch (TimeoutException)
+            {
+                throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
+            }
+        }
+        if (result.ExitCode == 0)
+        {
+            return 0;
+        }
+        LogRsyncFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
+        if (BackupRsync.IsFull(result.StandardError))
+        {
+            throw new PithyxException(ErrorCodes.FsVolumeFull);
+        }
+        BackupRsync.ReadErrors(result.StandardError, report);
+        return result.ExitCode == BackupRsync.Partial && report.UnreadableCount > 0 ? report.UnreadableCount : throw RestoreFailed(result.ExitCode);
+    }
+
+    private static PithyxException RestoreFailed(int exitCode) =>
+        new(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "copy", ["exitCode"] = exitCode, ["path"] = "" });
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The restore of server backup {JobId} could not take the rights of its folder: {Reason}")]
+    private partial void LogRestoreRightsFailed(long jobId, string reason);
+}

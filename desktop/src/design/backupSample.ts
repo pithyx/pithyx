@@ -371,6 +371,11 @@ const file = (
 ): BackupFileEntry => ({ name, kind: 'file', size, modified: at(hoursAgo), change });
 
 // The folders of the newest version of Documents, as the restore page lists them; any other folder is empty.
+/** The top of a version of the server backup web01: the server's own folders. */
+const sampleServerFolders: Record<string, BackupFileEntry[]> = {
+  '': [folder('etc', 30, 'modified'), folder('srv', 24 * 9), folder('var', 14, 'modified')],
+};
+
 const sampleFolders: Record<string, BackupFileEntry[]> = {
   '': [folder('Documents', 14, 'modified')],
   Documents: [
@@ -414,6 +419,34 @@ function sampleHistory(path: string): BackupFileHistory {
   };
 }
 
+/** A page of a form drawn with boxes alone, so it looks the same whatever fonts the machine has. */
+function samplePdf(): string {
+  const box = (x: number, y: number, width: number, height: number, grey = 0.8) =>
+    `${String(grey)} g ${[x, y, width, height].join(' ')} re f`;
+  const page = [
+    box(50, 770, 240, 22, 0.25),
+    box(50, 745, 150, 9, 0.6),
+    box(430, 745, 115, 47, 0.9),
+    ...Array.from({ length: 14 }, (_, row) => [
+      box(50, 690 - row * 44, 130 + ((row * 53) % 90), 8, 0.55),
+      box(50, 668 - row * 44, 360, 14, 0.93),
+      box(430, 668 - row * 44, 115, 14, 0.93),
+      box(500 - ((row * 31) % 40), 671 - row * 44, 38, 8, 0.4),
+    ]).flat(),
+  ].join('\n');
+  return [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << >> >> endobj',
+    `4 0 obj << /Length ${String(page.length)} >> stream`,
+    page,
+    'endstream endobj',
+    'trailer << /Root 1 0 R >>',
+    '%%EOF',
+  ].join('\n');
+}
+
 /** The answers of the Backup app's calls in the gallery. */
 export const backupAnswers: ExtraAnswers = {
   'internal.admin.backups.targets': () => ({ targets: sampleTargets }),
@@ -426,7 +459,12 @@ export const backupAnswers: ExtraAnswers = {
         : history.filter((entry) => entry.jobId === (params as { id: number }).id),
   }),
   'internal.admin.backups.versions': (params) => ({
-    versions: (params as { id: number }).id === 2 ? sampleVersions : [],
+    versions:
+      (params as { id: number }).id === 2
+        ? sampleVersions
+        : (params as { id: number }).id === 4
+          ? sampleVersions.slice(0, 5)
+          : [],
   }),
   'internal.admin.backups.days': (params) => {
     const { from, to } = params as { from: string; to: string };
@@ -434,8 +472,20 @@ export const backupAnswers: ExtraAnswers = {
   },
   'internal.admin.backups.browse': () => null,
   'internal.admin.backups.files': (params) => {
-    const { path } = params as { path: string };
-    return { path, compared: true, entries: sampleFolders[path] ?? [] };
+    const { id, path } = params as { id: number; path: string };
+    const folders = id === 4 ? sampleServerFolders : sampleFolders;
+    return { path, compared: true, entries: folders[path] ?? [] };
+  },
+  // Without a daemon behind the gallery the files come from memory.
+  'internal.admin.backups.preview': (params) => {
+    const pdf = (params as { path: string }).path.endsWith('.pdf');
+    return {
+      url: URL.createObjectURL(
+        pdf
+          ? new Blob([samplePdf()], { type: 'application/pdf' })
+          : new Blob(['Pithyx\n'], { type: 'text/plain' }),
+      ),
+    };
   },
   'internal.admin.backups.fileHistory': (params) =>
     sampleHistory((params as { path: string }).path),
