@@ -7,7 +7,7 @@ using Pithyx.Daemon.Jobs;
 namespace Pithyx.Daemon.Backups;
 
 /// <summary>
-/// Browsing and restoring the versions of server backups (#421, D423): their snapshots are read below
+/// Browsing and restoring the versions of server backups (#421, D424): their snapshots are read below
 /// <c>.zfs/snapshot</c> of the backup's dataset by handles, without a session or a process. What a server put into its
 /// folders is not trusted: nothing is reached through a symlink, and setuid bits and file capabilities, which the
 /// dataset ignores, stay behind when files leave it. A restore ends on this box, never on the server.

@@ -158,7 +158,7 @@ export function JobDetailPage({
         </TabPanel>
         {job.kind !== 'mirror' && (
           <TabPanel id="versions">
-            <VersionsPanel app={app} job={job} {...(pull === null ? { onBrowse } : {})} />
+            <VersionsPanel app={app} job={job} onBrowse={onBrowse} />
           </TabPanel>
         )}
         <TabPanel id="schedule">

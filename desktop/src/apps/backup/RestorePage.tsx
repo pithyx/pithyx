@@ -43,6 +43,7 @@ import {
 } from '../sdk/backups';
 import { describeProblem, formatDate } from '../storage/shared';
 import type { BoardJob } from './data';
+import { directionOf } from './Direction';
 import { EmptyCard } from './EmptyCard';
 import { EntryPreview } from './EntryPreview';
 import styles from './Backup.module.css';
@@ -79,7 +80,8 @@ const CHANGE_TONES = { added: 'success', modified: 'accent', removed: 'danger' }
  * folders as they were, each marked when it changed against the version before. Selected entries go back where they
  * were or into another folder, with their owners, permissions and times; a file in place is kept, replaced or left.
  * The selected file shows in the details pane with a preview and its versions, each to download or to put next to
- * the current one.
+ * the current one. The versions of server backups (#421, D424) work the same way; they come back to this box, not to
+ * the server.
  */
 export function RestorePage({
   app,
@@ -171,7 +173,10 @@ export function RestorePage({
           label={t('restore.backup')}
           options={(jobs ?? []).map((entry) => ({
             id: String(entry.id),
-            label: entry.settings.name,
+            label: t('restore.backupOption', {
+              name: entry.settings.name,
+              direction: t(`direction.${directionOf(entry.kind)}`),
+            }),
           }))}
           value={job === undefined ? null : String(job.id)}
           onChange={(value) => {
@@ -749,7 +754,18 @@ function RestoreDialog({
           }}
         >
           <Radio value="original">
-            <Choice label={t('restore.places.original')} hint={t('restore.places.originalHint')} />
+            <Choice
+              label={t(
+                job.pull === null ? 'restore.places.original' : 'restore.places.pullOriginal',
+              )}
+              hint={t(
+                job.pull === null
+                  ? 'restore.places.originalHint'
+                  : job.pull.delete
+                    ? 'restore.places.pullDeleteHint'
+                    : 'restore.places.pullOriginalHint',
+              )}
+            />
           </Radio>
           <Radio value="folder">
             <Choice label={t('restore.places.folder')} hint={t('restore.places.folderHint')} />

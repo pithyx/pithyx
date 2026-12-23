@@ -462,11 +462,12 @@
     "intro": "Pick a backup and one of its versions, then files or folders. The box puts them back with their owners, permissions and times.",
     "toolbar": "Backup and version",
     "backup": "Backup",
+    "backupOption": "{name} ({direction})",
     "version": "Version",
     "older": "Older version",
     "newer": "Newer version",
     "noJobsTitle": "Nothing to restore yet",
-    "noJobs": "Restoring needs a box backup with at least one version.",
+    "noJobs": "Restoring needs a backup with at least one version.",
     "noVersions": "This backup has no version yet. Its first run makes one.",
     "up": "Up one folder",
     "path": "Folder in the version",
@@ -503,6 +504,9 @@
     "places": {
       "original": "Where it was",
       "originalHint": "Each entry goes back to its folder; missing folders above it are made again.",
+      "pullOriginal": "Into the backup's folder on this box",
+      "pullOriginalHint": "The server stays as it is. The next run brings back the server's version of a file that differs.",
+      "pullDeleteHint": "The server stays as it is. The next run brings back the server's version of a file that differs and removes what the server does not have. To keep the files, restore them into another folder.",
       "folder": "Into another folder",
       "folderHint": "Each entry goes into the folder you pick, under its name."
     },

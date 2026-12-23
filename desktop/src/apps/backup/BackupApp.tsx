@@ -292,8 +292,8 @@ export function BackupApp({ app }: SdkAppProps) {
                 : `${String(restoreStart.jobId)}/${String(restoreStart.versionId)}`
             }
             app={app}
-            // Server backups are restored from their snapshots in Files for now; a mirror is plain files on its target.
-            jobs={jobs.data?.jobs.filter((job) => job.kind === 'versioned')}
+            // A mirror has no versions: it is plain files on its target.
+            jobs={jobs.data?.jobs.filter((job) => job.kind !== 'mirror')}
             start={restoreStart}
             onAddJob={() => {
               setPage('jobs');
