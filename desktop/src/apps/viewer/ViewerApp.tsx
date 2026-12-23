@@ -1,6 +1,6 @@
 import type { FileEntry, PithyxApp } from '@pithyx/sdk';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton } from '@pithyx/ui';
 import {
@@ -14,11 +14,9 @@ import {
 import type { SdkAppProps } from '../sdk/CoreSdkApp';
 import type { ViewerTarget } from '../sdk/filesInternal';
 import { contentUrl, readText } from '../sdk/viewerInternal';
+import { FileContent } from './FileContent';
 import { viewKindOf } from './kinds';
 import styles from './Viewer.module.css';
-
-// pdf.js is large; it loads only when a PDF is opened.
-const PdfView = lazy(() => import('./PdfView'));
 
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4] as const;
 /** Folders this large are not walked for previous and next beyond this many entries. */
@@ -63,7 +61,6 @@ export function ViewerApp({ app }: SdkAppProps) {
   const { t } = useTranslation('viewer');
   const [target, setTarget] = useState<ViewerTarget | null>(() => targetOf(app.context.session));
   const [zoom, setZoom] = useState<number | 'fit'>('fit');
-  const [failed, setFailed] = useState<string | null>(null);
   const siblings = useQuery({
     queryKey: ['viewer', 'siblings', target?.share, target?.folder],
     queryFn: () => (target === null ? [] : siblingsOf(app, target)),
@@ -92,7 +89,6 @@ export function ViewerApp({ app }: SdkAppProps) {
     if (next !== undefined && target !== null) {
       setTarget({ ...target, name: next.name });
       setZoom('fit');
-      setFailed(null);
     }
   }
 
@@ -224,60 +220,16 @@ export function ViewerApp({ app }: SdkAppProps) {
       </div>
       {/* A scrolling region must be reachable with the keyboard. */}
       <div className={styles.stage} role="region" aria-label={t('stage')} tabIndex={0}>
-        {failed !== null ? (
-          <p className={styles.message}>{failed}</p>
-        ) : kind === 'image' ? (
-          <img
-            key={url}
-            src={url}
-            alt={target.name}
-            className={zoom === 'fit' ? styles.imageFit : styles.image}
-            style={zoom === 'fit' ? undefined : { width: `${String(zoom * 100)}%` }}
-            onError={() => {
-              setFailed(t('failed'));
-            }}
-          />
-        ) : kind === 'pdf' ? (
-          <Suspense fallback={<p className={styles.message}>{t('loading')}</p>}>
-            <PdfView
-              key={url}
-              url={url}
-              onFailed={() => {
-                setFailed(t('failed'));
-              }}
-            />
-          </Suspense>
-        ) : kind === 'text' ? (
-          <TextView key={url} app={app} target={target} />
-        ) : kind === 'audio' ? (
-          <audio key={url} src={url} controls className={styles.audio} aria-label={target.name} />
-        ) : kind === 'video' ? (
-          <video key={url} src={url} controls className={styles.video} aria-label={target.name} />
-        ) : (
-          <p className={styles.message}>{t('unsupported')}</p>
-        )}
+        <FileContent
+          key={url}
+          kind={kind}
+          url={url}
+          name={target.name}
+          zoom={zoom}
+          textKey={['viewer', 'text', target.share, target.folder, target.name]}
+          readText={() => readText(app, target.share, target.folder, target.name)}
+        />
       </div>
     </div>
-  );
-}
-
-function TextView({ app, target }: { app: PithyxApp; target: ViewerTarget }) {
-  const { t } = useTranslation('viewer');
-  const text = useQuery({
-    queryKey: ['viewer', 'text', target.share, target.folder, target.name],
-    queryFn: () => readText(app, target.share, target.folder, target.name),
-  });
-  if (text.isError) {
-    return <p className={styles.message}>{t('failed')}</p>;
-  }
-  if (text.data === undefined) {
-    return <p className={styles.message}>{t('loading')}</p>;
-  }
-  return (
-    <>
-      {text.data.truncated && <p className={styles.note}>{t('truncated')}</p>}
-      {/* Only ever a text node: markup in the file is shown, never parsed. */}
-      <pre className={styles.text}>{text.data.text}</pre>
-    </>
   );
 }

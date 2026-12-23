@@ -23,6 +23,7 @@ public sealed partial class BackupJobService
     public const string RestoreKind = "backup.restore";
     public const string VersionRestored = "backup.version.restored";
     public const string VersionDownloaded = "backup.version.downloaded";
+    public const string VersionPreviewed = "backup.version.previewed";
 
     /// <summary>The most entries one restore takes.</summary>
     public const int MaxRestorePaths = 1000;
@@ -174,9 +175,10 @@ public sealed partial class BackupJobService
 
     /// <summary>
     /// A file of a version for download, or a folder, which the endpoint sends as a zip. Needs a browse session.
-    /// The caller disposes the handle.
+    /// A preview is logged like a download, since it shows the same content, but once per file and session: a PDF is
+    /// read in many ranges. The caller disposes the handle.
     /// </summary>
-    public async Task<(SafeFileHandle Handle, FsStat Stat, string Name)> OpenVersionEntryAsync(ClaimsPrincipal caller, long id, long versionId, string? path, CancellationToken cancellationToken)
+    public async Task<(SafeFileHandle Handle, FsStat Stat, string Name)> OpenVersionEntryAsync(ClaimsPrincipal caller, long id, long versionId, string? path, bool preview, CancellationToken cancellationToken)
     {
         var name = BackupRestorePaths.Clean(path);
         var (version, _, sources) = await VersionWithSourcesAsync(id, versionId, cancellationToken);
@@ -188,11 +190,20 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.FsEntryNotFound);
         }
         var handle = OpenStored(root, stored, stat.Kind == FsKind.Folder ? LinuxFs.ReadOnly | LinuxFs.Directory : LinuxFs.ReadOnly);
-        await audit.RecordAsync(caller, VersionDownloaded, version.JobName, new Dictionary<string, string>
+        var userId = CurrentUser.Id(caller);
+        preview &= stat.Kind == FsKind.File;
+        if (!preview || !browser.WasPreviewed(id, userId, version.Snapshot, name))
         {
-            ["version"] = ResticVersions.ShortId(version.Snapshot),
-            ["path"] = name,
-        }, CancellationToken.None);
+            await audit.RecordAsync(caller, preview ? VersionPreviewed : VersionDownloaded, version.JobName, new Dictionary<string, string>
+            {
+                ["version"] = ResticVersions.ShortId(version.Snapshot),
+                ["path"] = name,
+            }, CancellationToken.None);
+        }
+        if (preview)
+        {
+            browser.NotePreview(id, userId, version.Snapshot, name);
+        }
         return (handle, stat, BackupRestorePaths.Last(name));
     }
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -648,6 +649,59 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         await RunAsync(id);
         using var after = await _admin.GetAsync($"/api/backups/jobs/{id}/versions/{newest}/files", Token);
         Assert.Equal(ErrorCodes.BackupBrowseClosed, await after.ErrorCodeAsync());
+    }
+
+    [Fact]
+    public async Task APreviewShowsImagesPdfAndTextInlineNeverRunsAFileAndIsLoggedOncePerSession()
+    {
+        var id = await CreateJobAsync("Media", sources: new[] { new { shareId = _shareId, path = "Photos" } });
+        _versions = JsonSerializer.Serialize(new { id = Made, time = "2026-11-23T03:00:00Z", paths = new[] { Path.Combine(SharePath, "Photos") }, summary = new { files_new = 1 } }) + "\n";
+        _stored[Made] = new()
+        {
+            ["photo.png"] = "0123456789",
+            ["paper.pdf"] = "%PDF-",
+            ["page.html"] = "<script>alert(1)</script>",
+            ["drawing.svg"] = "<svg/>",
+            ["clip.mp4"] = "video",
+            ["tool.bin"] = "binary",
+        };
+        await RunAsync(id);
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        string Content(string name) => $"/api/backups/jobs/{id}/versions/{version}/content?path=Media/Photos/{name}&inline=true";
+        using (var closed = await _admin.GetAsync(Content("photo.png"), Token))
+        {
+            Assert.Equal(ErrorCodes.BackupBrowseClosed, await closed.ErrorCodeAsync());
+        }
+        (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", null, Token)).Dispose();
+
+        foreach (var (name, type, disposition) in new[]
+        {
+            ("photo.png", "image/png", "inline"),
+            ("paper.pdf", "application/pdf", "inline"),
+            ("page.html", "text/plain", "inline"),
+            ("drawing.svg", "image/svg+xml", "inline"),
+            ("clip.mp4", "application/octet-stream", "attachment"),
+            ("tool.bin", "application/octet-stream", "attachment"),
+        })
+        {
+            using var preview = await _admin.GetAsync(Content(name), Token);
+            Assert.Equal((name, type, disposition), (name, preview.Content.Headers.ContentType?.MediaType, preview.Content.Headers.ContentDisposition?.DispositionType));
+            Assert.StartsWith("sandbox; default-src 'none'", Assert.Single(preview.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
+            Assert.Equal("nosniff", Assert.Single(preview.Headers.GetValues("X-Content-Type-Options")));
+            Assert.True(preview.Headers.CacheControl?.NoStore);
+        }
+        using (var request = new HttpRequestMessage(HttpMethod.Get, Content("photo.png")))
+        {
+            request.Headers.Range = new RangeHeaderValue(2, 4);
+            using var part = await _admin.SendAsync(request, Token);
+            Assert.Equal(HttpStatusCode.PartialContent, part.StatusCode);
+            Assert.Equal(10, part.Content.Headers.ContentRange?.Length);
+            Assert.Equal("234", await part.Content.ReadAsStringAsync(Token));
+        }
+
+        Assert.Equal(6, (await AuditAsync()).Count(entry => entry == ("backup.version.previewed", "Media")));
+        (await _admin.GetAsync(Content("photo.png").Replace("&inline=true", "", StringComparison.Ordinal), Token)).Dispose();
+        Assert.Single(await AuditAsync(), entry => entry == ("backup.version.downloaded", "Media"));
     }
 
     private async Task<JsonElement> FilesAsync(long id, long versionId, string path) =>

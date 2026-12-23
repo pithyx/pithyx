@@ -1097,7 +1097,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** @description Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). Logged. Needs a browse session. */
+        /** @description Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file and browse session. Needs a browse session. */
         get: operations["DownloadBackupVersionEntry"];
         put?: never;
         post?: never;
@@ -12767,6 +12767,7 @@ export interface operations {
     DownloadBackupVersionEntry: {
         parameters: {
             query: {
+                inline?: boolean;
                 path: string;
             };
             header?: never;
