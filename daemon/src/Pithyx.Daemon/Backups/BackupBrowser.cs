@@ -165,27 +165,6 @@ public sealed partial class BackupBrowser(
         }
     }
 
-    /// <summary>Whether the user already looked at this file of a version in the open session.</summary>
-    public bool WasPreviewed(long jobId, long userId, string snapshot, string path)
-    {
-        lock (_sessions)
-        {
-            return _sessions.TryGetValue(jobId, out var session) && session.Previewed.Contains((userId, snapshot, path));
-        }
-    }
-
-    /// <summary>Remembers a preview until the session ends.</summary>
-    public void NotePreview(long jobId, long userId, string snapshot, string path)
-    {
-        lock (_sessions)
-        {
-            if (_sessions.TryGetValue(jobId, out var session))
-            {
-                session.Previewed.Add((userId, snapshot, path));
-            }
-        }
-    }
-
     /// <summary>Ends the job's session, if one is open.</summary>
     public async Task CloseAsync(long jobId)
     {
@@ -296,7 +275,6 @@ public sealed partial class BackupBrowser(
         public CancellationTokenSource Stop { get; } = stop;
         public string Mountpoint { get; } = mountpoint;
         public DateTimeOffset LastUsed { get; set; }
-        public HashSet<(long UserId, string Snapshot, string Path)> Previewed { get; } = [];
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Browse session of backup job {JobId} opened")]

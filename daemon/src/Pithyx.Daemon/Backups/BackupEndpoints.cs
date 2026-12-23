@@ -168,7 +168,7 @@ public static class BackupEndpoints
             .WithDescription("Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. Needs a browse session.");
         jobs.MapGet("/{id:long}/versions/{versionId:long}/content", DownloadAsync)
             .WithName("DownloadBackupVersionEntry")
-            .WithDescription("Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file and browse session. Needs a browse session.");
+            .WithDescription("Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file until nobody looked at it for ten minutes. Needs a browse session.");
         jobs.MapPost("/{id:long}/restore", async Task<Accepted<Jobs.Job>> (long id, BackupRestoreRequest request, BackupJobService service, HttpContext context, CancellationToken cancellationToken) =>
             {
                 var job = await service.RestoreAsync(context.User, id, request, cancellationToken);

@@ -39,7 +39,7 @@ Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Eine Wied
 
 Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` im freigegebenen Ordner des Ziels wieder her und verschiebt die Einträge von dort, darum braucht eine Wiederherstellung dort Platz für das, was sie zurückholt. Ein freigegebener Ordner oder Home, den es nicht mehr gibt, kann die Einträge nicht an ihren Ort zurücknehmen ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) mit dem Grund place); stelle sie stattdessen in einen anderen Ordner wieder her.
 
-Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**, ebenso jede Datei, deren Vorschau du ansiehst, einmal pro Sitzung beim Durchsuchen.
+Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**, ebenso jede Datei, deren Vorschau du ansiehst, einmal, solange du sie dir ansiehst.
 
 ## Ohne die Box
 

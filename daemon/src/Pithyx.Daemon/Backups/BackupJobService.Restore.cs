@@ -31,6 +31,12 @@ public sealed partial class BackupJobService
     /// <summary>The private folder a restore makes in the share; the job's id follows.</summary>
     public const string StagingPrefix = ".pithyx-restore-";
 
+    /// <summary>How long looking at a file again counts as the same preview.</summary>
+    private static readonly TimeSpan _previewWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>When a user last looked at a file of a version, by user, version and path.</summary>
+    private readonly ConcurrentDictionary<(long UserId, long VersionId, string Path), DateTimeOffset> _previewed = new();
+
     /// <summary>Restores going on, by job id; they hold off runs, checks, changes of versions and deleting the job.</summary>
     private readonly ConcurrentDictionary<long, int> _restoring = new();
 
@@ -175,8 +181,8 @@ public sealed partial class BackupJobService
 
     /// <summary>
     /// A file of a version for download, or a folder, which the endpoint sends as a zip. Needs a browse session.
-    /// A preview is logged like a download, since it shows the same content, but once per file and session: a PDF is
-    /// read in many ranges. The caller disposes the handle.
+    /// A preview is logged like a download, since it shows the same content, but once while the user looks at the
+    /// file: a PDF is read in many ranges. The caller disposes the handle.
     /// </summary>
     public async Task<(SafeFileHandle Handle, FsStat Stat, string Name)> OpenVersionEntryAsync(ClaimsPrincipal caller, long id, long versionId, string? path, bool preview, CancellationToken cancellationToken)
     {
@@ -190,9 +196,8 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.FsEntryNotFound);
         }
         var handle = OpenStored(root, stored, stat.Kind == FsKind.Folder ? LinuxFs.ReadOnly | LinuxFs.Directory : LinuxFs.ReadOnly);
-        var userId = CurrentUser.Id(caller);
         preview &= stat.Kind == FsKind.File;
-        if (!preview || !browser.WasPreviewed(id, userId, version.Snapshot, name))
+        if (!preview || IsNewPreview(CurrentUser.Id(caller), versionId, name))
         {
             await audit.RecordAsync(caller, preview ? VersionPreviewed : VersionDownloaded, version.JobName, new Dictionary<string, string>
             {
@@ -200,11 +205,23 @@ public sealed partial class BackupJobService
                 ["path"] = name,
             }, CancellationToken.None);
         }
-        if (preview)
-        {
-            browser.NotePreview(id, userId, version.Snapshot, name);
-        }
         return (handle, stat, BackupRestorePaths.Last(name));
+    }
+
+    private bool IsNewPreview(long userId, long versionId, string path)
+    {
+        var now = time.GetUtcNow();
+        foreach (var (seen, at) in _previewed)
+        {
+            if (now - at > _previewWindow)
+            {
+                _previewed.TryRemove(seen, out _);
+            }
+        }
+        var key = (userId, versionId, path);
+        var isNew = !_previewed.ContainsKey(key);
+        _previewed[key] = now;
+        return isNew;
     }
 
     /// <summary>Writes a folder of a version into a zip, files and folders only; symlinks and devices are left out.</summary>

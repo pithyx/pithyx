@@ -39,7 +39,7 @@ Files come back with their owner, group, permissions, ACLs and times. A restore 
 
 The box restores into a hidden folder `.pithyx-restore-<number>` in the target's shared folder and moves the entries from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
 
-Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once per browse session.
+Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once for as long as you keep looking at it.
 
 ## Without the box
 
