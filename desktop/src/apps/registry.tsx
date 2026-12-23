@@ -168,7 +168,7 @@ export const coreApps: readonly AppEntry[] = [
       minSize: { width: 320, height: 360 },
     },
     Component: lazy(() =>
-      Promise.all([import('./backup/BackupWindow'), loadTranslations('backup')]).then(
+      Promise.all([import('./backup/BackupWindow'), loadTranslations('backup', 'viewer')]).then(
         ([{ BackupWindow }]) => ({ default: BackupWindow }),
       ),
     ),

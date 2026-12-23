@@ -15,6 +15,12 @@ namespace Pithyx.Daemon.Files;
 /// <summary>Files in shares: listings, downloads with range requests, streamed uploads, new folders and renames.</summary>
 public static class FileEndpoints
 {
+    /// <summary>
+    /// The policy of a user's file shown inline: it must never run with the desktop's origin, so no scripts and no
+    /// plugins, also when its address is opened on its own.
+    /// </summary>
+    public const string InlinePolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+
     private static readonly FileExtensionContentTypeProvider _types = new();
 
     public static IServiceCollection AddPithyxFiles(this IServiceCollection services)
@@ -238,8 +244,7 @@ public static class FileEndpoints
         var (stream, stat, name) = await files.OpenReadAsync(context.User, shareId, path, cancellationToken);
         context.Response.RegisterForDispose(stream);
         var headers = context.Response.Headers;
-        // A file from a share must never run with the desktop's origin: no scripts, no plugins, no sniffing.
-        headers[HeaderNames.ContentSecurityPolicy] = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+        headers[HeaderNames.ContentSecurityPolicy] = InlinePolicy;
         headers[HeaderNames.XContentTypeOptions] = "nosniff";
         headers[HeaderNames.CacheControl] = "private, no-cache";
         var disposition = new ContentDispositionHeaderValue(inline == true ? "inline" : "attachment");

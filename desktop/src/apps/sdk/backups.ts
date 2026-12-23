@@ -168,6 +168,14 @@ interface BackupMethods {
     params: { id: number; versionId: number; path: string; name: string };
     result: null;
   };
+  /**
+   * Makes sure a browse session is open and answers with the URL that serves a file of a version for a preview, with
+   * range requests and the sandbox CSP.
+   */
+  'internal.admin.backups.preview': {
+    params: { id: number; versionId: number; path: string };
+    result: { url: string };
+  };
 }
 
 export const targetsKey = ['backups', 'targets'] as const;
@@ -307,6 +315,25 @@ function historyQuery({ jobId, kind, state, since, until, before, limit }: Backu
     ...(before === undefined ? {} : { before }),
     ...(limit === undefined ? {} : { limit }),
   };
+}
+
+const contentUrl = (id: number, versionId: number, query: Record<string, string>) =>
+  `/api/backups/jobs/${String(id)}/versions/${String(versionId)}/content?${new URLSearchParams(query).toString()}`;
+
+const opening = new Map<number, Promise<null>>();
+
+/** Opens a job's browse session, once for everything that asks meanwhile: a second request would find the job busy. */
+function openSession(id: number): Promise<null> {
+  const running =
+    opening.get(id) ??
+    daemon(async () => {
+      unwrap(await api.POST('/api/backups/jobs/{id}/browse', { params: { path: { id } } }));
+      return null;
+    }).finally(() => {
+      opening.delete(id);
+    });
+  opening.set(id, running);
+  return running;
 }
 
 const isVersionPath = (value: unknown): value is { id: number; versionId: number; path: string } =>
@@ -674,15 +701,7 @@ export function backupsHost(): HostExtensions {
     },
     'internal.admin.backups.browse': {
       validate: hasId,
-      handle: (params) =>
-        daemon(async () => {
-          unwrap(
-            await api.POST('/api/backups/jobs/{id}/browse', {
-              params: { path: { id: (params as { id: number }).id } },
-            }),
-          );
-          return null;
-        }),
+      handle: (params) => openSession((params as { id: number }).id),
     },
     'internal.admin.backups.files': {
       validate: isVersionPath,
@@ -738,12 +757,17 @@ export function backupsHost(): HostExtensions {
       handle: (params) => {
         const { id, versionId, path, name } =
           params as BackupMethods['internal.admin.backups.download']['params'];
-        const query = new URLSearchParams({ path });
-        download(
-          `/api/backups/jobs/${String(id)}/versions/${String(versionId)}/content?${query.toString()}`,
-          name,
-        );
+        download(contentUrl(id, versionId, { path }), name);
         return Promise.resolve(null);
+      },
+    },
+    'internal.admin.backups.preview': {
+      validate: isVersionPath,
+      handle: async (params) => {
+        const { id, versionId, path } =
+          params as BackupMethods['internal.admin.backups.preview']['params'];
+        await openSession(id);
+        return { url: contentUrl(id, versionId, { path, inline: 'true' }) };
       },
     },
   };

@@ -409,7 +409,7 @@ export const appScreens: ScreenDefinition[] = [
     group: 'apps',
     title: 'Backup: restore',
     description:
-      'The restore page opened from a version of Documents: the backup and version, the versions on a timeline, a folder of the version with what changed against the one before, and a file selected with its versions on the box and in the backup.',
+      'The restore page opened from a version of Documents: the backup and version, the versions on a timeline, a folder of the version with what changed against the one before, and a PDF selected with its preview and its versions on the box and in the backup.',
     render: (context) => (
       <CoreAppScene
         context={context}

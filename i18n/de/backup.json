@@ -484,6 +484,8 @@
     "loading": "Version wird gelesen…",
     "empty": "Dieser Ordner ist in dieser Version leer.",
     "details": "Details des ausgewählten Eintrags",
+    "preview": "Vorschau",
+    "previewTooLarge": "Keine Vorschau über {size}. Lade diese Version herunter, um sie anzusehen.",
     "versionsOf": "Versionen dieses Eintrags",
     "current": "Aktuell auf der Box",
     "missing": "nicht vorhanden",
