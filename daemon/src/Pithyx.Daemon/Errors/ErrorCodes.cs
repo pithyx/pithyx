@@ -794,6 +794,13 @@ public static class ErrorCodes
     public const string FsShareNotFound = "fs.share.not_found";
 
     /// <summary>
+    /// A user reads or writes a file of the shared folder <c>params.name</c> over SFTP right now, so its dataset cannot
+    /// be destroyed, renamed or exported; <c>params.user</c> is that user. Nothing was changed.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string FsShareInUse = "fs.share.in_use";
+
+    /// <summary>
     /// The share exists and the user may use it, but its dataset cannot be reached now; <c>params.name</c> is the share
     /// and <c>params.reason</c> one of <c>pool_missing</c>, <c>pool_unavailable</c> or <c>not_mounted</c>
     /// (<see cref="Shares.ShareAvailability"/>). It comes back once its pool does.

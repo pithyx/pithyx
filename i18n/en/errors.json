@@ -284,6 +284,7 @@
       "description_invalid": "The description can have at most {max} characters and no line breaks.",
       "exists": "A share with this name already exists.",
       "folder_dev_only": "Existing folders can only be registered as shares on a development machine. Create a shared folder instead; it gets its own dataset.",
+      "in_use": "{user} is transferring files of {name} over SFTP right now. Wait until that is done or end the connection, then try again. Nothing was changed.",
       "invalid": "The share could not be created. It needs a name and an existing folder outside the system directories.",
       "name_mismatch": "The typed name does not match. Type {name} exactly.",
       "name_reserved": "The name {name} is used by Pithyx itself. Choose another name.",
