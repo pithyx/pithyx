@@ -27,11 +27,11 @@ _Box-Backups listet jedes Backup mit seinem Ziel, dem letzten und nächsten Lauf
 - **Größe**: die Größe der letzten Version.
 - **Letzte 14 Tage**: ein Balken pro Tag, grün für ein Backup ohne Probleme, orange für Warnungen, rot für einen Fehlschlag und grau für einen Tag ohne Backup. Ein Screenreader liest stattdessen die Anzahlen vor.
 
-Eine ausgewählte Zeile öffnet rechts ihre Details: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, den Zeitplan, den nächsten Lauf, das letzte erfolgreiche Backup, die Integritätsprüfung, das Repository, die Ordner und **Letzte Läufe**. Die Werkzeugleiste wirkt auf das ausgewählte Backup: **Öffnen**, **Jetzt sichern** (oder **Abbrechen**, während es läuft), **Jetzt prüfen**, **Bearbeiten** und **Löschen**. **Öffnen**, ein Doppelklick oder Enter auf einer Zeile öffnet die eigene Seite des Backups.
+Eine ausgewählte Zeile öffnet rechts ihre Details: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, den Zeitplan, den nächsten Lauf, das letzte erfolgreiche Backup, die Integritätsprüfung, das Repository, die Ordner und **Letzte Läufe**. Die Werkzeugleiste wirkt auf das ausgewählte Backup: **Öffnen**, **Jetzt sichern** (oder **Abbrechen**, während es läuft), **Wiederherstellen**, **Bearbeiten** und **Löschen**. **Wiederherstellen** öffnet die neueste Version auf der Seite [Wiederherstellen](/de/docs/admin/backup-restore/). **Öffnen**, ein Doppelklick oder Enter auf einer Zeile öffnet die eigene Seite des Backups.
 
 ## Die Seite eines Backups
 
-Die Seite eines Backups zeigt im Titel seinen Namen, die Markierung **Von der Box** und seinen Zustand, darunter den Weg zurück zu **Box-Backups** und seinen Weg von den Ordnern zum Ziel. Die Werkzeugleiste hat **Jetzt sichern** (oder **Abbrechen**), **Jetzt prüfen**, **Bearbeiten**, **Löschen** und **Schlüssel**, und die Seite hat diese Reiter:
+Die Seite eines Backups zeigt im Titel seinen Namen, die Markierung **Von der Box** und seinen Zustand, darunter den Weg zurück zu **Box-Backups** und seinen Weg von den Ordnern zum Ziel. Die Werkzeugleiste hat **Jetzt sichern** (oder **Abbrechen**), **Jetzt prüfen**, **Wiederherstellen**, **Bearbeiten**, **Löschen** und **Schlüssel**, und die Seite hat diese Reiter:
 
 - **Übersicht**: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, Zeitplan, nächsten Lauf, letztes Backup, Integritätsprüfung, Repository, Ordner und die letzten Läufe.
 - **Versionen**: jede Version im Repository (siehe unten).
@@ -58,12 +58,12 @@ Die Box speichert die Versionen nach jedem Lauf und nach jeder Änderung einer V
 
 ## Ein Box-Backup hinzufügen
 
-1. Füge zuerst ein [Ziel](/de/docs/admin/backup-targets/) hinzu und teste seine Verbindung.
-2. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**.
-3. Gib einen Namen ein und wähle das Ziel. **Ordner des Repositorys** ist der Ordner unterhalb des Ordners des Ziels, der das Repository dieses Backups enthält; er folgt dem Namen, bis du ihn änderst.
-4. Wähle unter **Zu sichernde Ordner** einen freigegebenen Ordner oder Home-Ordner und unter **Ordner darin** einen Ordner darin, oder nichts für alles. **Ordner hinzufügen** fügt weitere hinzu, bis zu 32.
-5. Wähle, wann er **Sichert**: stündlich, täglich, wöchentlich oder monatlich zu einer Uhrzeit, oder einen Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag). Die Zeiten gelten in der Zeitzone der Box. Ohne **Nach Zeitplan ausführen** läuft das Backup nur von Hand.
-6. Lege die **Aufzubewahrenden Versionen** und die **Prüfung** fest (siehe unten) und unter **Weitere Einstellungen** die Grenzen, die Zeit bis überfällig und die Ausnahmen.
+1. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**. Gibt es noch kein Ziel, fragt die Box zuerst nach einem [Ziel](/de/docs/admin/backup-targets/); teste dort die Verbindung und mach mit **Weiter zum Backup** weiter.
+2. Gib einen Namen ein.
+3. Wähle unter **Zu sichernde Ordner** einen freigegebenen Ordner oder Home-Ordner und unter **Ordner darin** einen Ordner darin, oder nichts für alles. **Ordner hinzufügen** fügt weitere hinzu, bis zu 32.
+4. Lass die **Art** auf **Mit Versionen** (die andere ist der [Spiegel](/de/docs/admin/backup-mirrors/)) und wähle das Ziel.
+5. Wähle, wann das Backup **Sichert**: stündlich, täglich, wöchentlich oder monatlich zu einer Uhrzeit, oder einen Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag). Die Zeiten gelten in der Zeitzone der Box. Ohne **Nach Zeitplan ausführen** läuft das Backup nur von Hand.
+6. Lege die **Aufzubewahrenden Versionen** fest. Unter **Weitere Einstellungen** steht, was die meisten Backups lassen, wie es ist (siehe unten).
 7. Wähle **Erstellen**. Die Box legt das Repository auf dem Ziel an und zeigt seinen Schlüssel.
 
 Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchentliche und 12 monatliche Versionen und prüft das Repository jeden Sonntag um 05:00, wobei es 5 Prozent der Daten liest.
@@ -110,6 +110,8 @@ Nach jedem erfolgreichen Backup wendet die Box die Aufbewahrung an: Sie behält 
 
 ## Weitere Einstellungen
 
+- **Ordner des Repositorys**, bei einem neuen Backup: der Ordner unterhalb des Ordners des Ziels, der das Repository dieses Backups enthält; er folgt dem Namen, bis du ihn änderst. **Vorhandenes Repository verwenden** verbindet das Backup mit einem, das schon dort liegt.
+- **Prüfung**: wann das Repository geprüft wird und wie viel der Daten dabei zurückgelesen wird (siehe oben).
 - **Upload-Grenze in KiB/s** und **Download-Grenze in KiB/s**: begrenzen die Bandbreite, die restic zum Ziel nutzt; 0 für keine Grenze.
 - **Als überfällig melden nach Stunden**: wie lange das Backup ohne erfolgreichen Lauf bleiben darf, bevor es gemeldet wird. Leer heißt das Dreifache der Zeit zwischen zwei geplanten Läufen, mindestens zwei Tage.
 - **Ausnahmen**: ein restic-Muster pro Zeile, zum Beispiel `*.tmp` oder `**/cache`, bis zu 100.

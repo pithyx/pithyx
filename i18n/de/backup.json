@@ -51,7 +51,9 @@
     "fingerprints": "Der Server hat diese Host-Schlüssel angeboten. Vergleich den Fingerabdruck mit dem, den dir dein Anbieter oder die Person zeigt, die den Server betreut (auf dem Server selbst: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Speichere nur, wenn er übereinstimmt: Die Box verbindet sich für dieses Ziel mit keinem anderen Server.",
     "hostKey": "Zu bestätigender Host-Schlüssel",
     "confirm": "Fingerabdruck stimmt, speichern",
-    "saved": "{name} ist gespeichert. Trag seinen öffentlichen Schlüssel auf dem Server ein und teste dann die Verbindung."
+    "saved": "{name} ist gespeichert. Trag seinen öffentlichen Schlüssel auf dem Server ein und teste dann die Verbindung.",
+    "continue": "Weiter zum Backup",
+    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box. Danach wählst du Ordner und Zeitplan."
   },
   "edit": {
     "title": "{name} bearbeiten",
@@ -89,11 +91,9 @@
     "add": "Box-Backup hinzufügen",
     "list": "Box-Backups",
     "loading": "Backups werden geladen",
-    "intro": "Ordner dieser Box, gesichert auf ein Ziel außerhalb: einen SFTP-Server oder eine zweite Box. Jeder Lauf macht zuerst einen ZFS-Snapshot, damit das Backup einen Zeitpunkt zeigt. Ein versioniertes Backup behält so viele Versionen, wie du einstellst; ein Spiegel behält eine einfache Kopie.",
+    "intro": "Kopien von Ordnern dieser Box auf einem anderen Server oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
     "emptyTitle": "Noch kein Box-Backup",
     "empty": "Füge das erste Backup von freigegebenen Ordnern und Home-Ordnern auf ein Ziel hinzu.",
-    "noTargetsTitle": "Noch kein Ziel",
-    "noTargets": "Ein Backup braucht einen Server, auf den es sichert. Füge zuerst ein Ziel hinzu.",
     "status": {
       "running": "Sichert",
       "checking": "Prüft",
@@ -134,7 +134,8 @@
     "details": "Details des Backups",
     "lastBackup": "Letztes Backup",
     "check": "Integritätsprüfung",
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "restore": "Wiederherstellen"
   },
   "runs": {
     "title": "Letzte Läufe",
@@ -226,9 +227,9 @@
     "excludes": "Ausnahmen",
     "excludesHint": "Ein restic-Muster pro Zeile, zum Beispiel *.tmp oder **/cache.",
     "kind": "Art",
-    "kindVersioned": "Versioniertes Backup",
+    "kindVersioned": "Mit Versionen",
     "kindMirror": "Spiegel",
-    "kindVersionedHint": "Verschlüsselt in einem restic-Repository, mit so vielen Versionen, wie du einstellst. Dateien holst du über Wiederherstellen zurück."
+    "kindVersionedHint": "Verschlüsselt, und du kannst zu früheren Versionen einer Datei zurück. Für die meisten Backups die richtige Wahl."
   },
   "key": {
     "title": "Schlüssel von {name}",
@@ -533,11 +534,9 @@
     "toolbar": "Server-Backups",
     "add": "Server-Backup hinzufügen",
     "list": "Server-Backups",
-    "intro": "Ordner von Linux-Servern, die diese Box über SSH mit rsync in einen Ordner eines freigegebenen Ordners abholt und mit Versionen als ZFS-Snapshots aufbewahrt. Auf dem Server läuft nichts von Pithyx.",
+    "intro": "Kopien von Ordnern deiner Linux-Server auf dieser Box. Die Box holt sie nach Zeitplan ab und behält frühere Versionen.",
     "emptyTitle": "Noch kein Server-Backup",
     "empty": "Füge das erste Backup eines Linux-Servers auf diese Box hinzu.",
-    "noTargetsTitle": "Noch kein Server",
-    "noTargets": "Ein Server-Backup braucht einen Server, von dem es liest. Füge zuerst einen Server hinzu.",
     "runNow": "Jetzt abholen",
     "server": "Server",
     "paths": "Ordner auf dem Server",
@@ -573,7 +572,8 @@
   },
   "addServer": {
     "title": "Server hinzufügen",
-    "saved": "{name} ist gespeichert. Trag seine Zeile in die authorized_keys auf dem Server ein und teste dann die Verbindung."
+    "saved": "{name} ist gespeichert. Trag seine Zeile in die authorized_keys auf dem Server ein und teste dann die Verbindung.",
+    "first": "Zuerst der Server, von dem die Box abholt. Danach wählst du seine Ordner und den Zeitplan."
   },
   "deleteServer": {
     "text": "Die Box vergisst den Server und seinen Schlüssel. Entferne seine Zeile auch aus den authorized_keys auf dem Server; die Server-Backups auf dieser Box bleiben erhalten."

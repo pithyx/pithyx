@@ -24,11 +24,11 @@ Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH star
 
 ## Einen Spiegel hinzufügen
 
-1. Lege zuerst ein [Ziel](/de/docs/admin/backup-targets/) an und teste seine Verbindung.
-2. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**.
-3. Gib einen Namen ein und wähle unter **Art** den **Spiegel**.
-4. Wähle das Ziel. **Ordner auf dem Ziel** ist der Ordner unterhalb des Ordners des Ziels, der die Kopie enthält; er folgt dem Namen, bis du ihn änderst. Die Box legt ihn an, wenn er fehlt. Eine Kopie, die schon dort liegt, zum Beispiel von vor einer Neuinstallation, bringt der erste Lauf auf den neuesten Stand. Zwei Backups der Box können nicht denselben Ordner auf einem Ziel nutzen ([`backup.repository.exists`](/de/docs/reference/errors/#backup.repository.exists)).
-5. Wähle unter **Zu sichernde Ordner** freigegebene Ordner oder Home-Ordner und Ordner darin, wie bei einem [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen).
+1. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**. Gibt es noch kein [Ziel](/de/docs/admin/backup-targets/), fragt die Box zuerst danach.
+2. Gib einen Namen ein.
+3. Wähle unter **Zu sichernde Ordner** freigegebene Ordner oder Home-Ordner und Ordner darin, wie bei einem [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen).
+4. Wähle unter **Art** den **Spiegel**.
+5. Wähle das Ziel. **Ordner auf dem Ziel** unter **Weitere Einstellungen** ist der Ordner unterhalb des Ordners des Ziels, der die Kopie enthält; er folgt dem Namen, bis du ihn änderst. Die Box legt ihn an, wenn er fehlt. Eine Kopie, die schon dort liegt, zum Beispiel von vor einer Neuinstallation, bringt der erste Lauf auf den neuesten Stand. Zwei Backups der Box können nicht denselben Ordner auf einem Ziel nutzen ([`backup.repository.exists`](/de/docs/reference/errors/#backup.repository.exists)).
 6. Wähle, ob die Box **Auf dem Ziel löschen, was hier gelöscht wurde** soll. Aus, die Vorgabe, behält Dateien auf dem Ziel, die auf der Box weg sind.
 7. Wähle, wann er **Spiegelt**, und unter **Weitere Einstellungen** die Upload-Grenze, die Zeit bis überfällig und die Ausnahmen (rsync-Muster, zum Beispiel `*.tmp` oder `cache/`).
 8. Wähle **Erstellen**. Die Box legt den Ordner über SFTP an, schreibt und entfernt eine Testdatei und lässt rsync den Ordner auflisten; dann speichert sie den Spiegel. Ein Spiegel hat keinen Schlüssel.
