@@ -170,6 +170,9 @@ public static class ResticCommands
     /// <summary>What changed from version <paramref name="from"/> to <paramref name="to"/>.</summary>
     public static IReadOnlyList<string> Diff(IReadOnlyList<string> global, string from, string to) => [.. global, "diff", "--", from, to];
 
+    /// <summary>Every file and folder of a version.</summary>
+    public static IReadOnlyList<string> List(IReadOnlyList<string> global, string snapshot) => [.. global, "ls", "--", snapshot];
+
     /// <summary>Adds or removes <see cref="ProtectedTag"/> on a version; restic gives the version a new id.</summary>
     public static IReadOnlyList<string> Protect(IReadOnlyList<string> global, string snapshot, bool protect) =>
         [.. global, "tag", protect ? "--add" : "--remove", ProtectedTag, "--", snapshot];

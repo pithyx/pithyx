@@ -45,6 +45,22 @@ public sealed record BackupFileCurrent(BackupFileKind Kind, long? Size, DateTime
 /// <param name="Versions">Newest first, one per version.</param>
 public sealed record BackupFileHistory(string Path, BackupFileCurrent? Current, IReadOnlyList<BackupFileVersion> Versions);
 
+/// <summary>A file or folder whose name matched a search, in the versions that have it.</summary>
+/// <param name="Source">The folder of the backup that holds it, as at the top of a version.</param>
+/// <param name="Path">Its path below that folder.</param>
+/// <param name="Kind">Folder, or file for anything else.</param>
+/// <param name="VersionId">The newest version that has it.</param>
+/// <param name="Time">When that version was made, UTC.</param>
+/// <param name="Versions">How many versions have it.</param>
+/// <param name="GoneSince">When the first version without it was made, UTC; null when the newest version has it.</param>
+public sealed record BackupNameHit(string Source, string Path, BackupFileKind Kind, long VersionId, DateTimeOffset Time, int Versions, DateTimeOffset? GoneSince);
+
+/// <summary>What a search in a backup's versions found.</summary>
+/// <param name="Hits">Names that start with the first word first, then the shorter ones; at most 100.</param>
+/// <param name="Complete">False while the box has not read the names of every version yet; the next run reads them.</param>
+/// <param name="More">There are more hits than these.</param>
+public sealed record BackupNameResults(IReadOnlyList<BackupNameHit> Hits, bool Complete, bool More);
+
 /// <summary>Where a restore puts the entries.</summary>
 /// <param name="ShareId">The shared folder or home.</param>
 /// <param name="Path">The folder in it, empty for its top.</param>

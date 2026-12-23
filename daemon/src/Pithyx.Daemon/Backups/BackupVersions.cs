@@ -94,6 +94,13 @@ public sealed record ResticSnapshot(
 /// <param name="Removed">Files removed.</param>
 public sealed record ResticDiff(IReadOnlyList<BackupVersionChange> Changes, long Added, long Modified, long Removed);
 
+/// <summary>A name in restic's listing of a version, or in the difference between two.</summary>
+/// <param name="Path">Its path as restic stored it.</param>
+/// <param name="Folder">Whether it is a folder.</param>
+/// <param name="Change">Added for every name of a listing; modified for a name both versions have.</param>
+/// <param name="Retyped">It was something else before, for example a folder that is a file now.</param>
+public sealed record ResticName(string Path, bool Folder, BackupChangeKind Change, bool Retyped = false);
+
 /// <summary>restic's JSON about versions (#404), pure.</summary>
 public static class ResticVersions
 {
@@ -151,6 +158,30 @@ public static class ResticVersions
                 }
             }
             return result;
+        }
+    }
+
+    /// <summary>The name in a line of <c>ls --json</c> or <c>diff --json</c>; null for any other line.</summary>
+    public static ResticName? Name(string line)
+    {
+        if (Json(line, '{') is not { } document)
+        {
+            return null;
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            if (String(root, "path") is not { } path)
+            {
+                return null;
+            }
+            if (String(root, "message_type") == "change")
+            {
+                var modifier = String(root, "modifier") ?? "";
+                var kind = modifier == "+" ? BackupChangeKind.Added : modifier == "-" ? BackupChangeKind.Removed : BackupChangeKind.Modified;
+                return new ResticName(path.TrimEnd('/'), path.EndsWith('/'), kind, modifier.Contains('T', StringComparison.Ordinal));
+            }
+            return String(root, "type") is { } type ? new ResticName(path, type == "dir", BackupChangeKind.Added) : null;
         }
     }
 

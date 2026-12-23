@@ -292,6 +292,7 @@ public sealed partial class EndpointMatrixTests : IDisposable
         ["BrowseBackupJob"] = Need.Admin,
         ["ListBackupVersionFiles"] = Need.Admin,
         ["GetBackupFileHistory"] = Need.Admin,
+        ["SearchBackupNames"] = Need.Admin,
         ["DownloadBackupVersionEntry"] = Need.Admin,
         ["RestoreBackupVersion"] = Need.Admin,
         ["ListApps"] = Need.Admin,

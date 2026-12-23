@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -9,6 +10,7 @@ using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
+using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Tests.Jobs;
 using Pithyx.Daemon.Tests.Support;
 using static Pithyx.Daemon.Tests.Auth.AuthApi;
@@ -36,6 +38,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string _snapshots = "";
     private string _versions = "[]";
     private string _forget = "";
+    private string _list = "";
     private string _diff = "";
     private string _tag = "";
 
@@ -481,8 +484,10 @@ public sealed class BackupJobApiTests : IAsyncLifetime
             ["added Media/Photos/new.jpg", "removed Media/Photos/old.jpg"],
             newest.GetProperty("changes").EnumerateArray().Select(change => $"{change.GetProperty("change").GetString()} {change.GetProperty("path").GetString()}"));
         Assert.Equal(JsonValueKind.Null, versions[1].GetProperty("changes").ValueKind);
-        var diff = Assert.Single(_commands.Calls, call => call.Arguments.Contains("diff"));
-        Assert.Equal(["diff", "--", Older, Made], diff.Arguments.TakeLast(4));
+        // Once for the changes of the version and once for the names a search finds.
+        var diffs = _commands.Calls.Where(call => call.Arguments.Contains("diff")).ToList();
+        Assert.Equal(2, diffs.Count);
+        Assert.All(diffs, diff => Assert.Equal(["diff", "--", Older, Made], diff.Arguments.TakeLast(4)));
         Assert.DoesNotContain(_commands.Calls, call => call.Arguments.Contains("tag"));
 
         // A version the retention deleted leaves the list; one it kept stays with its id.
@@ -652,6 +657,64 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASearchFindsNamesInEveryVersionWithoutASessionOrTheTarget()
+    {
+        var id = await CreateJobAsync("Media", sources: new[] { new { shareId = _shareId, path = "Photos" } });
+        var photos = Path.Combine(SharePath, "Photos");
+        var pools = _daemon.Services.GetRequiredService<PoolInventory>();
+        pools.Replace(pools.Current with
+        {
+            Datasets = [.. pools.Current.Datasets.Where(dataset => dataset.Name != "pithyxtestm/pithyx/backup-cache"),
+                new("pithyxtestm/pithyx/backup-cache", "pithyxtestm", "filesystem", 0, 0, 0, CacheRoot, true, "off", null, null, null, null, "lz4", 131072, null, null, 0)],
+        });
+        Assert.True((await SearchAsync(id, "beach")).GetProperty("complete").GetBoolean());
+        string Snapshots(params (string Id, string Time)[] versions) =>
+            JsonSerializer.Serialize(versions.Select(version => new { id = version.Id, time = version.Time, paths = new[] { photos }, summary = new { files_new = 1 } }));
+        string Lines(params object[] lines) => string.Join('\n', lines.Select(line => JsonSerializer.Serialize(line))) + "\n";
+        _list = Lines(
+            new { time = "2026-11-22T03:00:00Z", paths = new[] { photos } },
+            new { name = "Photos", type = "dir", path = photos },
+            new { name = "Trip", type = "dir", path = photos + "/Trip" },
+            new { name = "beach.jpg", type = "file", path = photos + "/Trip/beach.jpg" },
+            new { name = "beach.txt", type = "file", path = photos + "/beach.txt" });
+        _versions = Snapshots((Older, "2026-11-22T03:00:00Z"));
+        await RunAsync(id);
+        _diff = Lines(
+            new { message_type = "change", path = photos + "/Trip/beach.jpg", modifier = "-" },
+            new { message_type = "change", path = photos + "/beach.txt", modifier = "M" },
+            new { message_type = "change", path = photos + "/Beaches/", modifier = "+" });
+        _versions = Snapshots((Older, "2026-11-22T03:00:00Z"), (Made, "2026-11-23T03:00:00Z"));
+        await RunAsync(id);
+        var calls = _commands.Calls.Count;
+
+        var result = await SearchAsync(id, "BEACH");
+
+        Assert.Equal(calls, _commands.Calls.Count);
+        Assert.True(result.GetProperty("complete").GetBoolean());
+        var hits = result.GetProperty("hits").EnumerateArray().ToDictionary(hit => hit.GetProperty("path").GetString()!);
+        Assert.Equal(["Beaches", "Trip/beach.jpg", "beach.txt"], hits.Keys.Order(StringComparer.Ordinal));
+        Assert.All(hits.Values, hit => Assert.Equal("Media/Photos", hit.GetProperty("source").GetString()));
+        Assert.Equal(("folder", 1), (hits["Beaches"].GetProperty("kind").GetString(), hits["Beaches"].GetProperty("versions").GetInt32()));
+        Assert.Equal((2, JsonValueKind.Null), (hits["beach.txt"].GetProperty("versions").GetInt32(), hits["beach.txt"].GetProperty("goneSince").ValueKind));
+        var versions = await VersionsAsync(id);
+        var gone = hits["Trip/beach.jpg"];
+        Assert.Equal(versions[1].GetProperty("id").GetInt64(), gone.GetProperty("versionId").GetInt64());
+        Assert.Equal(DateTimeOffset.Parse("2026-11-23T03:00:00Z", CultureInfo.InvariantCulture), gone.GetProperty("goneSince").GetDateTimeOffset());
+
+        // A folder that is a file now: restic's difference leaves out what it held, so the version is read whole.
+        _diff = Lines(new { message_type = "change", path = photos + "/Beaches", modifier = "T" });
+        _list = Lines(new { name = "Beaches", type = "file", path = photos + "/Beaches" });
+        _versions = Snapshots((Older, "2026-11-22T03:00:00Z"), (Made, "2026-11-23T03:00:00Z"), (new string('d', 64), "2026-11-24T03:00:00Z"));
+        await RunAsync(id);
+        var last = (await SearchAsync(id, "beach")).GetProperty("hits").EnumerateArray().ToDictionary(hit => hit.GetProperty("path").GetString()!);
+        Assert.Equal("file", last["Beaches"].GetProperty("kind").GetString());
+        Assert.NotEqual(JsonValueKind.Null, last["beach.txt"].GetProperty("goneSince").ValueKind);
+
+        using var tooLong = await _admin.GetAsync($"/api/backups/jobs/{id}/names?q={new string('x', 201)}", Token);
+        Assert.Equal(ErrorCodes.RequestBodyInvalid, await tooLong.ErrorCodeAsync());
+    }
+
+    [Fact]
     public async Task APreviewShowsImagesPdfAndTextInlineNeverRunsAFileAndIsLoggedOnce()
     {
         var id = await CreateJobAsync("Media", sources: new[] { new { shareId = _shareId, path = "Photos" } });
@@ -703,6 +766,9 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         (await _admin.GetAsync(Content("photo.png").Replace("&inline=true", "", StringComparison.Ordinal), Token)).Dispose();
         Assert.Single(await AuditAsync(), entry => entry == ("backup.version.downloaded", "Media"));
     }
+
+    private async Task<JsonElement> SearchAsync(long id, string query) =>
+        JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/names?q={Uri.EscapeDataString(query)}", Token)).RootElement;
 
     private async Task<JsonElement> FilesAsync(long id, long versionId, string path) =>
         JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/versions/{versionId}/files?path={Uri.EscapeDataString(path)}", Token)).RootElement;
@@ -846,6 +912,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 return new CommandResult(0, _forget, "", TimeSpan.Zero);
             case "env" when arguments.Contains("snapshots"):
                 return new CommandResult(0, _versions, "", TimeSpan.Zero);
+            case "env" when arguments.Contains("ls"):
+                return new CommandResult(0, _list, "", TimeSpan.Zero);
             case "env" when arguments.Contains("diff"):
                 return new CommandResult(0, _diff, "", TimeSpan.Zero);
             case "env" when arguments.Contains("tag"):

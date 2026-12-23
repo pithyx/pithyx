@@ -166,6 +166,10 @@ public static class BackupEndpoints
                 TypedResults.Ok(await service.HistoryAsync(id, path, cancellationToken)))
             .WithName("GetBackupFileHistory")
             .WithDescription("Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. A box backup needs a browse session.");
+        jobs.MapGet("/{id:long}/names", async Task<Ok<BackupNameResults>> (long id, string q, BackupJobService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.SearchNamesAsync(id, q, cancellationToken)))
+            .WithName("SearchBackupNames")
+            .WithDescription("Administrators only. The files and folders in every version of a box backup whose names contain every word of q (at most 200 characters), with the newest version that has each and since when it is gone. Reads an index of names each run adds its version to, so it needs no browse session and no connection to the target; complete is false until the next run read the names of every version.");
         jobs.MapGet("/{id:long}/versions/{versionId:long}/content", DownloadAsync)
             .WithName("DownloadBackupVersionEntry")
             .WithDescription("Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file until nobody looked at it for ten minutes. A box backup needs a browse session.");

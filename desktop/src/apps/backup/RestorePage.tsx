@@ -5,13 +5,14 @@ import {
   Dialog,
   Radio,
   RadioGroup,
+  SearchField,
   Select,
   TextField,
   Toolbar,
   type DataTableColumn,
 } from '@pithyx/ui';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useDeferredValue, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../desktop/format';
 import { ErrorNotice } from '../../errors/ErrorNotice';
@@ -32,11 +33,13 @@ import {
 import {
   backupsCall,
   browseKey,
+  jobsKey,
   sourcesKey,
   versionsKey,
   type BackupFileEntry,
   type BackupFileVersion,
   type BackupJob,
+  type BackupNameHit,
   type BackupRestoreConflict,
   type BackupRestoreResult,
   type BackupVersion,
@@ -81,7 +84,7 @@ const CHANGE_TONES = { added: 'success', modified: 'accent', removed: 'danger' }
  * were or into another folder, with their owners, permissions and times; a file in place is kept, replaced or left.
  * The selected file shows in the details pane with a preview and its versions, each to download or to put next to
  * the current one. The versions of server backups (#421, D424) work the same way; they come back to this box, not to
- * the server.
+ * the server. A search finds names in every version of a box backup (#415).
  */
 export function RestorePage({
   app,
@@ -104,6 +107,7 @@ export function RestorePage({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [restoring, setRestoring] = useState<string[] | null>(null);
   const [boardId, setBoardId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
 
   const job = jobs?.find((entry) => entry.id === jobId) ?? jobs?.[0];
   const versions = useQuery({
@@ -140,6 +144,7 @@ export function RestorePage({
   const pickJob = (id: number) => {
     setJobId(id);
     setVersionId(null);
+    setSearch('');
     open([]);
   };
 
@@ -164,11 +169,12 @@ export function RestorePage({
   const single = picked.length === 1 ? picked[0] : undefined;
   const selectedBytes = picked.reduce((total, entry) => total + (entry.size ?? 0), 0);
   const index = version === undefined ? -1 : list.indexOf(version);
+  const searching = job?.kind === 'versioned' && search.trim() !== '';
 
   return (
     <div className={styles.page}>
       <p className={styles.intro}>{t('restore.intro')}</p>
-      <Toolbar aria-label={t('restore.toolbar')}>
+      <Toolbar aria-label={t('restore.toolbar')} className={styles.restoreToolbar}>
         <Select
           label={t('restore.backup')}
           options={(jobs ?? []).map((entry) => ({
@@ -208,13 +214,40 @@ export function RestorePage({
         >
           <IconArrowRight size={18} stroke={1.75} aria-hidden />
         </Button>
+        {/* The names of a server backup's versions are not kept. */}
+        {job?.kind === 'versioned' && list.length > 0 && (
+          <SearchField
+            label={t('restore.search.label')}
+            placeholder={t('restore.search.label')}
+            value={search}
+            onChange={setSearch}
+          />
+        )}
       </Toolbar>
       {versions.isError && <ErrorNotice error={describeProblem(versions.error)} />}
       {job !== undefined && versions.isSuccess && list.length === 0 && (
         <p className={styles.muted}>{t('restore.noVersions')}</p>
       )}
-      {list.length > 1 && <Timeline list={list} version={version} onPick={pickVersion} />}
-      {version !== undefined && job !== undefined && (
+      {job !== undefined && searching && (
+        <NameSearch
+          app={app}
+          jobId={job.id}
+          query={search}
+          onOpen={(hit) => {
+            // Its folder in the newest version that has it, with the entry selected.
+            const parts = [hit.source, ...hit.path.split('/')];
+            const name = parts.pop() ?? '';
+            setSearch('');
+            setVersionId(hit.versionId);
+            setTrail(parts);
+            setSelected(new Set([name]));
+          }}
+        />
+      )}
+      {!searching && list.length > 1 && (
+        <Timeline list={list} version={version} onPick={pickVersion} />
+      )}
+      {!searching && version !== undefined && job !== undefined && (
         <>
           <div className={styles.restorePath}>
             <Button
@@ -333,6 +366,96 @@ export function RestorePage({
         </>
       )}
     </div>
+  );
+}
+
+/** The files and folders of every version whose names match, and since when one is gone (#415, D425). */
+function NameSearch({
+  app,
+  jobId,
+  query,
+  onOpen,
+}: {
+  app: PithyxApp;
+  jobId: number;
+  query: string;
+  onOpen: (hit: BackupNameHit) => void;
+}) {
+  const { t } = useTranslation('backup');
+  const locale = useFormatLocale();
+  const wanted = useDeferredValue(query.trim());
+  const found = useQuery({
+    queryKey: [...jobsKey, jobId, 'names', wanted],
+    queryFn: () =>
+      backupsCall(app, 'internal.admin.backups.searchNames', { id: jobId, query: wanted }),
+    placeholderData: keepPreviousData,
+  });
+  const hits = found.data?.hits ?? [];
+  const keyOf = (hit: BackupNameHit) => `${hit.source}/${hit.path}`;
+  const columns: DataTableColumn<BackupNameHit>[] = [
+    {
+      id: 'name',
+      label: t('restore.name'),
+      isRowHeader: true,
+      cell: (hit) => (
+        <span className={styles.twoLines}>
+          <span className={styles.name}>{lastPart(hit.path)}</span>
+          <span className={styles.muted}>
+            {[hit.source, ...hit.path.split('/').slice(0, -1)].join(' / ')}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'versions',
+      label: t('restore.search.versions'),
+      width: 190,
+      cell: (hit) => (
+        <span className={styles.twoLines}>
+          <span>{t('restore.search.count', { count: hit.versions })}</span>
+          <span className={styles.muted}>
+            {t('restore.search.newest', { time: formatDate(hit.time, locale) })}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'gone',
+      label: t('restore.search.state'),
+      width: 190,
+      cell: (hit) =>
+        hit.goneSince === null ? (
+          t('restore.search.there')
+        ) : (
+          <span className={styles.tag} data-tone="danger">
+            {t('restore.search.gone', { time: formatDate(hit.goneSince, locale) })}
+          </span>
+        ),
+    },
+  ];
+  return (
+    <>
+      <p className={styles.muted}>{t('restore.search.hint')}</p>
+      {found.isError && <ErrorNotice error={describeProblem(found.error)} />}
+      {found.data?.complete === false && (
+        <p className={styles.warning}>{t('restore.search.incomplete')}</p>
+      )}
+      <DataTable
+        aria-label={t('restore.search.results')}
+        columns={columns}
+        items={hits}
+        getKey={keyOf}
+        density="comfortable"
+        onRowAction={(key) => {
+          const hit = hits.find((entry) => keyOf(entry) === key);
+          if (hit !== undefined) {
+            onOpen(hit);
+          }
+        }}
+        emptyState={found.isPending ? t('restore.loading') : t('restore.search.none')}
+      />
+      {found.data?.more === true && <p className={styles.muted}>{t('restore.search.more')}</p>}
+    </>
   );
 }
 

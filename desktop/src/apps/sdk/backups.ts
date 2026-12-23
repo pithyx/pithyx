@@ -26,6 +26,8 @@ export type BackupVersion = components['schemas']['BackupVersion'];
 export type BackupFileList = components['schemas']['BackupFileList'];
 export type BackupFileEntry = components['schemas']['BackupFileEntry'];
 export type BackupFileHistory = components['schemas']['BackupFileHistory'];
+export type BackupNameHit = components['schemas']['BackupNameHit'];
+export type BackupNameResults = components['schemas']['BackupNameResults'];
 export type BackupFileVersion = components['schemas']['BackupFileVersion'];
 export type BackupRestoreRequest = components['schemas']['BackupRestoreRequest'];
 export type BackupRestoreConflict = components['schemas']['BackupRestoreConflict'];
@@ -157,6 +159,11 @@ interface BackupMethods {
   'internal.admin.backups.fileHistory': {
     params: { id: number; path: string };
     result: BackupFileHistory;
+  };
+  /** The files and folders in every version whose names contain every word of `query`; needs no browse session. */
+  'internal.admin.backups.searchNames': {
+    params: { id: number; query: string };
+    result: BackupNameResults;
   };
   /** Restores files and folders of a version as a job on the board. */
   'internal.admin.backups.restore': {
@@ -725,6 +732,19 @@ export function backupsHost(): HostExtensions {
           return unwrap(
             await api.GET('/api/backups/jobs/{id}/history', {
               params: { path: { id }, query: { path } },
+            }),
+          );
+        }),
+    },
+    'internal.admin.backups.searchNames': {
+      validate: (value) => hasId(value) && typeof (value as { query?: unknown }).query === 'string',
+      handle: (params) =>
+        daemon(async () => {
+          const { id, query } =
+            params as BackupMethods['internal.admin.backups.searchNames']['params'];
+          return unwrap(
+            await api.GET('/api/backups/jobs/{id}/names', {
+              params: { path: { id }, query: { q: query } },
             }),
           );
         }),

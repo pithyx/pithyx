@@ -9136,6 +9136,56 @@
         }
       }
     },
+    "/api/backups/jobs/{id}/names": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The files and folders in every version of a box backup whose names contain every word of q (at most 200 characters), with the newest version that has each and since when it is gone. Reads an index of names each run adds its version to, so it needs no browse session and no connection to the target; complete is false until the next run read the names of every version.",
+        "operationId": "SearchBackupNames",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupNameResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backups/jobs/{id}/versions/{versionId}/content": {
       "get": {
         "tags": [
@@ -14915,6 +14965,82 @@
           }
         },
         "description": "The changes to a mirror; its target and folder stay."
+      },
+      "BackupNameHit": {
+        "required": [
+          "source",
+          "path",
+          "kind",
+          "versionId",
+          "time",
+          "versions",
+          "goneSince"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The folder of the backup that holds it, as at the top of a version."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its path below that folder."
+          },
+          "kind": {
+            "description": "Folder, or file for anything else.",
+            "$ref": "#/components/schemas/BackupFileKind"
+          },
+          "versionId": {
+            "type": "integer",
+            "description": "The newest version that has it.",
+            "format": "int64"
+          },
+          "time": {
+            "type": "string",
+            "description": "When that version was made, UTC.",
+            "format": "date-time"
+          },
+          "versions": {
+            "type": "integer",
+            "description": "How many versions have it.",
+            "format": "int32"
+          },
+          "goneSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the first version without it was made, UTC; null when the newest version has it.",
+            "format": "date-time"
+          }
+        },
+        "description": "A file or folder whose name matched a search, in the versions that have it."
+      },
+      "BackupNameResults": {
+        "required": [
+          "hits",
+          "complete",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupNameHit"
+            },
+            "description": "Names that start with the first word first, then the shorter ones; at most 100."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False while the box has not read the names of every version yet; the next run reads them."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more hits than these."
+          }
+        },
+        "description": "What a search in a backup's versions found."
       },
       "BackupPullCreateRequest": {
         "required": [

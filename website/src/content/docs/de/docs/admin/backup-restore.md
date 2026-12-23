@@ -28,6 +28,12 @@ Ein gewählter Eintrag erscheint rechts: sein Besitzer, seine Rechte und seine Z
 
 Ein Bild, ein PDF oder eine Textdatei zeigt auch eine Vorschau, gelesen aus der Version. Ein Text zeigt sein erstes Megabyte; ein Bild oder PDF über 20 MB hat keine Vorschau, weil das Ziel langsam sein kann, andere Dateiarten ebenso wenig. Webseiten erscheinen als Quelltext und werden nie ausgeführt.
 
+## Alle Versionen durchsuchen
+
+**Alle Versionen durchsuchen** in der Werkzeugleiste findet Dateien und Ordner eines Box-Backups nach Namen, in jeder Version zugleich: wo eine Datei lag, in wie vielen Versionen es sie gibt und seit wann sie weg ist. Jedes Wort muss im Namen vorkommen, Groß- und Kleinschreibung zählt nicht. Ein Doppelklick öffnet den Ordner in der neuesten Version, die die Datei hat, und wählt sie aus, bereit zum Wiederherstellen.
+
+Nach jedem Lauf trägt die Box die Namen der neuen Version in einen Index neben dem Cache des Backups auf dem Pool ein, deshalb braucht eine Suche keine Verbindung zum Ziel. Ein Backup aus der Zeit vor dieser Funktion wird beim nächsten Lauf einmal eingelesen; bis dahin sagt die Seite, dass Dateien fehlen können. Der Index enthält nur Namen, verschwindet mit dem Backup und ist in keinem Support-Bundle. Server-Backups haben keine Suche; ihr neuester Stand liegt in Dateien und dessen Suche.
+
 ## Wiederherstellen
 
 Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Einträge, die es in der neuen gibt) und wähle **Wiederherstellen…** in der Leiste unten:
