@@ -557,6 +557,13 @@ export function JobDialog({
           }}
           isRequired
         />
+        <SourcesField
+          app={app}
+          sources={draft.sources}
+          onChange={(sources) => {
+            update({ sources });
+          }}
+        />
         {job === undefined && (
           <>
             <RadioGroup
@@ -576,50 +583,15 @@ export function JobDialog({
         )}
         {mirror && <p className={styles.warning}>{t('mirrorForm.warning')}</p>}
         {job === undefined ? (
-          <>
-            <Select
-              label={t('jobForm.target')}
-              placeholder={t('jobForm.targetPlaceholder')}
-              options={targets.map((target) => ({ id: String(target.id), label: target.name }))}
-              value={draft.targetId === null ? null : String(draft.targetId)}
-              onChange={(id) => {
-                update({ targetId: id === null ? null : Number(id) });
-              }}
-            />
-            <TextField
-              label={t(mirror ? 'mirrorForm.folder' : 'jobForm.repository')}
-              description={t(mirror ? 'mirrorForm.folderHint' : 'jobForm.repositoryHint')}
-              spellCheck="false"
-              value={draft.repository}
-              onChange={(repository) => {
-                update({ repository, repositoryTouched: true });
-              }}
-              isRequired
-            />
-            {!mirror && (
-              <Checkbox
-                isSelected={draft.existing}
-                onChange={(existing) => {
-                  update({ existing });
-                }}
-              >
-                {t('jobForm.existing')}
-              </Checkbox>
-            )}
-            {!mirror && draft.existing && (
-              <TextField
-                label={t('jobForm.existingKey')}
-                description={t('jobForm.existingKeyHint')}
-                type="password"
-                autoComplete="off"
-                spellCheck="false"
-                value={draft.existingKey}
-                onChange={(existingKey) => {
-                  update({ existingKey });
-                }}
-              />
-            )}
-          </>
+          <Select
+            label={t('jobForm.target')}
+            placeholder={t('jobForm.targetPlaceholder')}
+            options={targets.map((target) => ({ id: String(target.id), label: target.name }))}
+            value={draft.targetId === null ? null : String(draft.targetId)}
+            onChange={(id) => {
+              update({ targetId: id === null ? null : Number(id) });
+            }}
+          />
         ) : (
           <p className={styles.hint}>
             {t(mirror ? 'mirrorForm.fixed' : 'jobForm.repositoryFixed', {
@@ -628,13 +600,6 @@ export function JobDialog({
             })}
           </p>
         )}
-        <SourcesField
-          app={app}
-          sources={draft.sources}
-          onChange={(sources) => {
-            update({ sources });
-          }}
-        />
         {mirror && (
           <>
             <Switch
@@ -672,80 +637,126 @@ export function JobDialog({
             }}
           />
         )}
-        {!mirror && (
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.fieldLabel}>{t('jobForm.check')}</legend>
-            <Checkbox
-              isSelected={draft.check !== null}
-              onChange={(on) => {
-                update({ check: on ? NEW_CHECK : null });
-              }}
-            >
-              {t('jobForm.checkOn')}
-            </Checkbox>
-            {draft.check !== null && (
+        <details
+          className={styles.more}
+          // A name without letters or digits gives no folder: the field has to show then.
+          open={
+            (job === undefined && draft.name.trim() !== '' && draft.repository.trim() === '') ||
+            undefined
+          }
+        >
+          <summary>{t('jobForm.advanced')}</summary>
+          <div className={styles.form}>
+            {job === undefined && (
               <>
-                <ScheduleField
-                  label={t('jobForm.checkSchedule')}
-                  hint={t('jobForm.checkHint')}
-                  value={draft.check}
-                  onChange={(check) => {
-                    update({ check });
-                  }}
-                />
                 <TextField
-                  label={t('jobForm.checkReadPercent')}
-                  description={t('jobForm.checkReadPercentHint')}
-                  inputMode="numeric"
-                  value={draft.checkReadPercent}
-                  onChange={(checkReadPercent) => {
-                    update({ checkReadPercent });
+                  label={t(mirror ? 'mirrorForm.folder' : 'jobForm.repository')}
+                  description={t(mirror ? 'mirrorForm.folderHint' : 'jobForm.repositoryHint')}
+                  spellCheck="false"
+                  value={draft.repository}
+                  onChange={(repository) => {
+                    update({ repository, repositoryTouched: true });
                   }}
+                  isRequired
                 />
+                {!mirror && (
+                  <Checkbox
+                    isSelected={draft.existing}
+                    onChange={(existing) => {
+                      update({ existing });
+                    }}
+                  >
+                    {t('jobForm.existing')}
+                  </Checkbox>
+                )}
+                {!mirror && draft.existing && (
+                  <TextField
+                    label={t('jobForm.existingKey')}
+                    description={t('jobForm.existingKeyHint')}
+                    type="password"
+                    autoComplete="off"
+                    spellCheck="false"
+                    value={draft.existingKey}
+                    onChange={(existingKey) => {
+                      update({ existingKey });
+                    }}
+                  />
+                )}
               </>
             )}
-          </fieldset>
-        )}
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.fieldLabel}>{t('jobForm.advanced')}</legend>
-          <div className={styles.numbers}>
-            <TextField
-              label={t('jobForm.upload')}
-              inputMode="numeric"
-              value={draft.uploadLimitKib}
-              onChange={(uploadLimitKib) => {
-                update({ uploadLimitKib });
-              }}
-            />
             {!mirror && (
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.fieldLabel}>{t('jobForm.check')}</legend>
+                <Checkbox
+                  isSelected={draft.check !== null}
+                  onChange={(on) => {
+                    update({ check: on ? NEW_CHECK : null });
+                  }}
+                >
+                  {t('jobForm.checkOn')}
+                </Checkbox>
+                {draft.check !== null && (
+                  <>
+                    <ScheduleField
+                      label={t('jobForm.checkSchedule')}
+                      hint={t('jobForm.checkHint')}
+                      value={draft.check}
+                      onChange={(check) => {
+                        update({ check });
+                      }}
+                    />
+                    <TextField
+                      label={t('jobForm.checkReadPercent')}
+                      description={t('jobForm.checkReadPercentHint')}
+                      inputMode="numeric"
+                      value={draft.checkReadPercent}
+                      onChange={(checkReadPercent) => {
+                        update({ checkReadPercent });
+                      }}
+                    />
+                  </>
+                )}
+              </fieldset>
+            )}
+            <div className={styles.numbers}>
               <TextField
-                label={t('jobForm.download')}
+                label={t('jobForm.upload')}
                 inputMode="numeric"
-                value={draft.downloadLimitKib}
-                onChange={(downloadLimitKib) => {
-                  update({ downloadLimitKib });
+                value={draft.uploadLimitKib}
+                onChange={(uploadLimitKib) => {
+                  update({ uploadLimitKib });
                 }}
               />
-            )}
+              {!mirror && (
+                <TextField
+                  label={t('jobForm.download')}
+                  inputMode="numeric"
+                  value={draft.downloadLimitKib}
+                  onChange={(downloadLimitKib) => {
+                    update({ downloadLimitKib });
+                  }}
+                />
+              )}
+            </div>
+            <p className={styles.hint}>{t('jobForm.limitHint')}</p>
+            <TextField
+              label={t('jobForm.overdue')}
+              description={t('jobForm.overdueHint')}
+              inputMode="numeric"
+              value={draft.overdueHours}
+              onChange={(overdueHours) => {
+                update({ overdueHours });
+              }}
+            />
+            <Excludes
+              value={draft.excludes}
+              {...(mirror ? { hint: t('mirrorForm.excludesHint') } : {})}
+              onChange={(excludes) => {
+                update({ excludes });
+              }}
+            />
           </div>
-          <p className={styles.hint}>{t('jobForm.limitHint')}</p>
-          <TextField
-            label={t('jobForm.overdue')}
-            description={t('jobForm.overdueHint')}
-            inputMode="numeric"
-            value={draft.overdueHours}
-            onChange={(overdueHours) => {
-              update({ overdueHours });
-            }}
-          />
-          <Excludes
-            value={draft.excludes}
-            {...(mirror ? { hint: t('mirrorForm.excludesHint') } : {})}
-            onChange={(excludes) => {
-              update({ excludes });
-            }}
-          />
-        </fieldset>
+        </details>
         {save.isError && <ErrorNotice error={describeProblem(save.error)} />}
       </div>
     </Dialog>

@@ -39,6 +39,7 @@ import { RETENTION_KEYS } from './JobDialogs';
 import {
   JobDetails,
   PullFacts,
+  RestoreButton,
   RunButtons,
   RunCommandErrors,
   RunsTable,
@@ -62,6 +63,7 @@ export function JobDetailPage({
   job,
   target,
   onBack,
+  onRestore,
   onBrowse,
   onOpen,
 }: {
@@ -69,6 +71,8 @@ export function JobDetailPage({
   job: BackupJob;
   target: BackupTarget | undefined;
   onBack: () => void;
+  /** Opens the restore page on the newest version. */
+  onRestore: (job: BackupJob) => void;
   /** Opens the restore page on a version. */
   onBrowse: (version: BackupVersion) => void;
   onOpen: (kind: 'edit' | 'delete' | 'revealKey') => void;
@@ -103,6 +107,7 @@ export function JobDetailPage({
       <Route {...route(job, target)} />
       <Toolbar aria-label={t('detail.toolbar')}>
         <RunButtons job={job} commands={commands} />
+        <RestoreButton job={job} onRestore={onRestore} />
         <ToolbarSeparator />
         <Button
           onPress={() => {
