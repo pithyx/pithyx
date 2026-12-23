@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Backup**: **Box backups** and **Server backups** keep the name and the route readable. In a narrow window no word breaks in the middle, and beside the details pane the size, the last 14 days and, in a smaller window, the next run make room; the details show them, now with the size (#422).
 - **Backup**: deleting a box backup removes restic's cache of its repository, and the box removes the caches of deleted backups at start; a new backup could reuse the old one's cache (#401).
 - Pithyx menu: a click on a search result opens it again; it only selected the entry, so apps, Settings pages and files opened only with Enter (#391).
 - Settings > **Shared folders**: the **Offer over WebDAV** and **Offer over FTP** switches of a shared folder apply again; they flipped back after a moment and changed nothing (#383).
