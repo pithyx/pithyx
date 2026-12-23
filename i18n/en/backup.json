@@ -484,6 +484,8 @@
     "loading": "Reading the version…",
     "empty": "This folder is empty in this version.",
     "details": "Details of the selected entry",
+    "preview": "Preview",
+    "previewTooLarge": "No preview above {size}. Download this version to look at it.",
     "versionsOf": "Versions of this entry",
     "current": "On the box now",
     "missing": "not there",

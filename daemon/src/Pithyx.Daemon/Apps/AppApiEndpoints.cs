@@ -321,7 +321,7 @@ public static class AppApiEndpoints
                 var principal = AppTokenAuthenticationHandler.Principal(grant, user);
                 var (stream, stat, name) = await files.OpenReadAsync(app, grant, principal, new AppFileLocation(file.Share, file.Storage), file.Path, cancellationToken);
                 context.Response.RegisterForDispose(stream);
-                headers[HeaderNames.ContentSecurityPolicy] = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+                headers[HeaderNames.ContentSecurityPolicy] = FileEndpoints.InlinePolicy;
                 headers[HeaderNames.CacheControl] = "private, no-store";
                 var disposition = new ContentDispositionHeaderValue(download == true ? "attachment" : "inline");
                 disposition.SetHttpFileName(name);
