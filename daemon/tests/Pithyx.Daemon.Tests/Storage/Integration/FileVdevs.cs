@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Storage.Zfs;
 
 namespace Pithyx.Daemon.Tests.Storage.Integration;
@@ -100,9 +101,24 @@ internal sealed class FileVdevs : IAsyncDisposable
 
     public async Task<string> RunAsync(string command, IReadOnlyList<string> arguments)
     {
-        var result = await Commands.RunAsync(new CommandRequest(command, arguments), Token);
+        var result = await RunPatientlyAsync(new CommandRequest(command, arguments));
         Assert.True(result.ExitCode == 0, $"{command} {string.Join(' ', arguments)} failed with {result.ExitCode}: {result.StandardError}");
         return result.StandardOutput;
+    }
+
+    /// <summary>
+    /// Runs a command and tries a busy export or destroy again as <see cref="CommandPlanRunner"/> does: the zfs and
+    /// zpool calls of the tests that run next to this one hold every pool for a moment (#385).
+    /// </summary>
+    public async Task<CommandResult> RunPatientlyAsync(CommandRequest request)
+    {
+        var result = await Commands.RunAsync(request, Token);
+        for (var retry = 0; retry < CommandPlanRunner.BusyRetries && CommandPlanRunner.PoolIsBusy(request, result); retry++)
+        {
+            await Task.Delay(CommandPlanRunner.BusyRetryDelay, Token);
+            result = await Commands.RunAsync(request, Token);
+        }
+        return result;
     }
 
     /// <summary>

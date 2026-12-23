@@ -284,6 +284,7 @@
       "description_invalid": "Die Beschreibung darf höchstens {max} Zeichen und keine Zeilenumbrüche haben.",
       "exists": "Einen Share mit diesem Namen gibt es schon.",
       "folder_dev_only": "Vorhandene Ordner lassen sich nur auf einem Entwicklungsrechner als Share eintragen. Lege stattdessen einen freigegebenen Ordner an; er bekommt ein eigenes Dataset.",
+      "in_use": "{user} überträgt gerade Dateien von {name} über SFTP. Warte, bis das fertig ist, oder trenne die Verbindung und versuch es dann noch einmal. Es wurde nichts geändert.",
       "invalid": "Der Share konnte nicht angelegt werden. Er braucht einen Namen und einen vorhandenen Ordner außerhalb der Systemverzeichnisse.",
       "name_mismatch": "Der eingegebene Name stimmt nicht. Gib genau {name} ein.",
       "name_reserved": "Den Namen {name} nutzt Pithyx selbst. Wähle einen anderen Namen.",
