@@ -462,11 +462,12 @@
     "intro": "Wähle ein Backup und eine seiner Versionen, dann Dateien oder Ordner. Die Box stellt sie mit Besitzer, Rechten und Zeiten wieder her.",
     "toolbar": "Backup und Version",
     "backup": "Backup",
+    "backupOption": "{name} ({direction})",
     "version": "Version",
     "older": "Ältere Version",
     "newer": "Neuere Version",
     "noJobsTitle": "Noch nichts wiederherzustellen",
-    "noJobs": "Zum Wiederherstellen brauchst du ein Box-Backup mit mindestens einer Version.",
+    "noJobs": "Zum Wiederherstellen brauchst du ein Backup mit mindestens einer Version.",
     "noVersions": "Dieses Backup hat noch keine Version. Sein erster Lauf legt eine an.",
     "up": "Einen Ordner nach oben",
     "path": "Ordner in der Version",
@@ -503,6 +504,9 @@
     "places": {
       "original": "An den ursprünglichen Ort",
       "originalHint": "Jeder Eintrag kommt zurück in seinen Ordner; fehlende Ordner darüber werden wieder angelegt.",
+      "pullOriginal": "In den Ordner des Backups auf dieser Box",
+      "pullOriginalHint": "Der Server bleibt, wie er ist. Der nächste Lauf holt bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers.",
+      "pullDeleteHint": "Der Server bleibt, wie er ist. Der nächste Lauf holt bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt, was der Server nicht hat. Damit die Dateien bleiben, stell sie in einem anderen Ordner wieder her.",
       "folder": "In einen anderen Ordner",
       "folderHint": "Jeder Eintrag kommt unter seinem Namen in den Ordner, den du wählst."
     },

@@ -371,6 +371,11 @@ const file = (
 ): BackupFileEntry => ({ name, kind: 'file', size, modified: at(hoursAgo), change });
 
 // The folders of the newest version of Documents, as the restore page lists them; any other folder is empty.
+/** The top of a version of the server backup web01: the server's own folders. */
+const sampleServerFolders: Record<string, BackupFileEntry[]> = {
+  '': [folder('etc', 30, 'modified'), folder('srv', 24 * 9), folder('var', 14, 'modified')],
+};
+
 const sampleFolders: Record<string, BackupFileEntry[]> = {
   '': [folder('Documents', 14, 'modified')],
   Documents: [
@@ -454,7 +459,12 @@ export const backupAnswers: ExtraAnswers = {
         : history.filter((entry) => entry.jobId === (params as { id: number }).id),
   }),
   'internal.admin.backups.versions': (params) => ({
-    versions: (params as { id: number }).id === 2 ? sampleVersions : [],
+    versions:
+      (params as { id: number }).id === 2
+        ? sampleVersions
+        : (params as { id: number }).id === 4
+          ? sampleVersions.slice(0, 5)
+          : [],
   }),
   'internal.admin.backups.days': (params) => {
     const { from, to } = params as { from: string; to: string };
@@ -462,8 +472,9 @@ export const backupAnswers: ExtraAnswers = {
   },
   'internal.admin.backups.browse': () => null,
   'internal.admin.backups.files': (params) => {
-    const { path } = params as { path: string };
-    return { path, compared: true, entries: sampleFolders[path] ?? [] };
+    const { id, path } = params as { id: number; path: string };
+    const folders = id === 4 ? sampleServerFolders : sampleFolders;
+    return { path, compared: true, entries: folders[path] ?? [] };
   },
   // Without a daemon behind the gallery the files come from memory.
   'internal.admin.backups.preview': (params) => {

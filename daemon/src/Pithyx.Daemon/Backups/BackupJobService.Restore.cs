@@ -16,7 +16,8 @@ namespace Pithyx.Daemon.Backups;
 /// <summary>
 /// Browsing and restoring versions (#395, D419). Browsing reads a <see cref="BackupBrowser"/> session's mount by
 /// handles; a restore is a box job of the administrator that lets restic restore into a private folder of the target
-/// share and then moves the entries in place with <see cref="BackupRestoreMerge"/>.
+/// share and then moves the entries in place with <see cref="BackupRestoreMerge"/>. The versions of server backups are
+/// snapshots on the box and take the same way without a session (<see cref="CopyVersionAsync"/>).
 /// </summary>
 public sealed partial class BackupJobService
 {
@@ -42,7 +43,7 @@ public sealed partial class BackupJobService
 
     /// <summary>
     /// Opens a browse session of the job unless one is open: reads the versions again, so a session sees what the
-    /// repository holds, and mounts it. Refused while a run or check goes on.
+    /// repository holds, and mounts it. Refused while a run or check goes on. A server backup needs no session.
     /// </summary>
     public async Task BrowseAsync(long id, CancellationToken cancellationToken)
     {
@@ -51,9 +52,14 @@ public sealed partial class BackupJobService
         {
             row = await RowAsync(connection, id, cancellationToken);
         }
-        if (row.Kind != VersionedKind)
+        if (row.Kind == MirrorKind)
         {
-            throw Unsupported(row.Kind == MirrorKind ? "mirror" : "browse");
+            throw Unsupported("mirror");
+        }
+        if (row.Kind == PullKind)
+        {
+            _ = PullMount(row);
+            return;
         }
         if (browser.IsOpen(id))
         {
@@ -85,22 +91,22 @@ public sealed partial class BackupJobService
         }
     }
 
-    /// <summary>A folder of a version, with what changed against the version before. Needs a browse session.</summary>
+    /// <summary>A folder of a version, with what changed against the version before. A box backup needs a browse session.</summary>
     public async Task<BackupFileList> FilesAsync(long id, long versionId, string? path, CancellationToken cancellationToken)
     {
         var name = BackupRestorePaths.Clean(path);
         var (version, previous, sources) = await VersionWithSourcesAsync(id, versionId, cancellationToken);
-        using var root = browser.Version(id, version.Snapshot);
-        if (name.Length == 0)
+        using var root = OpenVersion(id, version);
+        if (name.Length == 0 && version.Mount is null)
         {
             return new BackupFileList("", false, [.. sources
                 .Select(source => StatBeneath(root, source.Path) is { } stat ? Entry(source.Name, stat, null) : null)
                 .OfType<BackupFileEntry>()
                 .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)]);
         }
-        var stored = BackupRestorePaths.Stored(name, sources) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound);
+        var stored = name.Length == 0 ? "/" : BackupRestorePaths.Stored(name, sources) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound);
         using var folder = OpenStored(root, stored, LinuxFs.ReadOnly | LinuxFs.Directory);
-        using var before = previous is null ? null : browser.Version(id, previous.Snapshot);
+        using var before = previous is null ? null : OpenVersion(id, previous);
         using var compared = before is null ? null : TryOpenStored(before, previous!.Sources, name);
         var entries = new List<BackupFileEntry>();
         foreach (var (entryName, _) in LinuxFs.ReadNames(folder))
@@ -126,7 +132,7 @@ public sealed partial class BackupJobService
             .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)]);
     }
 
-    /// <summary>A file or folder in every version, newest first, and on the box now. Needs a browse session.</summary>
+    /// <summary>A file or folder in every version, newest first, and on the box now. A box backup needs a browse session.</summary>
     public async Task<BackupFileHistory> HistoryAsync(long id, string? path, CancellationToken cancellationToken)
     {
         var name = BackupRestorePaths.Clean(path);
@@ -135,9 +141,10 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.FsEntryNotFound);
         }
         var (versions, roots) = await BrowseVersionsAsync(id, cancellationToken);
-        var owners = await OwnerNamesAsync(cancellationToken);
+        // The ids in a server backup are the server's; the box's names for them would be wrong.
+        var owners = versions is [{ Mount: not null }, ..] ? [] : await OwnerNamesAsync(cancellationToken);
         var result = new List<BackupFileVersion>();
-        string? stored = null;
+        (string Root, string Relative)? live = null;
         foreach (var version in versions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -145,8 +152,8 @@ public sealed partial class BackupJobService
             FsStat? stat = null;
             if (at is not null)
             {
-                stored ??= at;
-                using var root = browser.Version(id, version.Snapshot);
+                live ??= LivePlace(version, at, roots);
+                using var root = OpenVersion(id, version);
                 stat = StatBeneath(root, at);
             }
             result.Add(stat is null
@@ -161,14 +168,14 @@ public sealed partial class BackupJobService
                     "0" + Convert.ToString(stat.Mode & 0x1FF, 8).PadLeft(3, '0')));
         }
         BackupFileCurrent? current = null;
-        if (stored is not null && BackupRestorePaths.Place(stored, roots) is { } place)
+        if (live is { } place)
         {
             try
             {
-                using var share = LinuxFs.OpenRoot(place.Root.Path);
-                if ((place.Relative.Length == 0 ? LinuxFs.Stat(share, "") : StatBeneath(share, place.Relative)) is { } live)
+                using var share = LinuxFs.OpenRoot(place.Root);
+                if (StatBeneath(share, place.Relative) is { } now)
                 {
-                    current = new BackupFileCurrent(Kind(live.Kind), live.Kind == FsKind.File ? live.Size : null, live.Modified);
+                    current = new BackupFileCurrent(Kind(now.Kind), now.Kind == FsKind.File ? now.Size : null, now.Modified);
                 }
             }
             catch (FsError)
@@ -180,7 +187,8 @@ public sealed partial class BackupJobService
     }
 
     /// <summary>
-    /// A file of a version for download, or a folder, which the endpoint sends as a zip. Needs a browse session.
+    /// A file of a version for download, or a folder, which the endpoint sends as a zip. A box backup needs a browse
+    /// session.
     /// A preview is logged like a download, since it shows the same content, but once while the user looks at the
     /// file: a PDF is read in many ranges. The caller disposes the handle.
     /// </summary>
@@ -189,7 +197,7 @@ public sealed partial class BackupJobService
         var name = BackupRestorePaths.Clean(path);
         var (version, _, sources) = await VersionWithSourcesAsync(id, versionId, cancellationToken);
         var stored = BackupRestorePaths.Stored(name, sources) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound);
-        using var root = browser.Version(id, version.Snapshot);
+        using var root = OpenVersion(id, version);
         var stat = StatBeneath(root, stored) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound);
         if (stat.Kind is not (FsKind.File or FsKind.Folder))
         {
@@ -307,11 +315,21 @@ public sealed partial class BackupJobService
         var (version, _, sources) = await VersionWithSourcesAsync(id, request.VersionId, cancellationToken);
         var names = request.Paths.Select(BackupRestorePaths.Clean).Distinct(StringComparer.Ordinal).ToList();
         var stored = names.Select(name => BackupRestorePaths.Stored(name, sources) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound)).ToList();
+        if (version.Mount is not null)
+        {
+            using var root = OpenVersion(id, version);
+            EnsureInVersion(root, stored);
+        }
         ResolvedRestoreTarget? into = null;
         if (request.Destination is { } destination)
         {
             var share = await shares.ResolveAsync(caller, destination.ShareId, write: true, cancellationToken);
             into = new ResolvedRestoreTarget(share.Path, BackupRestorePaths.Clean(destination.Path), share.Name);
+            foreach (var name in names)
+            {
+                // Refuses the recycle bin of the share as the folder and as an entry's name.
+                FsPath.Normalize(FsPath.Join(into.Folder, BackupRestorePaths.Last(name)));
+            }
             using var root = LinuxFs.OpenRoot(share.Path);
             using var _ = FileService.Open(root, into.Folder, LinuxFs.ReadOnly | LinuxFs.Directory);
         }
@@ -351,7 +369,18 @@ public sealed partial class BackupJobService
         try
         {
             var row = await JobRowAsync(id);
-            var location = await LocationAsync(row, await CacheDirOfAsync(row, context.Cancellation), context.Cancellation);
+            Func<SafeFileHandle, List<string>, string, Task<int>> fill;
+            if (version.Mount is null)
+            {
+                var location = await LocationAsync(row, await CacheDirOfAsync(row, context.Cancellation), context.Cancellation);
+                fill = (_, paths, target) => ResticRestoreAsync(row, location, version, paths, target, context);
+            }
+            else
+            {
+                // Asks ZFS that the dataset is still the backup's own and mounted before anything is written.
+                version = version with { Mount = await PullMountpointAsync(row, context.Cancellation) };
+                fill = (place, paths, target) => CopyVersionAsync(row, version, paths, place, target, into is not null, context);
+            }
             var tally = new BackupRestoreTally();
             var roots = await ShareRootsAsync(context.Cancellation);
             // Each group goes through a staging folder in the share it ends up in, so the moves are renames.
@@ -359,13 +388,13 @@ public sealed partial class BackupJobService
             List<(string Root, List<(string Path, string Name)> Items)> groups = into is not null
                 ? [(into.Root, entries)]
                 : [.. entries
-                    .GroupBy(item => BackupRestorePaths.Place(item.Path, roots)?.Root.Path
+                    .GroupBy(item => LivePlace(version, item.Path, roots)?.Root
                         ?? throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "place", ["path"] = item.Name }))
                     .Select(group => (group.Key, group.ToList()))];
             var errors = 0;
             foreach (var (shareRoot, items) in groups)
             {
-                errors += await RestoreGroupAsync(row, location, version, shareRoot, items, into, conflict, tally, context);
+                errors += await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
             }
             await audit.RecordAsync(caller, VersionRestored, row.Name, new Dictionary<string, string>
             {
@@ -388,10 +417,12 @@ public sealed partial class BackupJobService
         }
     }
 
-    /// <summary>Restores the entries of one share through its staging folder; returns how many entries restic could not restore.</summary>
+    /// <summary>
+    /// Restores the entries of one share through a staging folder, which <paramref name="fill"/> gets with the folder
+    /// the entries end up in and their stored paths; returns how many entries could not be restored.
+    /// </summary>
     private async Task<int> RestoreGroupAsync(
-        JobRow row,
-        ResticRepository location,
+        Func<SafeFileHandle, List<string>, string, Task<int>> fill,
         BrowseVersion version,
         string shareRoot,
         List<(string Path, string Name)> items,
@@ -400,7 +431,9 @@ public sealed partial class BackupJobService
         BackupRestoreTally tally,
         JobContext context)
     {
-        using var root = LinuxFs.OpenRoot(shareRoot);
+        using var share = LinuxFs.OpenRoot(shareRoot);
+        // The folder may be a dataset of its own (a server backup's), so the staging folder goes into it, not into the share.
+        using var root = FileService.Open(share, into?.Folder ?? "", LinuxFs.ReadOnly | LinuxFs.Directory);
         var stagingName = StagingPrefix + context.JobId.ToString(CultureInfo.InvariantCulture);
         LinuxFs.MakeDirectory(root, stagingName, 0x1C0);
         using var staging = LinuxFs.OpenBeneath(root, stagingName, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
@@ -410,40 +443,14 @@ public sealed partial class BackupJobService
             LinuxFs.RemoveAcls(staging);
             LinuxFs.ChangeMode(staging, 0x1C0);
             LinuxFs.MakeDirectory(staging, "r", 0x1C0);
-            // restic reaches the folder through the daemon's handle, so a rename or a symlink in the share cannot redirect it.
-            var target = string.Create(CultureInfo.InvariantCulture, $"/proc/{Environment.ProcessId}/fd/{staging.DangerousGetHandle()}/r");
-            var report = new ResticReport();
-            Commands.CommandResult result;
-            try
-            {
-                result = await restic.RestoreAsync(location, version.Snapshot, target, [.. items.Select(item => item.Path)], report, context.Report, context.Cancellation);
-            }
-            catch (TimeoutException)
-            {
-                throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
-            }
-            if (result.ExitCode != 0 && report.Warnings == 0)
-            {
-                LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
-                var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)
-                    ?? new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = result.ExitCode });
-                if (failure.Code.StartsWith("backup.target.", StringComparison.Ordinal))
-                {
-                    await NoteConnectionFailureAsync(row.TargetId, failure, CancellationToken.None);
-                }
-                throw failure;
-            }
-            if (report.Warnings > 0)
-            {
-                LogRestoreErrors(row.Id, report.Warnings, string.Join(", ", report.WarningItems.Take(20).Select(item => item.Item + ": " + item.Message)));
-            }
+            var warnings = await fill(root, [.. items.Select(item => item.Path)], HandlePath(staging) + "/r");
             using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
             try
             {
                 if (into is null)
                 {
                     // Back in place: the staged image of the share's folder merges into it, with the folders above each entry.
-                    using var image = BackupRestoreMerge.OpenStaged(restored, shareRoot);
+                    using var image = BackupRestoreMerge.OpenStaged(restored, version.Mount is null ? shareRoot : "/");
                     if (image is not null)
                     {
                         foreach (var (child, _) in LinuxFs.ReadNames(image))
@@ -454,14 +461,13 @@ public sealed partial class BackupJobService
                 }
                 else
                 {
-                    using var folder = FileService.Open(root, into.Folder, LinuxFs.ReadOnly | LinuxFs.Directory);
                     foreach (var (path, name) in items)
                     {
                         var slash = path.LastIndexOf('/');
                         using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
                         if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..]) is not null)
                         {
-                            BackupRestoreMerge.Entry(parent, path[(slash + 1)..], folder, BackupRestorePaths.Last(name), conflict, version.Time, tally, context.Cancellation);
+                            BackupRestoreMerge.Entry(parent, path[(slash + 1)..], root, BackupRestorePaths.Last(name), conflict, version.Time, tally, context.Cancellation);
                         }
                     }
                 }
@@ -474,13 +480,48 @@ public sealed partial class BackupJobService
             {
                 throw FsErrors.From(error);
             }
-            return report.Warnings;
+            return warnings;
         }
         finally
         {
             RemoveStaging(root, stagingName, staging);
         }
     }
+
+    /// <summary>Lets restic restore entries of a version into <paramref name="target"/>; returns how many it could not restore.</summary>
+    private async Task<int> ResticRestoreAsync(JobRow row, ResticRepository location, BrowseVersion version, List<string> paths, string target, JobContext context)
+    {
+        var report = new ResticReport();
+        Commands.CommandResult result;
+        try
+        {
+            result = await restic.RestoreAsync(location, version.Snapshot, target, paths, report, context.Report, context.Cancellation);
+        }
+        catch (TimeoutException)
+        {
+            throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
+        }
+        if (result.ExitCode != 0 && report.Warnings == 0)
+        {
+            LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
+            var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)
+                ?? new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = result.ExitCode });
+            if (failure.Code.StartsWith("backup.target.", StringComparison.Ordinal))
+            {
+                await NoteConnectionFailureAsync(row.TargetId, failure, CancellationToken.None);
+            }
+            throw failure;
+        }
+        if (report.Warnings > 0)
+        {
+            LogRestoreErrors(row.Id, report.Warnings, string.Join(", ", report.WarningItems.Take(20).Select(item => item.Item + ": " + item.Message)));
+        }
+        return report.Warnings;
+    }
+
+    /// <summary>A folder by the daemon's handle for a command, so a rename or a symlink in the share cannot redirect it.</summary>
+    private static string HandlePath(SafeFileHandle folder) =>
+        string.Create(CultureInfo.InvariantCulture, $"/proc/{Environment.ProcessId}/fd/{folder.DangerousGetHandle()}");
 
     /// <summary>Removes what is left in the staging folder, then the folder, unless a user put something else under its name.</summary>
     private void RemoveStaging(SafeFileHandle root, string name, SafeFileHandle staging)
@@ -559,12 +600,17 @@ public sealed partial class BackupJobService
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
             row = await RowAsync(connection, id, cancellationToken);
-            if (row.Kind != VersionedKind)
+            if (row.Kind == MirrorKind)
             {
-                throw Unsupported(row.Kind == MirrorKind ? "mirror" : "restore");
+                throw Unsupported("mirror");
             }
             rows = [.. await connection.QueryAsync<VersionRow>(new CommandDefinition(
                 SelectVersion + " WHERE job_id = @id ORDER BY time DESC, id DESC", new { id }, cancellationToken: cancellationToken))];
+        }
+        if (row.Kind == PullKind)
+        {
+            var mount = PullMount(row);
+            return ([.. rows.Select(version => new BrowseVersion(version.Id, version.Snapshot, SessionService.Parse(version.Time), row.Name, _serverTree, mount))], []);
         }
         var roots = await ShareRootsAsync(cancellationToken);
         // Versions read before the box kept their folders: the job's folders now.
@@ -648,7 +694,7 @@ public sealed partial class BackupJobService
     {
         try
         {
-            return LinuxFs.OpenBeneath(root, stored.TrimStart('/'), flags | LinuxFs.NoFollow);
+            return LinuxFs.OpenBeneath(root, FsPath.ForOpen(stored.TrimStart('/')), flags | LinuxFs.NoFollow);
         }
         catch (FsError error)
         {
@@ -658,13 +704,13 @@ public sealed partial class BackupJobService
 
     private static SafeFileHandle? TryOpenStored(SafeFileHandle root, IReadOnlyList<BackupVersionSource> sources, string name)
     {
-        if (BackupRestorePaths.Stored(name, sources) is not { } stored)
+        if ((name.Length == 0 ? "/" : BackupRestorePaths.Stored(name, sources)) is not { } stored)
         {
             return null;
         }
         try
         {
-            return LinuxFs.OpenBeneath(root, stored.TrimStart('/'), LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+            return LinuxFs.OpenBeneath(root, FsPath.ForOpen(stored.TrimStart('/')), LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
         }
         catch (FsError)
         {
@@ -692,14 +738,20 @@ public sealed partial class BackupJobService
         }
     }
 
-    private sealed record BrowseVersion(long Id, string Snapshot, DateTimeOffset Time, string JobName, IReadOnlyList<BackupVersionSource> Sources);
+    /// <param name="Id">The version.</param>
+    /// <param name="Snapshot">restic's id, or the ZFS snapshot of a server backup.</param>
+    /// <param name="Time">When it was made.</param>
+    /// <param name="JobName">The backup's name.</param>
+    /// <param name="Sources">The folders it holds.</param>
+    /// <param name="Mount">Where a server backup's dataset is mounted; null for a version in a repository.</param>
+    private sealed record BrowseVersion(long Id, string Snapshot, DateTimeOffset Time, string JobName, IReadOnlyList<BackupVersionSource> Sources, string? Mount = null);
 
     private sealed record ResolvedRestoreTarget(string Root, string Folder, string Share);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Backup job {JobId} restored {Count} entries of version {Snapshot}: {Restored} restored, {Replaced} replaced, {Renamed} kept next to one, {Skipped} skipped, {Errors} errors")]
     private partial void LogRestored(long jobId, string snapshot, int count, long restored, long replaced, long renamed, long skipped, int errors);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "restic could not restore {Count} entries of backup job {JobId}: {Items}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} entries of backup job {JobId} could not be restored: {Items}")]
     private partial void LogRestoreErrors(long jobId, int count, string items);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Restore folder {Name} could not be removed: errno {Errno}")]

@@ -31,8 +31,8 @@ public static class BackupRestorePaths
     }
 
     /// <summary>
-    /// The stored path of a path as the app shows it, through the version's folders; null when no folder of the
-    /// version holds it or it has an empty, <c>.</c> or <c>..</c> part.
+    /// The stored path of a path as the app shows it, through the version's folders (one named "" holds every path);
+    /// null when no folder of the version holds it or it has an empty, <c>.</c> or <c>..</c> part.
     /// </summary>
     public static string? Stored(string name, IReadOnlyList<BackupVersionSource> sources)
     {
@@ -43,7 +43,7 @@ public static class BackupRestorePaths
         {
             return null;
         }
-        var rest = name[source.Name.Length..];
+        var rest = source.Name.Length == 0 ? "/" + name : name[source.Name.Length..];
         if (rest.Length > 0 && rest[1..].Split('/').Any(part => part is "" or "." or ".." || part.Contains('\0', StringComparison.Ordinal)))
         {
             return null;
@@ -63,5 +63,5 @@ public static class BackupRestorePaths
     }
 
     private static bool Below(string path, string folder) =>
-        path == folder || (path.StartsWith(folder, StringComparison.Ordinal) && path.Length > folder.Length && (folder.EndsWith('/') || path[folder.Length] == '/'));
+        folder.Length == 0 || path == folder || (path.StartsWith(folder, StringComparison.Ordinal) && path.Length > folder.Length && (folder.EndsWith('/') || path[folder.Length] == '/'));
 }
