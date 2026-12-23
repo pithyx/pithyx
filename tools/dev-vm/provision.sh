@@ -8,7 +8,7 @@ set -euo pipefail
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 
 # Toolchain versions. Change them together with global.json, .nvmrc and package.json (engines).
-readonly DOTNET_SDK_PACKAGE='dotnet-sdk-10.0=10.0.401-1'
+readonly DOTNET_SDK_PACKAGE='dotnet-sdk-10.0=10.0.405-1'
 readonly NODEJS_PACKAGE='nodejs=24.21.0-1nodesource1'
 readonly NODE_MAJOR=24
 
