@@ -175,7 +175,7 @@
       "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
       "name_taken": "Ein anderes Backup heißt schon {name}.",
       "not_found": "Dieses Backup gibt es nicht mehr.",
-      "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keine Prüfung.} other {Server-Backups werden nicht hier wiederhergestellt. Stell ihre Versionen in Dateien mit Vorherige Versionen wieder her.}}"
+      "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keine Prüfung.} other {Diese Art von Backup hat das nicht.}}"
     },
     "repository": {
       "exists": "In {path} liegt schon ein Repository. Um es zu nutzen, verbinde es mit seinem Schlüssel, statt ein neues anzulegen.",
@@ -284,6 +284,7 @@
       "description_invalid": "Die Beschreibung darf höchstens {max} Zeichen und keine Zeilenumbrüche haben.",
       "exists": "Einen Share mit diesem Namen gibt es schon.",
       "folder_dev_only": "Vorhandene Ordner lassen sich nur auf einem Entwicklungsrechner als Share eintragen. Lege stattdessen einen freigegebenen Ordner an; er bekommt ein eigenes Dataset.",
+      "in_use": "{user} überträgt gerade Dateien von {name} über SFTP. Warte, bis das fertig ist, oder trenne die Verbindung und versuch es dann noch einmal. Es wurde nichts geändert.",
       "invalid": "Der Share konnte nicht angelegt werden. Er braucht einen Namen und einen vorhandenen Ordner außerhalb der Systemverzeichnisse.",
       "name_mismatch": "Der eingegebene Name stimmt nicht. Gib genau {name} ein.",
       "name_reserved": "Den Namen {name} nutzt Pithyx selbst. Wähle einen anderen Namen.",

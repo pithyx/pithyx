@@ -150,6 +150,7 @@ export const errorCodes = [
   'fs.share.description_invalid',
   'fs.share.exists',
   'fs.share.folder_dev_only',
+  'fs.share.in_use',
   'fs.share.invalid',
   'fs.share.name_mismatch',
   'fs.share.name_reserved',

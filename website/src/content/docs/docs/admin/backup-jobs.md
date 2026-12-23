@@ -27,11 +27,11 @@ _Box backups lists every backup with where it goes, its last and next run, the s
 - **Size**: the size of the last version.
 - **Last 14 days**: a bar per day, green for a backup without problems, orange for warnings, red for a failure and grey for a day without a backup. A screen reader reads the counts instead.
 
-Selecting a row opens its details on the right: the progress of a running backup, the error of a failed run or check, the schedule, the next run, the last successful backup, the integrity check, the repository, the folders and **Recent runs**. The toolbar acts on the selected backup: **Open**, **Back up now** (or **Cancel** while it runs), **Check now**, **Edit** and **Delete**. **Open**, a double click or Enter on a row opens the backup's own page.
+Selecting a row opens its details on the right: the progress of a running backup, the error of a failed run or check, the schedule, the next run, the last successful backup, the integrity check, the repository, the folders and **Recent runs**. The toolbar acts on the selected backup: **Open**, **Back up now** (or **Cancel** while it runs), **Restore**, **Edit** and **Delete**. **Restore** opens the newest version on the [Restore](/docs/admin/backup-restore/) page. **Open**, a double click or Enter on a row opens the backup's own page.
 
 ## The page of a backup
 
-A backup's page shows its name, the tag **From this box** and its state in the title, the path back to **Box backups** and its route. The toolbar has **Back up now** (or **Cancel**), **Check now**, **Edit**, **Delete** and **Key**, and the page has these tabs:
+A backup's page shows its name, the tag **From this box** and its state in the title, the path back to **Box backups** and its route. The toolbar has **Back up now** (or **Cancel**), **Check now**, **Restore**, **Edit**, **Delete** and **Key**, and the page has these tabs:
 
 - **Overview**: the progress of a running backup, the error of a failed run or check, schedule, next run, last backup, integrity check, repository, folders and the recent runs.
 - **Versions**: every version in the repository (see below).
@@ -58,12 +58,12 @@ The box stores the versions after every run and after every change of a version,
 
 ## Adding a box backup
 
-1. Add a [target](/docs/admin/backup-targets/) first and test its connection.
-2. Open **Backup**, choose **Box backups** and **Add box backup**.
-3. Enter a name and choose the target. **Repository folder** is the folder below the target's folder that holds this backup's repository; it follows the name until you change it.
-4. Under **Folders to back up**, choose a shared folder or a home and, in **Folder inside**, a folder in it, or nothing for all of it. **Add folder** adds more, up to 32.
+1. Open **Backup**, choose **Box backups** and **Add box backup**. Without a target yet, the box asks for a [target](/docs/admin/backup-targets/) first; test its connection there and go on with **Continue to the backup**.
+2. Enter a name.
+3. Under **Folders to back up**, choose a shared folder or a home and, in **Folder inside**, a folder in it, or nothing for all of it. **Add folder** adds more, up to 32.
+4. Leave **Kind** at **With versions** ([Mirror](/docs/admin/backup-mirrors/) is the other one) and choose the target.
 5. Choose when it **Backs up**: every hour, day, week or month at a time, or a cron expression with five fields (minute, hour, day of the month, month, day of the week). Times are in the box's time zone. Without **Run on schedule** the backup runs only by hand.
-6. Set the **Versions to keep** and the **Integrity check** (see below), and under **More settings** the limits, the overdue time and the excludes.
+6. Set the **Versions to keep**. **More settings** holds what most backups leave as it is (see below).
 7. Choose **Create**. The box creates the repository on the target and shows its key.
 
 A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions and checks the repository every Sunday at 05:00, reading 5 percent of the data.
@@ -110,6 +110,8 @@ After every successful backup the box applies the retention: it keeps the latest
 
 ## More settings
 
+- **Repository folder**, for a new backup: the folder below the target's folder that holds this backup's repository; it follows the name until you change it. **Use an existing repository** connects to one that is already there.
+- **Integrity check**: when the repository is checked and how much of the data is read back (see above).
 - **Upload limit in KiB/s** and **Download limit in KiB/s**: limit the bandwidth restic uses towards the target; 0 for no limit.
 - **Report as overdue after hours**: how long the backup may go without a successful backup before it is reported. Empty means three times the time between two scheduled runs, at least two days.
 - **Excludes**: one restic pattern per line, for example `*.tmp` or `**/cache`, up to 100.

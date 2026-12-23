@@ -449,6 +449,19 @@
   flex: none;
 }
 
+/* Beside the details pane the name and the route need the room; the pane shows the next run, the size and the last runs. */
+@container pithyx-table (width < 1100px) {
+  .besideDetails :is(th, td):nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container pithyx-table (width < 900px) {
+  .besideDetails :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+}
+
 /* A narrow table never scrolls sideways (DataTable), so its routes and two-line cells wrap instead of cutting off. */
 @container pithyx-table (width < 600px) {
   .route {
@@ -460,6 +473,15 @@
   .twoLines > .name,
   .twoLines > .muted {
     white-space: normal;
+  }
+
+  /* The route takes the room it can get: the name keeps space for a word, and the line below never breaks inside one. */
+  .twoLines > .name {
+    min-width: 5.5rem;
+  }
+
+  .twoLines > .muted {
+    overflow-wrap: break-word;
   }
 }
 
@@ -949,6 +971,28 @@
   color: var(--color-text-muted);
 }
 
+/* The selected file as it was in the version; it scrolls by itself, so the versions below stay near. */
+.preview {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-2);
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: 278px;
+}
+
+.preview:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 .fileVersions {
   display: grid;
   gap: var(--space-1);
@@ -1075,4 +1119,20 @@
   padding-inline-start: var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+/* What most backups leave as it is, folded away below the choices that matter. */
+.more > summary {
+  width: fit-content;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.more[open] > summary {
+  margin-bottom: var(--space-4);
+}
+
+.more > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

@@ -280,16 +280,19 @@ function closeOn(onClose: () => void) {
 
 /**
  * A new target or server in three steps: where it is, the host key whose fingerprint the administrator compares and
- * confirms, then the key (for a server its authorized_keys line) for the server and a first test.
+ * confirms, then the key (for a server its authorized_keys line) for the server and a first test. With `onContinue`
+ * it is the first step of a backup, which follows.
  */
 export function AddTargetDialog({
   app,
   purpose,
   onClose,
+  onContinue,
 }: {
   app: PithyxApp;
   purpose: Purpose;
   onClose: () => void;
+  onContinue?: () => void;
 }) {
   const { t } = useTranslation('backup');
   const [fields, setFields] = useState<Fields>(EMPTY);
@@ -306,8 +309,8 @@ export function AddTargetDialog({
 
   const actions =
     saved !== undefined ? (
-      <Button variant="primary" onPress={onClose}>
-        {t('form.close')}
+      <Button variant="primary" onPress={onContinue ?? onClose}>
+        {t(onContinue === undefined ? 'form.close' : 'add.continue')}
       </Button>
     ) : step === 'details' ? (
       <>
@@ -367,6 +370,11 @@ export function AddTargetDialog({
           </>
         ) : step === 'details' ? (
           <>
+            {onContinue !== undefined && (
+              <p className={styles.muted}>
+                {t(purpose === 'server' ? 'addServer.first' : 'add.first')}
+              </p>
+            )}
             <TargetFields purpose={purpose} fields={fields} onChange={setFields} />
             {scan.isError && <ErrorNotice error={describeProblem(scan.error)} />}
           </>

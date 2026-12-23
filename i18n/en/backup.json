@@ -51,7 +51,9 @@
     "fingerprints": "The server offered these host keys. Compare the fingerprint with the one your provider or the server's administrator shows you (on the server itself: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Save only if it matches: the box will connect to no other server for this target.",
     "hostKey": "Host key to confirm",
     "confirm": "Fingerprint matches, save",
-    "saved": "{name} is saved. Add its public key on the server, then test the connection."
+    "saved": "{name} is saved. Add its public key on the server, then test the connection.",
+    "continue": "Continue to the backup",
+    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent. Then you pick the folders and the schedule."
   },
   "edit": {
     "title": "Edit {name}",
@@ -89,11 +91,9 @@
     "add": "Add box backup",
     "list": "Box backups",
     "loading": "Loading backups",
-    "intro": "Folders of this box, backed up to a target outside it: an SFTP server or a second box. Each run first takes a ZFS snapshot, so the backup shows one moment. A versioned backup keeps as many versions as you set; a mirror keeps one plain copy.",
+    "intro": "Copies of this box's folders on another server or a second box. If the box breaks or a file is lost, you get it back from there.",
     "emptyTitle": "No box backup yet",
     "empty": "Add the first backup of shared folders and homes to a target.",
-    "noTargetsTitle": "No target yet",
-    "noTargets": "A backup needs a server to back up to. Add a target first.",
     "status": {
       "running": "Backing up",
       "checking": "Checking",
@@ -134,7 +134,8 @@
     "details": "Details of the backup",
     "lastBackup": "Last backup",
     "check": "Integrity check",
-    "open": "Open"
+    "open": "Open",
+    "restore": "Restore"
   },
   "runs": {
     "title": "Recent runs",
@@ -226,9 +227,9 @@
     "excludes": "Excludes",
     "excludesHint": "One restic pattern per line, for example *.tmp or **/cache.",
     "kind": "Kind",
-    "kindVersioned": "Versioned backup",
+    "kindVersioned": "With versions",
     "kindMirror": "Mirror",
-    "kindVersionedHint": "Encrypted in a restic repository, with as many versions as you set. Files come back through Restore."
+    "kindVersionedHint": "Encrypted, and you can go back to earlier versions of a file. The right choice for most backups."
   },
   "key": {
     "title": "Key of {name}",
@@ -462,11 +463,12 @@
     "intro": "Pick a backup and one of its versions, then files or folders. The box puts them back with their owners, permissions and times.",
     "toolbar": "Backup and version",
     "backup": "Backup",
+    "backupOption": "{name} ({direction})",
     "version": "Version",
     "older": "Older version",
     "newer": "Newer version",
     "noJobsTitle": "Nothing to restore yet",
-    "noJobs": "Restoring needs a box backup with at least one version.",
+    "noJobs": "Restoring needs a backup with at least one version.",
     "noVersions": "This backup has no version yet. Its first run makes one.",
     "up": "Up one folder",
     "path": "Folder in the version",
@@ -484,6 +486,8 @@
     "loading": "Reading the version…",
     "empty": "This folder is empty in this version.",
     "details": "Details of the selected entry",
+    "preview": "Preview",
+    "previewTooLarge": "No preview above {size}. Download this version to look at it.",
     "versionsOf": "Versions of this entry",
     "current": "On the box now",
     "missing": "not there",
@@ -501,6 +505,9 @@
     "places": {
       "original": "Where it was",
       "originalHint": "Each entry goes back to its folder; missing folders above it are made again.",
+      "pullOriginal": "Into the backup's folder on this box",
+      "pullOriginalHint": "The server stays as it is. The next run brings back the server's version of a file that differs.",
+      "pullDeleteHint": "The server stays as it is. The next run brings back the server's version of a file that differs and removes what the server does not have. To keep the files, restore them into another folder.",
       "folder": "Into another folder",
       "folderHint": "Each entry goes into the folder you pick, under its name."
     },
@@ -527,11 +534,9 @@
     "toolbar": "Server backups",
     "add": "Add server backup",
     "list": "Server backups",
-    "intro": "Folders of Linux servers that this box pulls over SSH with rsync into a folder of a shared folder, keeping versions as ZFS snapshots. Nothing of Pithyx runs on the server.",
+    "intro": "Copies of your Linux servers' folders on this box. The box fetches them on a schedule and keeps earlier versions.",
     "emptyTitle": "No server backup yet",
     "empty": "Add the first backup of a Linux server onto this box.",
-    "noTargetsTitle": "No server yet",
-    "noTargets": "A server backup needs a server to read from. Add a server first.",
     "runNow": "Pull now",
     "server": "Server",
     "paths": "Folders on the server",
@@ -567,7 +572,8 @@
   },
   "addServer": {
     "title": "Add server",
-    "saved": "{name} is saved. Add its line to authorized_keys on the server, then test the connection."
+    "saved": "{name} is saved. Add its line to authorized_keys on the server, then test the connection.",
+    "first": "First the server the box fetches from. Then you pick its folders and the schedule."
   },
   "deleteServer": {
     "text": "The box forgets the server and its key. Remove its line from the server's authorized_keys as well; the server backups already on this box stay."

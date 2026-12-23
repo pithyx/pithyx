@@ -24,11 +24,11 @@ A mirror needs rsync on the target and a user who may run it over SSH. The targe
 
 ## Adding a mirror
 
-1. Add a [target](/docs/admin/backup-targets/) first and test its connection.
-2. Open **Backup**, choose **Box backups** and **Add box backup**.
-3. Enter a name and choose **Mirror** under **Kind**.
-4. Choose the target. **Folder on the target** is the folder below the target's folder that holds the copy; it follows the name until you change it. The box creates it when it is missing. A copy that is already there, for example from before a reinstall, is brought up to date by the first run. Two backups of the box cannot use the same folder on one target ([`backup.repository.exists`](/docs/reference/errors/#backup.repository.exists)).
-5. Under **Folders to back up**, choose shared folders or homes and folders inside them, as for a [box backup](/docs/admin/backup-jobs/#adding-a-box-backup).
+1. Open **Backup**, choose **Box backups** and **Add box backup**. Without a [target](/docs/admin/backup-targets/) yet, the box asks for one first.
+2. Enter a name.
+3. Under **Folders to back up**, choose shared folders or homes and folders inside them, as for a [box backup](/docs/admin/backup-jobs/#adding-a-box-backup).
+4. Choose **Mirror** under **Kind**.
+5. Choose the target. **Folder on the target**, under **More settings**, is the folder below the target's folder that holds the copy; it follows the name until you change it. The box creates it when it is missing. A copy that is already there, for example from before a reinstall, is brought up to date by the first run. Two backups of the box cannot use the same folder on one target ([`backup.repository.exists`](/docs/reference/errors/#backup.repository.exists)).
 6. Choose whether to **Delete on the target what was deleted here**. Off, the default, keeps files on the target that are gone on the box.
 7. Choose when it **Mirrors**, and under **More settings** the upload limit, the overdue time and the excludes (rsync patterns, for example `*.tmp` or `cache/`).
 8. Choose **Create**. The box makes the folder over SFTP, writes and removes a test file and lets rsync list the folder; then it saves the mirror. A mirror has no key.

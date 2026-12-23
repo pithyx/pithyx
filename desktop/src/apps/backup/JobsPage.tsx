@@ -21,8 +21,7 @@ import {
   IconPencil,
   IconPlayerPlay,
   IconPlus,
-  IconServer,
-  IconServer2,
+  IconRestore,
   IconShieldCheck,
   IconTrash,
   IconX,
@@ -377,6 +376,7 @@ export function JobDetails({
   board,
   route,
   sourcePath,
+  size = null,
   withHead = true,
 }: {
   app: PithyxApp;
@@ -385,9 +385,12 @@ export function JobDetails({
   board: ReadonlyMap<number, BoardJob>;
   route: RouteParts;
   sourcePath: (source: { shareId: number; path: string }) => string;
+  /** The size of the last version; the backup's own page shows it in its Versions. */
+  size?: number | null;
   withHead?: boolean;
 }) {
   const { t } = useTranslation('backup');
+  const locale = useFormatLocale();
   const when = useWhen();
   const scheduleText = useScheduleText();
   const state = jobState(job);
@@ -420,6 +423,12 @@ export function JobDetails({
         <dd>{job.nextRunAt === null ? t('jobs.byHand') : when(job.nextRunAt)}</dd>
         <dt>{t('jobs.lastBackup')}</dt>
         <dd>{job.lastSuccessAt === null ? t('jobs.noBackup') : when(job.lastSuccessAt)}</dd>
+        {size !== null && (
+          <>
+            <dt>{t('jobs.size')}</dt>
+            <dd>{formatBytes(size, locale)}</dd>
+          </>
+        )}
         {job.pull === null ? (
           <>
             {job.mirror === null ? (
@@ -530,13 +539,15 @@ export function useRunCommands(app: PithyxApp) {
   return { start, cancel };
 }
 
-/** Back up now, or Cancel while a run or check goes on, and Check now, for the job given; a server backup has no check. */
+/** Back up now, or Cancel while a run or check goes on, and with `withCheck` Check now; a server backup has no check. */
 export function RunButtons({
   job,
   commands: { start, cancel },
+  withCheck = true,
 }: {
   job: BackupJob | undefined;
   commands: ReturnType<typeof useRunCommands>;
+  withCheck?: boolean;
 }) {
   const { t } = useTranslation('backup');
   const running = job === undefined ? undefined : runningOf(job);
@@ -567,7 +578,7 @@ export function RunButtons({
           {t(job?.kind === 'pull' ? 'pulls.runNow' : 'jobs.runNow')}
         </Button>
       )}
-      {job?.kind !== 'pull' && (
+      {withCheck && job?.kind !== 'pull' && (
         <Button
           // A mirror keeps no repository to check.
           isDisabled={
@@ -584,6 +595,30 @@ export function RunButtons({
         </Button>
       )}
     </>
+  );
+}
+
+/** Opens the restore page on a backup; a mirror has no versions to restore from. */
+export function RestoreButton({
+  job,
+  onRestore,
+}: {
+  job: BackupJob | undefined;
+  onRestore: (job: BackupJob) => void;
+}) {
+  const { t } = useTranslation('backup');
+  return (
+    <Button
+      isDisabled={job === undefined || job.kind === 'mirror' || job.lastSuccessAt === null}
+      onPress={() => {
+        if (job !== undefined) {
+          onRestore(job);
+        }
+      }}
+    >
+      <IconRestore size={18} stroke={1.75} aria-hidden />
+      {t('jobs.restore')}
+    </Button>
   );
 }
 
@@ -608,9 +643,9 @@ export function JobsPage({
   jobs,
   targets,
   onAdd,
-  onAddTarget,
   onOpen,
   onShow,
+  onRestore,
 }: {
   app: PithyxApp;
   kind: BackupJob['kind'];
@@ -618,10 +653,11 @@ export function JobsPage({
   /** The targets, or the servers of server backups. */
   targets: readonly BackupTarget[] | undefined;
   onAdd: () => void;
-  onAddTarget: () => void;
   onOpen: (kind: 'edit' | 'delete', job: BackupJob) => void;
   /** Opens the backup's own page with its versions. */
   onShow: (job: BackupJob) => void;
+  /** Opens the restore page on the backup's newest version. */
+  onRestore: (job: BackupJob) => void;
 }) {
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
@@ -668,13 +704,12 @@ export function JobsPage({
       ),
       sortValue: (job) => job.settings.name,
       isRowHeader: true,
-      width: '18%',
+      width: '22%',
     },
     {
       id: 'route',
       label: t('jobs.route'),
       cell: (job) => <Route {...route(job, targetOf(job))} />,
-      width: '26%',
     },
     {
       id: 'last',
@@ -732,29 +767,13 @@ export function JobsPage({
     return (
       <div className={styles.page}>
         <p className={styles.intro}>{t(`${texts}.intro`)}</p>
-        {targets.length === 0 ? (
-          <EmptyCard
-            icon={
-              kind === 'pull' ? (
-                <IconServer2 size={24} stroke={1.75} />
-              ) : (
-                <IconServer size={24} stroke={1.75} />
-              )
-            }
-            title={t(`${texts}.noTargetsTitle`)}
-            text={t(`${texts}.noTargets`)}
-            action={t(kind === 'pull' ? 'servers.add' : 'targets.add')}
-            onAction={onAddTarget}
-          />
-        ) : (
-          <EmptyCard
-            icon={<IconArchive size={24} stroke={1.75} />}
-            title={t(`${texts}.emptyTitle`)}
-            text={t(`${texts}.empty`)}
-            action={t(`${texts}.add`)}
-            onAction={onAdd}
-          />
-        )}
+        <EmptyCard
+          icon={<IconArchive size={24} stroke={1.75} />}
+          title={t(`${texts}.emptyTitle`)}
+          text={t(`${texts}.empty`)}
+          action={t(`${texts}.add`)}
+          onAction={onAdd}
+        />
       </div>
     );
   }
@@ -779,7 +798,8 @@ export function JobsPage({
           <IconListDetails size={18} stroke={1.75} aria-hidden />
           {t('jobs.open')}
         </Button>
-        <RunButtons job={selected} commands={commands} />
+        <RunButtons job={selected} commands={commands} withCheck={false} />
+        <RestoreButton job={selected} onRestore={onRestore} />
         <ToolbarSeparator />
         <Button
           isDisabled={selected === undefined}
@@ -809,6 +829,7 @@ export function JobsPage({
       {history.isError && <ErrorNotice error={describeProblem(history.error)} />}
       <DataTable
         aria-label={t(`${texts}.list`)}
+        {...(selected === undefined ? {} : { className: styles.besideDetails })}
         columns={columns}
         items={list}
         getKey={(job) => job.id}
@@ -832,6 +853,7 @@ export function JobsPage({
             <JobDetails
               app={app}
               job={selected}
+              size={sizeOf(selected)}
               target={targetOf(selected)}
               board={board}
               route={route(selected, targetOf(selected))}

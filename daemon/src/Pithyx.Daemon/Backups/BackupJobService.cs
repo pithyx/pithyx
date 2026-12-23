@@ -13,6 +13,7 @@ using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
 using Pithyx.Daemon.Notifications;
 using Pithyx.Daemon.Shares;
+using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Storage.Snapshots;
 using Pithyx.Daemon.Users;
 
@@ -32,6 +33,7 @@ public sealed partial class BackupJobService(
     BackupRestic restic,
     BackupBrowser browser,
     ShareService shares,
+    PoolInventory pools,
     ICommandRunner commands,
     JobService jobs,
     NotificationService notifications,

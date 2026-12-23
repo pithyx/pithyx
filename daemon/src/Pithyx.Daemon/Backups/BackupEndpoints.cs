@@ -157,18 +157,18 @@ public static class BackupEndpoints
                 return TypedResults.NoContent();
             })
             .WithName("BrowseBackupJob")
-            .WithDescription("Administrators only. Opens the job's repository for browsing, or keeps an open session for another ten minutes: reads its versions again and mounts it read-only on the box. A session ends ten minutes after its last request and before a run, a check or a change of a version; reading then answers backup.browse.closed. Refused with backup.job.busy while a run or check goes on.");
+            .WithDescription("Administrators only. A server backup needs no session and this only checks that its folder is there. Opens a box backup's repository for browsing, or keeps an open session for another ten minutes: reads its versions again and mounts it read-only on the box. A session ends ten minutes after its last request and before a run, a check or a change of a version; reading then answers backup.browse.closed. Refused with backup.job.busy while a run or check goes on.");
         jobs.MapGet("/{id:long}/versions/{versionId:long}/files", async Task<Ok<BackupFileList>> (long id, long versionId, string? path, BackupJobService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.FilesAsync(id, versionId, path, cancellationToken)))
             .WithName("ListBackupVersionFiles")
-            .WithDescription("Administrators only. A folder of a version (path as the shared folder's or home's name and the path below it; empty for the folders the version holds), each entry marked added or modified against the version before. Needs a browse session.");
+            .WithDescription("Administrators only. A folder of a version (path as the shared folder's or home's name and the path below it; empty for the folders the version holds), each entry marked added or modified against the version before. A box backup needs a browse session.");
         jobs.MapGet("/{id:long}/history", async Task<Ok<BackupFileHistory>> (long id, string path, BackupJobService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.HistoryAsync(id, path, cancellationToken)))
             .WithName("GetBackupFileHistory")
-            .WithDescription("Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. Needs a browse session.");
+            .WithDescription("Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. A box backup needs a browse session.");
         jobs.MapGet("/{id:long}/versions/{versionId:long}/content", DownloadAsync)
             .WithName("DownloadBackupVersionEntry")
-            .WithDescription("Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). Logged. Needs a browse session.");
+            .WithDescription("Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file until nobody looked at it for ten minutes. A box backup needs a browse session.");
         jobs.MapPost("/{id:long}/restore", async Task<Accepted<Jobs.Job>> (long id, BackupRestoreRequest request, BackupJobService service, HttpContext context, CancellationToken cancellationToken) =>
             {
                 var job = await service.RestoreAsync(context.User, id, request, cancellationToken);
@@ -201,9 +201,9 @@ public static class BackupEndpoints
         return TypedResults.Ok(await service.RevealKeyAsync(context.User, id, cancellationToken));
     }
 
-    private static async Task<IResult> DownloadAsync(long id, long versionId, string path, BackupJobService service, HttpContext context, CancellationToken cancellationToken)
+    private static async Task<IResult> DownloadAsync(long id, long versionId, string path, bool? inline, BackupJobService service, HttpContext context, CancellationToken cancellationToken)
     {
-        var (handle, stat, name) = await service.OpenVersionEntryAsync(context.User, id, versionId, path, cancellationToken);
+        var (handle, stat, name) = await service.OpenVersionEntryAsync(context.User, id, versionId, path, inline == true, cancellationToken);
         var headers = context.Response.Headers;
         // A file from a backup must never run with the desktop's origin.
         headers[HeaderNames.ContentSecurityPolicy] = "sandbox; default-src 'none'";
@@ -216,8 +216,24 @@ public static class BackupEndpoints
         }
         var stream = new FileStream(handle, FileAccess.Read, 1, isAsync: false);
         context.Response.RegisterForDispose(stream);
-        return TypedResults.Stream(stream, "application/octet-stream", name, lastModified: stat.Modified);
+        if (inline != true)
+        {
+            return TypedResults.Stream(stream, "application/octet-stream", name, lastModified: stat.Modified);
+        }
+        var type = PreviewType(name);
+        headers[HeaderNames.ContentSecurityPolicy] = FileEndpoints.InlinePolicy;
+        var disposition = new ContentDispositionHeaderValue(type is null ? "attachment" : "inline");
+        disposition.SetHttpFileName(name);
+        headers[HeaderNames.ContentDisposition] = disposition.ToString();
+        return TypedResults.Stream(stream, type ?? "application/octet-stream", lastModified: stat.Modified, enableRangeProcessing: true);
     }
+
+    /// <summary>The type a file of a version is previewed as, or null for what stays a download, audio and video included.</summary>
+    private static string? PreviewType(string name) => FileEndpoints.InlineType(name) switch
+    {
+        var type when type.StartsWith("image/", StringComparison.Ordinal) || type.StartsWith("text/plain", StringComparison.Ordinal) || type == "application/pdf" => type,
+        _ => null,
+    };
 
     // Query values are the lowercase names the API returns; the default binding would want the C# names.
     private static T? Filter<T>(string? value) where T : struct, Enum =>

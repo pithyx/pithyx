@@ -1,6 +1,6 @@
 ---
-title: 'Restoring from a box backup'
-description: 'Browse the versions of a box backup, download files and folders from them, and restore them where they were or into another folder, with their owners, permissions and times.'
+title: 'Restoring from a backup'
+description: 'Browse the versions of a box backup or server backup, download files and folders from them, and restore them where they were or into another folder, with their owners, permissions and times.'
 status: draft
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-**Restore** in the **Backup** app opens the versions of a [box backup](/docs/admin/backup-jobs/), shows their folders and files, and brings files and folders back onto the box: where they were, or into another folder. It is under **Overview** in the app's navigation; **Browse and restore** on a version of a backup's page opens the same page on that version. Restoring is for administrators.
+**Restore** in the **Backup** app opens the versions of a [box backup](/docs/admin/backup-jobs/) or a [server backup](/docs/admin/backup-servers/), shows their folders and files, and brings files and folders back onto the box: where they were, or into another folder. It is under **Overview** in the app's navigation; **Browse and restore** on a version of a backup's page opens the same page on that version. Restoring is for administrators.
 
 ![The Backup app, Restore: the backup Documents and one of its versions, a timeline of the versions, the folder Documents/Taxes/2025 with new and changed files marked, and the selected file's versions on the right](../../../../assets/screenshots/backup-restore.webp)
 
@@ -26,6 +26,8 @@ At the top a version shows the folders it holds, named after the shared folder o
 
 Selecting one entry shows it in the pane on the right: its owner, permissions and time in the shown version, and its versions: the one on the box now and each version of the backup, with its size and time, or **not there**. A click on a version opens it. **Download this version** downloads a file, or a folder as a zip of its files and folders (symbolic links and devices are left out). **Put next to the current one** restores it with **Keep both** where it was.
 
+An image, a PDF or a text file also shows a preview, read from the version. A text shows its first megabyte; an image or a PDF above 20 MB is not previewed, because the target may be slow, and neither is any other kind of file. Web pages show as their source text and never run.
+
 ## Restoring
 
 Tick files and folders (the selection stays while you switch versions, for entries that are in the new one), then choose **Restore…** in the bar at the bottom:
@@ -35,9 +37,17 @@ Tick files and folders (the selection stays while you switch versions, for entri
 
 Files come back with their owner, group, permissions, ACLs and times. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
 
-The box restores into a hidden folder `.pithyx-restore-<number>` in the target's shared folder and moves the entries from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
+The box restores into a hidden folder `.pithyx-restore-<number>` in the folder the entries go to (back where they were: in the shared folder) and moves them from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
 
-Every restore and download is recorded in the Log Center's source **audit**.
+Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once for as long as you keep looking at it.
+
+## Server backups
+
+The versions of a server backup are ZFS snapshots on this box, so they open at once, without a connection. At the top a version shows the backup's folder with the server's paths, and owners appear as the server's numbers.
+
+Everything comes back to this box; the server is never changed. In the restore dialog, **Into the backup's folder on this box** puts the entries back where the backup keeps them. The next run then brings back the server's version of a file that differs and, if the backup removes what the server removed, removes files the server does not have. To keep restored files, pick **Into another folder**. There, setuid and setgid bits and file capabilities a server set are left out, so nothing from the server runs with more rights on the box.
+
+To get files back onto the server, restore them into another folder, or download them, and copy them there yourself.
 
 ## Without the box
 

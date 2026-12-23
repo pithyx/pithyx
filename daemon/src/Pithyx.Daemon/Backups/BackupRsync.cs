@@ -106,6 +106,37 @@ public static partial class BackupRsync
         return arguments;
     }
 
+    /// <summary>
+    /// The arguments after <c>env</c> that copy <paramref name="paths"/> (relative) of a version's folder into
+    /// <paramref name="destination"/>, both local folders without a trailing slash, for a restore: <c>-R</c> makes the
+    /// folders above each path as the version has them. With <paramref name="outside"/> the copy leaves the backup's own
+    /// dataset, which ignores setuid bits and file capabilities: what a server set must not work in another folder, so
+    /// both are left out there with every extended attribute that is not the user's.
+    /// </summary>
+    public static IReadOnlyList<string> RestoreArguments(string version, IEnumerable<string> paths, string destination, BackupPullOwners owners, bool outside)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var arguments = new List<string>(BackupSsh.CleanEnvironment())
+        {
+            "rsync", "-rltHR", "--no-inc-recursive", "--numeric-ids", "--itemize-changes", "--stats", "--info=progress2",
+        };
+        if (owners == BackupPullOwners.Server)
+        {
+            arguments.Add("-pgoAX");
+            if (outside)
+            {
+                arguments.AddRange(["--chmod=ug-s", "--filter=-x! user.*"]);
+            }
+        }
+        arguments.Add("--");
+        arguments.AddRange(paths.Select(path => version + "/./" + path));
+        arguments.Add(destination + "/");
+        return arguments;
+    }
+
+    /// <summary>Whether rsync stopped because the destination is full or over its quota.</summary>
+    public static bool IsFull(string standardError) => Full().IsMatch(standardError);
+
     /// <summary>What a probe's rsync run means: null for no error.</summary>
     public static PithyxException? ProbeOutcome(CommandResult result) => Failure(result.ExitCode, result.StandardError, "/");
 

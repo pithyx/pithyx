@@ -67,7 +67,7 @@ const PAGES: readonly Page[] = [
 ];
 
 type Opened =
-  | { kind: 'add'; purpose: Purpose }
+  | { kind: 'add'; purpose: Purpose; forBackup?: boolean }
   | { kind: 'edit' | 'hostKey' | 'delete'; target: BackupTarget }
   | { kind: 'choose' }
   | { kind: 'addJob' | 'addPull' }
@@ -117,24 +117,25 @@ export function BackupApp({ app }: SdkAppProps) {
   const addServer = () => {
     setOpened({ kind: 'add', purpose: 'server' });
   };
-  // A backup needs a target and a server backup a server; without one the way leads to adding it first.
+  // A backup needs a target and a server backup a server; the first backup starts with adding it.
   const addJob = () => {
     if (targetList?.length === 0) {
-      setPage('targets');
-      setShownId(null);
-      addTarget();
+      setOpened({ kind: 'add', purpose: 'target', forBackup: true });
     } else {
       setOpened({ kind: 'addJob' });
     }
   };
   const addPull = () => {
     if (serverList?.length === 0) {
-      setPage('servers');
-      setShownId(null);
-      addServer();
+      setOpened({ kind: 'add', purpose: 'server', forBackup: true });
     } else {
       setOpened({ kind: 'addPull' });
     }
+  };
+  const restoreJob = (job: BackupJob) => {
+    setRestoreStart({ jobId: job.id });
+    setShownId(null);
+    setPage('restore');
   };
   // The primary action of the targets and servers sits in the toolbar only beside a list; an empty list offers it in
   // its own place. The jobs pages have their own toolbar, which also acts on the selected job.
@@ -292,8 +293,8 @@ export function BackupApp({ app }: SdkAppProps) {
                 : `${String(restoreStart.jobId)}/${String(restoreStart.versionId)}`
             }
             app={app}
-            // Server backups are restored from their snapshots in Files for now; a mirror is plain files on its target.
-            jobs={jobs.data?.jobs.filter((job) => job.kind === 'versioned')}
+            // A mirror has no versions: it is plain files on its target.
+            jobs={jobs.data?.jobs.filter((job) => job.kind !== 'mirror')}
             start={restoreStart}
             onAddJob={() => {
               setPage('jobs');
@@ -308,6 +309,7 @@ export function BackupApp({ app }: SdkAppProps) {
             onBack={() => {
               setShownId(null);
             }}
+            onRestore={restoreJob}
             onBrowse={(version) => {
               setRestoreStart({ jobId: shown.id, versionId: version.id });
               setShownId(null);
@@ -328,18 +330,10 @@ export function BackupApp({ app }: SdkAppProps) {
             jobs={jobs}
             targets={page === 'pulls' ? serverList : targetList}
             onAdd={page === 'pulls' ? addPull : addJob}
-            onAddTarget={() => {
-              if (page === 'pulls') {
-                setPage('servers');
-                addServer();
-              } else {
-                setPage('targets');
-                addTarget();
-              }
-            }}
             onOpen={(kind, job) => {
               setOpened({ kind: kind === 'edit' ? 'editJob' : 'deleteJob', job });
             }}
+            onRestore={restoreJob}
             onShow={(job) => {
               setShownId(job.id);
             }}
@@ -358,7 +352,18 @@ export function BackupApp({ app }: SdkAppProps) {
         )}
       </AppFrame>
       {opened?.kind === 'add' && (
-        <AddTargetDialog app={app} purpose={opened.purpose} onClose={close} />
+        <AddTargetDialog
+          app={app}
+          purpose={opened.purpose}
+          onClose={close}
+          {...(opened.forBackup === true
+            ? {
+                onContinue: () => {
+                  setOpened({ kind: opened.purpose === 'server' ? 'addPull' : 'addJob' });
+                },
+              }
+            : {})}
+        />
       )}
       {opened?.kind === 'choose' && (
         <ChooserDialog
