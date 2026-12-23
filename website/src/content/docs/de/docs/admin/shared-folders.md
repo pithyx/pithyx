@@ -42,7 +42,7 @@ Der Bearbeiten-Dialog hat diese Teile.
 Die Tabelle zeigt für jeden Ordner den Namen mit Pfad und Beschreibung, den Pool mit dem belegten Platz, die Rechte und die Wiederherstellungspunkte und sortiert per Klick auf eine Überschrift. Wähle einen Ordner für **Bearbeiten** und **Löschen…** in der Werkzeugleiste aus, oder doppelklicke ihn zum Bearbeiten. Ein Benutzer ohne jedes Recht sieht den Ordner gar nicht ([`fs.share.not_found`](/de/docs/reference/errors/#fs.share.not_found)). Ist sein Pool nicht angeschlossen, angehalten oder nicht eingehängt, ist der Ordner nicht verfügbar ([`fs.share.unavailable`](/de/docs/reference/errors/#fs.share.unavailable)).
 
 :::danger[Einen freigegebenen Ordner löschen]
-Beim Löschen musst du den Ordnernamen eingeben und wählen: **Daten behalten** (das Dataset und die Dateien bleiben und sind weiter unter Speicher sichtbar) oder **Daten endgültig löschen** (Dataset, Dateien und jeder Snapshot, kein Rückgängigmachen).
+Beim Löschen musst du den Ordnernamen eingeben und wählen: **Daten behalten** (das Dataset und die Dateien bleiben und sind weiter unter Speicher sichtbar) oder **Daten endgültig löschen** (Dataset, Dateien und jeder Snapshot, kein Rückgängigmachen). Solange ein Benutzer eine Datei des Ordners über SFTP überträgt, lehnt die Box das Löschen der Daten ab ([`fs.share.in_use`](/de/docs/reference/errors/#fs.share.in_use)) und ändert nichts; versuch es nach der Übertragung noch einmal.
 :::
 
 ## Papierkorb und Aufbewahrung
