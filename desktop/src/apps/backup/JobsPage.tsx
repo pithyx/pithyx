@@ -377,6 +377,7 @@ export function JobDetails({
   board,
   route,
   sourcePath,
+  size = null,
   withHead = true,
 }: {
   app: PithyxApp;
@@ -385,9 +386,12 @@ export function JobDetails({
   board: ReadonlyMap<number, BoardJob>;
   route: RouteParts;
   sourcePath: (source: { shareId: number; path: string }) => string;
+  /** The size of the last version; the backup's own page shows it in its Versions. */
+  size?: number | null;
   withHead?: boolean;
 }) {
   const { t } = useTranslation('backup');
+  const locale = useFormatLocale();
   const when = useWhen();
   const scheduleText = useScheduleText();
   const state = jobState(job);
@@ -420,6 +424,12 @@ export function JobDetails({
         <dd>{job.nextRunAt === null ? t('jobs.byHand') : when(job.nextRunAt)}</dd>
         <dt>{t('jobs.lastBackup')}</dt>
         <dd>{job.lastSuccessAt === null ? t('jobs.noBackup') : when(job.lastSuccessAt)}</dd>
+        {size !== null && (
+          <>
+            <dt>{t('jobs.size')}</dt>
+            <dd>{formatBytes(size, locale)}</dd>
+          </>
+        )}
         {job.pull === null ? (
           <>
             {job.mirror === null ? (
@@ -668,13 +678,12 @@ export function JobsPage({
       ),
       sortValue: (job) => job.settings.name,
       isRowHeader: true,
-      width: '18%',
+      width: '22%',
     },
     {
       id: 'route',
       label: t('jobs.route'),
       cell: (job) => <Route {...route(job, targetOf(job))} />,
-      width: '26%',
     },
     {
       id: 'last',
@@ -809,6 +818,7 @@ export function JobsPage({
       {history.isError && <ErrorNotice error={describeProblem(history.error)} />}
       <DataTable
         aria-label={t(`${texts}.list`)}
+        {...(selected === undefined ? {} : { className: styles.besideDetails })}
         columns={columns}
         items={list}
         getKey={(job) => job.id}
@@ -832,6 +842,7 @@ export function JobsPage({
             <JobDetails
               app={app}
               job={selected}
+              size={sizeOf(selected)}
               target={targetOf(selected)}
               board={board}
               route={route(selected, targetOf(selected))}
