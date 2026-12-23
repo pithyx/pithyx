@@ -1,6 +1,6 @@
 ---
-title: 'Aus einem Box-Backup wiederherstellen'
-description: 'Die Versionen eines Box-Backups durchsuchen, Dateien und Ordner daraus herunterladen und an ihren Ort oder in einen anderen Ordner wiederherstellen, mit Besitzer, Rechten und Zeiten.'
+title: 'Aus einem Backup wiederherstellen'
+description: 'Die Versionen eines Box-Backups oder Server-Backups durchsuchen, Dateien und Ordner daraus herunterladen und an ihren Ort oder in einen anderen Ordner wiederherstellen, mit Besitzer, Rechten und Zeiten.'
 status: draft
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-**Wiederherstellen** in der App **Backup** öffnet die Versionen eines [Box-Backups](/de/docs/admin/backup-jobs/), zeigt ihre Ordner und Dateien und holt Dateien und Ordner auf die Box zurück: an ihren Ort oder in einen anderen Ordner. Es steht in der Navigation der App unter **Überblick**; **Durchsuchen und wiederherstellen** an einer Version auf der Seite eines Backups öffnet dieselbe Seite bei dieser Version. Wiederherstellen ist für Administratoren.
+**Wiederherstellen** in der App **Backup** öffnet die Versionen eines [Box-Backups](/de/docs/admin/backup-jobs/) oder [Server-Backups](/de/docs/admin/backup-servers/), zeigt ihre Ordner und Dateien und holt Dateien und Ordner auf die Box zurück: an ihren Ort oder in einen anderen Ordner. Es steht in der Navigation der App unter **Überblick**; **Durchsuchen und wiederherstellen** an einer Version auf der Seite eines Backups öffnet dieselbe Seite bei dieser Version. Wiederherstellen ist für Administratoren.
 
 ![Die App Backup, Wiederherstellen: das Backup Documents und eine seiner Versionen, eine Zeitleiste der Versionen, der Ordner Documents/Taxes/2025 mit markierten neuen und geänderten Dateien und rechts die Versionen der gewählten Datei](../../../../../assets/screenshots/backup-restore.de.webp)
 
@@ -37,9 +37,17 @@ Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Ein
 
 Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Eine Wiederherstellung ist eine Aufgabe der Box: Ihr Fortschritt steht in der Aufgabenliste und auf der Seite, und am Ende sagt die Seite, wie viele Einträge sie wiederhergestellt, ersetzt, daneben gelegt und ausgelassen hat. Eine Wiederherstellung wartet, solange ein Lauf oder eine Prüfung desselben Backups läuft ([`backup.job.busy`](/de/docs/reference/errors/#backup.job.busy)).
 
-Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` im freigegebenen Ordner des Ziels wieder her und verschiebt die Einträge von dort, darum braucht eine Wiederherstellung dort Platz für das, was sie zurückholt. Ein freigegebener Ordner oder Home, den es nicht mehr gibt, kann die Einträge nicht an ihren Ort zurücknehmen ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) mit dem Grund place); stelle sie stattdessen in einen anderen Ordner wieder her.
+Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` in dem Ordner wieder her, in den die Einträge kommen (an ihren Ort: im freigegebenen Ordner), und verschiebt die Einträge von dort, darum braucht eine Wiederherstellung dort Platz für das, was sie zurückholt. Ein freigegebener Ordner oder Home, den es nicht mehr gibt, kann die Einträge nicht an ihren Ort zurücknehmen ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) mit dem Grund place); stelle sie stattdessen in einen anderen Ordner wieder her.
 
 Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**, ebenso jede Datei, deren Vorschau du ansiehst, einmal, solange du sie dir ansiehst.
+
+## Server-Backups
+
+Die Versionen eines Server-Backups sind ZFS-Snapshots auf dieser Box, deshalb öffnen sie sofort und ohne Verbindung. Oben zeigt eine Version den Ordner des Backups mit den Pfaden des Servers, und Besitzer erscheinen als die Nummern des Servers.
+
+Alles kommt auf diese Box zurück; der Server wird nie verändert. Im Dialog legt **In den Ordner des Backups auf dieser Box** die Einträge dorthin zurück, wo das Backup sie aufbewahrt. Der nächste Lauf holt dann bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt Dateien, die der Server nicht hat, falls das Backup entfernt, was der Server entfernt hat. Damit wiederhergestellte Dateien bleiben, wähle **In einen anderen Ordner**. Dort bleiben setuid- und setgid-Bits und Datei-Capabilities weg, die ein Server gesetzt hat, damit nichts vom Server auf der Box mit mehr Rechten läuft.
+
+Um Dateien auf den Server zurückzuholen, stell sie in einem anderen Ordner wieder her oder lade sie herunter und kopiere sie selbst dorthin.
 
 ## Ohne die Box
 
