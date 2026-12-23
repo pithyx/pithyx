@@ -11,7 +11,7 @@ You can build and run the daemon on any Linux machine without ZFS or root: simul
 
 ## Building
 
-Prerequisites: .NET SDK 10.0.401 or newer (`global.json`), Node.js 24, pnpm (enable it with `corepack enable`) and git.
+Prerequisites: .NET SDK 10.0.405 or newer (`global.json`), Node.js 24, pnpm (enable it with `corepack enable`) and git.
 
 ```sh
 pnpm install            # also installs the git hooks (lefthook)
