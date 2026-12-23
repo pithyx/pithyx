@@ -1,4 +1,6 @@
 using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Errors;
+using Pithyx.Daemon.Files;
 using Pithyx.Daemon.Storage;
 
 namespace Pithyx.Daemon.FileServices;
@@ -17,11 +19,17 @@ public sealed record MountView(string Source, string Target) : SftpViewAction(Ta
 /// The SFTP view of every user with the SFTP right (D288): <c>/run/pithyx/sftp/&lt;user&gt;</c> is the user's chroot,
 /// owned by root as sshd requires, with one bind mount per shared folder the user may use and nothing else. The views
 /// live on the tmpfs <c>/run</c>, so nothing of them survives a reboot; they are built again at start and whenever the
-/// users, the shares or the pools change. Exporting or destroying a pool takes the bind mounts of its datasets with it
-/// (libzfs unmounts every mount of a dataset), and the next run notices.
+/// users, the shares or the pools change. A pool export takes the bind mounts of its datasets with it, but
+/// <c>zfs destroy</c> of a dataset that a view shows fails as busy (#375), so a plan holds the views off first
+/// (<see cref="HoldBelowAsync"/>).
 /// </summary>
-public sealed partial class SftpViews(ICommandRunner commands, SystemFiles files, FileServiceOptions options, ILogger<SftpViews> logger)
+public sealed partial class SftpViews(ICommandRunner commands, SystemFiles files, FileServiceOptions options, ILogger<SftpViews> logger) : IDisposable
 {
+    private readonly SemaphoreSlim _running = new(1, 1);
+    private readonly Lock _lock = new();
+    private readonly List<string> _held = [];
+    private (IReadOnlyCollection<string> Users, IReadOnlyList<SftpViewEntry> Wanted)? _last;
+
     /// <summary>The difference between the wanted views and the bind mounts below <paramref name="root"/>.</summary>
     /// <param name="root">The folder of the views.</param>
     /// <param name="wanted">Every shared folder of every view.</param>
@@ -74,6 +82,24 @@ public sealed partial class SftpViews(ICommandRunner commands, SystemFiles files
         {
             return;
         }
+        await _running.WaitAsync(cancellationToken);
+        try
+        {
+            _last = (users, wanted);
+            lock (_lock)
+            {
+                wanted = [.. wanted.Where(entry => !_held.Any(path => FsPath.IsSameOrInside(entry.Source, path)))];
+            }
+            await BuildAsync(users, wanted, cancellationToken);
+        }
+        finally
+        {
+            _running.Release();
+        }
+    }
+
+    private async Task BuildAsync(IReadOnlyCollection<string> users, IReadOnlyList<SftpViewEntry> wanted, CancellationToken cancellationToken)
+    {
         var root = options.SftpRoot;
         MakeRootFolder(root);
         foreach (var user in users)
@@ -106,6 +132,98 @@ public sealed partial class SftpViews(ICommandRunner commands, SystemFiles files
             }
         }
         RemoveLeftovers(root, users, wanted);
+    }
+
+    /// <summary>
+    /// Takes away the views of the datasets mounted at or below <paramref name="paths"/>, which a plan is about to
+    /// destroy, rename or export, and keeps them away until the result is disposed; then what is still there comes back.
+    /// A file open in a session keeps its view: <c>fs.share.in_use</c> then stops the plan before its first command,
+    /// because a <c>zfs destroy</c> that fails over it leaves the shared folder unmounted. Real mode only.
+    /// </summary>
+    public async Task<IAsyncDisposable> HoldBelowAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (!options.Apply || paths.Count == 0)
+        {
+            return new Hold(this, []);
+        }
+        lock (_lock)
+        {
+            _held.AddRange(paths);
+        }
+        var hold = new Hold(this, paths);
+        try
+        {
+            await _running.WaitAsync(cancellationToken);
+            try
+            {
+                var mounts = MountTable.ParseMountInfo(await File.ReadAllTextAsync(files.MountInfo, cancellationToken));
+                var prefix = options.SftpRoot.TrimEnd('/') + "/";
+                var datasets = mounts
+                    .Where(mount => mount.FileSystem == "zfs" && paths.Any(path => FsPath.IsSameOrInside(mount.Target, path)))
+                    .Select(mount => mount.MajorMinor)
+                    .ToHashSet(StringComparer.Ordinal);
+                foreach (var mount in mounts.Where(mount => mount.Target.StartsWith(prefix, StringComparison.Ordinal) && datasets.Contains(mount.MajorMinor)).OrderByDescending(mount => mount.Target.Length))
+                {
+                    if ((await commands.RunAsync(new CommandRequest("umount", ["--", mount.Target]), cancellationToken)).ExitCode != 0)
+                    {
+                        var view = mount.Target[prefix.Length..];
+                        var slash = view.IndexOf('/', StringComparison.Ordinal);
+                        throw new PithyxException(ErrorCodes.FsShareInUse, new Dictionary<string, object?> { ["user"] = view[..Math.Max(slash, 0)], ["name"] = view[(slash + 1)..] });
+                    }
+                }
+            }
+            finally
+            {
+                _running.Release();
+            }
+        }
+        catch
+        {
+            await hold.DisposeAsync();
+            throw;
+        }
+        return hold;
+    }
+
+    private async Task EndHoldAsync(IReadOnlyCollection<string> paths)
+    {
+        lock (_lock)
+        {
+            foreach (var path in paths)
+            {
+                _held.Remove(path);
+            }
+        }
+        if (_last is not { } last)
+        {
+            return;
+        }
+        try
+        {
+            await ReconcileAsync(last.Users, last.Wanted, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            // The next change of the users, shares or pools tries again.
+            LogRestoreFailed(exception);
+        }
+    }
+
+    public void Dispose() => _running.Dispose();
+
+    /// <summary>Keeps views away while their datasets are destroyed, renamed or exported.</summary>
+    private sealed class Hold(SftpViews owner, IReadOnlyCollection<string> paths) : IAsyncDisposable
+    {
+        private int _disposed;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0 && paths.Count > 0)
+            {
+                await owner.EndHoldAsync(paths);
+            }
+        }
     }
 
     /// <summary>
@@ -192,6 +310,9 @@ public sealed partial class SftpViews(ICommandRunner commands, SystemFiles files
             LogLeftover(folder);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Building the SFTP views again failed")]
+    private partial void LogRestoreFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Mounting the SFTP view {Target} failed")]
     private partial void LogMountFailed(string target);

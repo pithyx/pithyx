@@ -42,7 +42,7 @@ The edit dialog has these parts.
 The table shows each folder's name with its path and description, its pool with the space it uses, its rights and the restore points, and sorts by a click on a heading. Select a folder for **Edit** and **Delete…** in the toolbar, or double-click it to edit it. A user without any right does not see the folder at all ([`fs.share.not_found`](/docs/reference/errors/#fs.share.not_found)). If its pool is not connected, stopped or not mounted, the folder is unavailable ([`fs.share.unavailable`](/docs/reference/errors/#fs.share.unavailable)).
 
 :::danger[Deleting a shared folder]
-Deleting asks you to type the folder name and to choose: **Keep the data** (the dataset and files stay and remain visible under Storage) or **Delete the data for good** (dataset, files and every snapshot, no undo).
+Deleting asks you to type the folder name and to choose: **Keep the data** (the dataset and files stay and remain visible under Storage) or **Delete the data for good** (dataset, files and every snapshot, no undo). While a user transfers a file of the folder over SFTP, the box refuses to delete the data ([`fs.share.in_use`](/docs/reference/errors/#fs.share.in_use)) and changes nothing; try again when the transfer is done.
 :::
 
 ## Recycle bin and retention

@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Deleting a shared folder with its data works while users see it over SFTP; it failed as busy, even without an open session. While a user transfers a file of it over SFTP, deleting, renaming or exporting is refused with the new `fs.share.in_use`; before, a refused delete could leave the folder unmounted (#375).
 - **Files**: an entry renamed or deleted right after it was made or changed no longer comes back under its old name for a moment, where a click or drag could hit the wrong row (#427).
 - **Backup**: **Box backups** and **Server backups** keep the name and the route readable. In a narrow window no word breaks in the middle, and beside the details pane the size, the last 14 days and, in a smaller window, the next run make room; the details show them, now with the size (#422).
 - **Backup**: deleting a box backup removes restic's cache of its repository, and the box removes the caches of deleted backups at start; a new backup could reuse the old one's cache (#401).

@@ -686,6 +686,13 @@
       "params": {},
       "expected": "Existing folders can only be registered as shares on a development machine. Create a shared folder instead; it gets its own dataset."
     },
+    "fs.share.in_use": {
+      "params": {
+        "name": "Media",
+        "user": "rita"
+      },
+      "expected": "rita is transferring files of Media over SFTP right now. Wait until that is done or end the connection, then try again. Nothing was changed."
+    },
     "fs.share.invalid": {
       "params": {},
       "expected": "The share could not be created. It needs a name and an existing folder outside the system directories."
