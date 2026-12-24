@@ -185,7 +185,7 @@
       "wrong_key": "Der Schlüssel öffnet dieses Repository nicht."
     },
     "restore": {
-      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
+      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
     },
     "run": {
       "failed": "Das Backup ist fehlgeschlagen ({reason, select, timeout {es hat zu lange gedauert} output {die Antwort von restic war nicht lesbar} mount {es ließ sich nicht zum Durchsuchen öffnen} rsync {rsync endete mit Code {exitCode}} other {restic endete mit Code {exitCode}}}). Details stehen im Log Center."

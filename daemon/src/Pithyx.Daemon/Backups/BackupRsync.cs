@@ -134,6 +134,54 @@ public static partial class BackupRsync
         return arguments;
     }
 
+    /// <summary>
+    /// The arguments after <c>env</c> that write <paramref name="paths"/> (relative) of a version back into
+    /// <paramref name="remotePath"/> on the server they came from (#421). A file it replaces stays there under its name
+    /// with <paramref name="suffix"/>; folders above an entry and links to folders on the server stay as they are, and
+    /// nothing is deleted.
+    /// </summary>
+    public static IReadOnlyList<string> ServerRestoreArguments(
+        IReadOnlyList<string> environment,
+        IReadOnlyList<string> sshOptions,
+        string version,
+        IEnumerable<string> paths,
+        string remotePath,
+        BackupPullOwners owners,
+        string suffix)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(remotePath);
+        var arguments = new List<string>(environment)
+        {
+            "rsync", "-e", "ssh " + string.Join(' ', sshOptions),
+            "-rltHR", "--no-inc-recursive", "--numeric-ids", "--no-implied-dirs", "--keep-dirlinks",
+            "--backup", "--suffix=" + suffix, "--no-motd", "--itemize-changes", "--stats", "--info=progress2",
+        };
+        if (owners == BackupPullOwners.Server)
+        {
+            arguments.Add("-pgoAX");
+        }
+        arguments.Add("--");
+        arguments.AddRange(paths.Select(path => version + "/./" + path));
+        arguments.Add(BackupSsh.Alias + ":" + remotePath.TrimEnd('/') + "/");
+        return arguments;
+    }
+
+    /// <summary>A file sent to the server in an itemized line: true for one that was not there, false for one it replaced, null for any other line.</summary>
+    public static bool? Sent(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.StartsWith("<f", StringComparison.Ordinal) && line.Length > 11 && line[11] == ' ' ? line[2] == '+' : null;
+    }
+
+    /// <summary>The files the server's user could not write, from rsync's messages.</summary>
+    public static int NotWritten(string standardError)
+    {
+        ArgumentNullException.ThrowIfNull(standardError);
+        return standardError.Split('\n').Count(line => line.StartsWith("rsync: [receiver]", StringComparison.Ordinal) && line.Contains(" failed: ", StringComparison.Ordinal));
+    }
+
     /// <summary>Whether rsync stopped because the destination is full or over its quota.</summary>
     public static bool IsFull(string standardError) => Full().IsMatch(standardError);
 

@@ -185,7 +185,7 @@
       "wrong_key": "The key does not open this repository."
     },
     "restore": {
-      "failed": "The restore did not finish ({reason, select, place {no shared folder or home holds {path} now; restore it into another folder} file_system {{path} is on another file system than its shared folder} other {restic could not restore {count, plural, one {# entry} other {# entries}}; the rest is in place and the Log Center names them}})."
+      "failed": "The restore did not finish ({reason, select, place {no shared folder or home holds {path} now; restore it into another folder} server {{user} may not write {count, plural, one {# file} other {# files}} on the server; the rest is in place} file_system {{path} is on another file system than its shared folder} other {restic could not restore {count, plural, one {# entry} other {# entries}}; the rest is in place and the Log Center names them}})."
     },
     "run": {
       "failed": "The backup failed ({reason, select, timeout {it took too long} output {restic's answer could not be read} mount {it could not be opened for browsing} rsync {rsync ended with code {exitCode}} other {restic ended with code {exitCode}}}). The Log Center has the details."

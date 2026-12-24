@@ -28,11 +28,7 @@ public static partial class BackupTargetRules
         }
         var host = CheckHost(request.Host);
         var port = CheckPort(request.Port);
-        var user = (request.User ?? "").Trim();
-        if (!UserName().IsMatch(user))
-        {
-            throw Invalid("user");
-        }
+        var user = CheckUser(request.User);
         var path = request.Purpose == BackupTargetPurpose.Server ? CheckServerPath(request.Path) : CheckPath(request.Path);
         BackupHostKey? hostKey = null;
         if (!string.IsNullOrWhiteSpace(request.HostKey))
@@ -102,6 +98,12 @@ public static partial class BackupTargetRules
     {
         var path = CheckPath(string.IsNullOrWhiteSpace(input) ? "/" : input);
         return path.StartsWith('/') && !path.Contains(' ', StringComparison.Ordinal) ? path : throw Invalid("path");
+    }
+
+    public static string CheckUser(string? user)
+    {
+        var name = (user ?? "").Trim();
+        return UserName().IsMatch(name) ? name : throw Invalid("user");
     }
 
     /// <summary>A password ssh can take: one line of at most <see cref="BackupSsh.MaxPasswordLength"/> characters.</summary>

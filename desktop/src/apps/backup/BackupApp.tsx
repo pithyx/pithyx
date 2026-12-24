@@ -295,6 +295,7 @@ export function BackupApp({ app }: SdkAppProps) {
             app={app}
             // A mirror has no versions: it is plain files on its target.
             jobs={jobs.data?.jobs.filter((job) => job.kind !== 'mirror')}
+            servers={serverList ?? []}
             start={restoreStart}
             onAddJob={() => {
               setPage('jobs');

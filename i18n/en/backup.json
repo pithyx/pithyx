@@ -513,7 +513,9 @@
       "pullOriginalHint": "The server stays as it is. The next run brings back the server's version of a file that differs.",
       "pullDeleteHint": "The server stays as it is. The next run brings back the server's version of a file that differs and removes what the server does not have. To keep the files, restore them into another folder.",
       "folder": "Into another folder",
-      "folderHint": "Each entry goes into the folder you pick, under its name."
+      "folderHint": "Each entry goes into the folder you pick, under its name.",
+      "server": "Back onto the server",
+      "serverHint": "To {name}, where each entry came from. A file that is replaced stays beside it with .before-restore and the time behind its name."
     },
     "share": "Shared folder or home",
     "folder": "Folder in it",
@@ -545,7 +547,10 @@
       "none": "No file or folder has this in its name.",
       "incomplete": "The box has not read the names of every version yet, so files may be missing here. The next run of this backup reads them.",
       "more": "There are more hits. Type more of the name."
-    }
+    },
+    "serverUser": "User on {name}",
+    "serverUserHint": "A user who may write there. The box itself can only read on the server.",
+    "serverPasswordHint": "Only for this restore. The box does not store it."
   },
   "pulls": {
     "title": "Server backups",

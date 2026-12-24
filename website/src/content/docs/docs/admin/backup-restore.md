@@ -51,9 +51,11 @@ Every restore and download is recorded in the Log Center's source **audit**, and
 
 The versions of a server backup are ZFS snapshots on this box, so they open at once, without a connection. At the top a version shows the backup's folder with the server's paths, and owners appear as the server's numbers.
 
-Everything comes back to this box; the server is never changed. In the restore dialog, **Into the backup's folder on this box** puts the entries back where the backup keeps them. The next run then brings back the server's version of a file that differs and, if the backup removes what the server removed, removes files the server does not have. To keep restored files, pick **Into another folder**. There, setuid and setgid bits and file capabilities a server set are left out, so nothing from the server runs with more rights on the box.
+The restore dialog offers three places:
 
-To get files back onto the server, restore them into another folder, or download them, and copy them there yourself.
+- **Back onto the server** puts each entry where it came from. Enter a user who may write there and the password; the box uses it for this restore only and does not store it, since its own key can only read on the server. A file that is replaced stays beside the restored one with `.before-restore-<time>` behind its name, folders are merged and nothing is deleted. A file the user may not write is left as it is, and the page says how many there were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed)). System files such as those in `/etc` need `root`, which many servers do not let in with a password; restore those into another folder and copy them there yourself.
+- **Into the backup's folder on this box** puts the entries back where the backup keeps them. The next run then brings back the server's version of a file that differs and, if the backup removes what the server removed, removes files the server does not have.
+- **Into another folder** keeps restored files on this box for good. There, setuid and setgid bits and file capabilities a server set are left out, so nothing from the server runs with more rights on the box.
 
 ## Without the box
 

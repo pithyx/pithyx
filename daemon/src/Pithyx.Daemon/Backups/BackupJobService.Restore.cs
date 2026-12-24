@@ -320,6 +320,18 @@ public sealed partial class BackupJobService
             using var root = OpenVersion(id, version);
             EnsureInVersion(root, stored);
         }
+        SshEndpoint? server = null;
+        string? password = null;
+        if (request.Server is { } back)
+        {
+            if (version.Mount is null || request.Destination is not null)
+            {
+                throw Unsupported("server");
+            }
+            password = BackupTargetRules.CheckPassword(back.Password);
+            var user = BackupTargetRules.CheckUser(back.User);
+            server = (await targets.EndpointAsync((await JobRowAsync(id)).TargetId, cancellationToken, BackupTargetPurpose.Server)).Endpoint with { User = user };
+        }
         ResolvedRestoreTarget? into = null;
         if (request.Destination is { } destination)
         {
@@ -345,7 +357,9 @@ public sealed partial class BackupJobService
                 userId,
                 RestoreKind,
                 new { jobId = id, name = version.JobName, version = ResticVersions.ShortId(version.Snapshot), count = names.Count },
-                context => RestoreWorkAsync(caller, id, version, names, stored, into, request.Conflict, context),
+                context => server is null
+                    ? RestoreWorkAsync(caller, id, version, names, stored, into, request.Conflict, context)
+                    : ServerRestoreWorkAsync(caller, id, version, names, stored, server, password!, context),
                 cancellationToken,
                 new JobOptions(OwnSlot: true));
         }
