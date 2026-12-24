@@ -1,7 +1,7 @@
 ---
 title: 'Server backups'
 description: 'Back up folders of Linux servers onto this box over SSH with rsync, with versions as ZFS snapshots, a key that may only read, and retention.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

@@ -1,7 +1,7 @@
 ---
 title: 'Box-Backups'
 description: 'Freigegebene Ordner und Home-Ordner dieser Box nach Zeitplan auf ein Backup-Ziel sichern, mit Versionen, Aufbewahrung und Prüfung, mit restic über SFTP.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

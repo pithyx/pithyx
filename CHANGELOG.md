@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-24
+
+Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets the **Backup** app: box backups send shared folders and homes to rented storage, a second box or your own server, encrypted and with versions, or as a plain mirror; server backups pull Linux servers onto the box; and **Restore** finds, previews and brings back files from any version. A guide of three questions sets up a backup with the password of the place, asked once and not stored. Also new are the file search in the Pithyx menu and in Files, recently used files, the special folder **Apps**, quotas per user and previous versions per shared folder, and support bundles. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.0. It includes everything planned for 1.3.0, which was not released on its own. Like the releases before it is marked beta on the stable channel. A box on 1.0.0, 1.1.0 or 1.2.0 updates to it with one file.
+
 ### Added
 
 - **Restore** puts files of a server backup **Back onto the server** (D428, #421): with a user who may write there and the password, asked for that restore and not stored. A file that is replaced stays beside it with `.before-restore-<time>` behind its name, and nothing is deleted. `server` in `POST /api/backups/jobs/{id}/restore` and the reason `server` of `backup.restore.failed`.
@@ -30,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The npm packages `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` are at `2.3.0` in the repository: `ShareInfo` of `@pithyx/sdk` says with `previousVersions: false` when a shared folder offers no previous versions, and knows the kind `apps` (D430). `@pithyx/ui` and `@pithyx/cli` have no changes of their own.
 - **Backup** is easier to start with (#433): adding the first backup asks for its target or server and goes straight on to the backup; the dialog asks what, where to and when, and keeps the repository's folder, the integrity check, limits and excludes under **More settings**; **Restore** sits beside **Back up now** in the lists and on a backup's page (**Check now** is on the backup's page); and the pages explain themselves in plain words.
 
 ### Fixed
@@ -546,7 +551,8 @@ The first release, codename Pyxis (D345, D366): the NAS core, the file services,
 - SMB sessions end when their user's groups change (D353): smbd kept a session's groups from its start, so a new right did not apply and a revoked shared folder stayed usable over SMB until the user signed out of the computer. The daemon now ends the user's sessions after the change, and the client reconnects with the current rights.
 - The command log no longer records the output of commands that print secrets: creating a configuration backup ran `pdbedit -L -w` and wrote every user's NT password hash into the Log Center and the log files at Info level. The output of `pdbedit`, `smbpasswd` and `chpasswd` is now always masked, and other callers mark secret output per command (the catalog deploy key's `ssh-keygen`).
 
-[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.2.0...dev
+[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.4.0...dev
+[1.4.0]: https://github.com/pithyx/pithyx/compare/v1.2.0...v1.4.0
 [1.2.0]: https://github.com/pithyx/pithyx/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/pithyx/pithyx/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/pithyx/pithyx/releases/tag/v1.0.0

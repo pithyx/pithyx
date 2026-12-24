@@ -3,6 +3,7 @@ title: 'Backup targets'
 description: 'Set up servers reached over SSH as targets for backups in the Backup app, with their own key and a confirmed host key.'
 status: ready
 audience: admin
+since: '1.4.0'
 sidebar:
   order: 11
 ---

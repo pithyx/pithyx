@@ -1,7 +1,7 @@
 ---
 title: 'Restoring from a backup'
 description: 'Browse the versions of a box backup or server backup, download files and folders from them, and restore them where they were or into another folder, with their owners, permissions and times.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
@@ -22,7 +22,7 @@ The box reads a version by mounting the backup's repository read-only. The first
 
 ## Browsing
 
-At the top a version shows the folders it holds, named after the shared folder or home and the path below it, as they are named now. A double click or Enter opens a folder; **One folder up** and the path go back. Entries that are new against the version before are marked **new**, changed ones (by size or time) **changed**; the oldest version has no marks.
+At the top a version shows the folders it holds, named after the shared folder or home and the path below it, as they are named now. A double click or Enter opens a folder; **Up one folder** and the path go back. Entries that are new against the version before are marked **new**, changed ones (by size or time) **changed**; the oldest version has no marks.
 
 Selecting one entry shows it in the pane on the right: its owner, permissions and time in the shown version, and its versions: the one on the box now and each version of the backup, with its size and time, or **not there**. A click on a version opens it. **Download this version** downloads a file, or a folder as a zip of its files and folders (symbolic links and devices are left out). **Put next to the current one** restores it with **Keep both** where it was.
 
@@ -39,7 +39,7 @@ After each run the box adds the names of the new version to an index beside the 
 Tick files and folders (the selection stays while you switch versions, for entries that are in the new one), then choose **Restore…** in the bar at the bottom:
 
 - **Where to**: **Where it was** puts each entry back into its folder, and folders above it that are gone are made again. **Into another folder** puts each entry under its name into a folder of a shared folder or home you pick.
-- **When a file is already there**: **Keep both** puts the restored file next to it as `<name> (version yyyy-MM-dd HH.mm UTC)<extension>`, the way [previous versions](/docs/user/files/#previous-versions) in Files are restored, and leaves a file with the same size and time as the one there alone, since nothing changed; **Replace it** puts the restored file in its place; **Leave it** keeps the file in place and leaves the restored one out. A folder that is already there is merged with the restored one, and a folder never replaces a file or the other way round: both are kept.
+- **When a file is already there**: **Keep both** puts the restored file next to it as `<name> (version yyyy-MM-dd HH.mm UTC)<extension>`, the way [previous versions](/docs/user/files/#previous-versions) in Files are restored, and leaves a file with the same size and time as the one there alone, since nothing changed, and so it does with a symbolic link that has the same target; **Replace it** puts the restored file in its place; **Leave it** keeps the file in place and leaves the restored one out. A folder that is already there is merged with the restored one, and a folder never replaces a file or the other way round: both are kept.
 
 Files come back with their owner, group, permissions, ACLs and times. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
 
@@ -59,4 +59,4 @@ The restore dialog offers three places:
 
 ## Without the box
 
-Every repository is a plain restic repository. If the box is gone, restic opens it with its key from any machine that reaches the target over SFTP with an SSH key of its own, for example `restic -r sftp:<user>@<server>:<folder>/<repository> restore latest --target <folder>`. The key is under **Key** on the backup's page.
+Every repository is a plain restic repository. If the box is gone, restic opens it with its key from any machine that reaches the target over SFTP with an SSH key of its own, for example `restic -r sftp:<user>@<server>:<folder>/<repository> restore latest --target <folder>`. When the server uses another SSH port, such as 23 for some rented storage, write `sftp://<user>@<server>:23/<folder>/<repository>` instead. The key is under **Key** on the backup's page.

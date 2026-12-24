@@ -1,7 +1,7 @@
 ---
 title: 'Mirrors'
 description: 'Keep one plain, current copy of shared folders and homes on a backup target with rsync over SSH, without versions, and what that means for deleted and damaged files.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

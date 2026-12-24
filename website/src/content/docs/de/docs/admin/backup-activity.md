@@ -1,14 +1,14 @@
 ---
 title: 'Backup-Aktivität'
 description: 'Sehen, welche Backups gerade laufen und wie weit sie sind, jeden bisherigen Lauf und jede Prüfung mit Filtern und CSV-Export, und die Dateien, die ein Lauf nicht sichern konnte.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
   order: 11
 ---
 
-**Aktivität** in der App **Backup** zeigt, was gerade läuft, und jeden bisherigen Lauf und jede Prüfung der [Box-Backups](/de/docs/admin/backup-jobs/). Sie ist wie der Rest der App für Administratoren. Die Zahl neben **Aktivität** in der Navigation zählt die laufenden Läufe.
+**Aktivität** in der App **Backup** zeigt, was gerade läuft, und jeden bisherigen Lauf und jede Prüfung der [Box-Backups](/de/docs/admin/backup-jobs/) und [Server-Backups](/de/docs/admin/backup-servers/). Sie ist wie der Rest der App für Administratoren. Die Zahl neben **Aktivität** in der Navigation zählt die laufenden Läufe.
 
 ![Die App Backup, Aktivität: ein laufendes Backup mit Fortschritt, Geschwindigkeit und Restzeit, darunter der Verlauf der Läufe mit Filtern und die Details eines Laufs mit Warnungen](../../../../../assets/screenshots/backup-activity.de.webp)
 
@@ -20,15 +20,15 @@ _Aktivität zeigt oben das laufende Backup und darunter den Verlauf; der ausgew�
 
 ## Verlauf
 
-**Verlauf** listet die Läufe und Prüfungen aller Box-Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**) oder eine Prüfung (**Prüfen**) war, dem Zustand, den Dateien und den hinzugekommenen Daten.
+**Verlauf** listet die Läufe und Prüfungen aller Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**) oder eine Prüfung (**Prüfen**) war, dem Zustand, den Dateien und den hinzugekommenen Daten.
 
-- **Backup** zeigt nur die Läufe eines Box-Backups.
+- **Backup** zeigt nur die Läufe eines Backups.
 - **Zustand** zeigt nur Läufe, die erfolgreich waren, mit Warnungen endeten, fehlschlugen, abgebrochen oder unterbrochen wurden oder noch laufen.
 - **Zeitraum** zeigt die Läufe von heute, der letzten 7, 30 oder 90 Tage oder alle.
 - **Mehr anzeigen** lädt ältere Läufe, bis zu 2.000.
 - **Als CSV exportieren** lädt die angezeigten Läufe mit Beginn und Ende, Backup, Art, Zustand, Dateien, Größe und hinzugekommenen Daten in Bytes, Warnungen und Fehlercode für eine Tabellenkalkulation herunter.
 
-Die Läufe eines gelöschten Box-Backups werden mit ihm gelöscht.
+Die Läufe eines gelöschten Backups werden mit ihm gelöscht.
 
 ## Details eines Laufs
 
