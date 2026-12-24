@@ -1,7 +1,7 @@
 ---
 title: 'Box backups'
 description: 'Back up shared folders and homes from this box on a schedule to a backup target, with versions, retention and integrity checks, with restic over SFTP.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

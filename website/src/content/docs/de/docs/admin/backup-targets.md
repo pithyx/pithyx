@@ -3,6 +3,7 @@ title: 'Backup-Ziele'
 description: 'Server, die über SSH erreichbar sind, in der App Backup als Ziele für Backups einrichten, mit eigenem Schlüssel und bestätigtem Host-Schlüssel.'
 status: ready
 audience: admin
+since: '1.4.0'
 sidebar:
   order: 11
 ---

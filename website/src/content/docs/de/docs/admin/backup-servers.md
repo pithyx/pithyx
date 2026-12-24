@@ -1,7 +1,7 @@
 ---
 title: 'Server-Backups'
 description: 'Ordner von Linux-Servern über SSH mit rsync auf diese Box sichern, mit Versionen als ZFS-Snapshots, einem Schlüssel, der nur lesen darf, und Aufbewahrung.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
@@ -63,7 +63,7 @@ Ein Lauf kopiert die Ordner mit rsync über den Schlüssel des Servers in den Or
 
 ## Versionen
 
-Der Reiter **Versionen** auf der Seite eines Server-Backups listet seine Snapshots wie Box-Backups ihre Versionen, mit dem, was jede hinzugefügt hat, den Gründen, aus denen die Aufbewahrung sie behält, und bei der neuesten den Dateien, die rsync hinzugefügt, geändert und entfernt hat. **Vor dem Löschen schützen** setzt einen ZFS-Hold auf den Snapshot, sodass weder die Aufbewahrung noch sonst etwas ihn entfernt, bis du ihn freigibst. Die Aufbewahrung behält Versionen nach denselben Regeln wie bei Box-Backups, in der Zeitzone der Box.
+Der Reiter **Versionen** auf der Seite eines Server-Backups listet seine Snapshots wie Box-Backups ihre Versionen, mit dem, was jede hinzugefügt hat, den Gründen, aus denen die Aufbewahrung sie behält, und bei der neuesten den Dateien, die rsync hinzugefügt, geändert und entfernt hat. **Vor Löschen schützen** setzt einen ZFS-Hold auf den Snapshot, sodass weder die Aufbewahrung noch sonst etwas ihn entfernt, bis du ihn freigibst. Die Aufbewahrung behält Versionen nach denselben Regeln wie bei Box-Backups, in der Zeitzone der Box.
 
 Der Ordner selbst hat immer den neuesten Stand. Um Dateien aus einer früheren Version zurückzuholen, öffne sie auf der Seite [**Wiederherstellen**](/de/docs/admin/backup-restore/#server-backups) der App (**Durchsuchen und wiederherstellen** an der Version) oder öffne den Ordner in [Dateien](/de/docs/user/files/) und nimm seine früheren Versionen, das sind die Snapshots des Backups. Über SMB zeigen frühere Versionen nur die Snapshots des freigegebenen Ordners selbst, nicht die eines Server-Backups. Ein Lauf schreibt nie auf den Server; das tut nur eine Wiederherstellung dorthin, mit einem Passwort, das du dafür eingibst.
 

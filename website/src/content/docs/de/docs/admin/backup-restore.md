@@ -1,7 +1,7 @@
 ---
 title: 'Aus einem Backup wiederherstellen'
 description: 'Die Versionen eines Box-Backups oder Server-Backups durchsuchen, Dateien und Ordner daraus herunterladen und an ihren Ort oder in einen anderen Ordner wiederherstellen, mit Besitzer, Rechten und Zeiten.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
@@ -39,7 +39,7 @@ Nach jedem Lauf trägt die Box die Namen der neuen Version in einen Index neben 
 Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Einträge, die es in der neuen gibt) und wähle **Wiederherstellen…** in der Leiste unten:
 
 - **Wohin**: **An den ursprünglichen Ort** legt jeden Eintrag zurück in seinen Ordner, und fehlende Ordner darüber werden wieder angelegt. **In einen anderen Ordner** legt jeden Eintrag unter seinem Namen in einen Ordner eines freigegebenen Ordners oder Homes, den du wählst.
-- **Wenn eine Datei schon da ist**: **Beide behalten** legt die wiederhergestellte Datei daneben als `<name> (version yyyy-MM-dd HH.mm UTC)<endung>`, so wie [vorherige Versionen](/de/docs/user/files/#frühere-versionen) in Dateien wiederhergestellt werden, und lässt eine Datei mit derselben Größe und Zeit wie die vorhandene aus, weil sich nichts geändert hat; **Ersetzen** setzt die wiederhergestellte Datei an ihre Stelle; **Lassen** behält die vorhandene Datei und lässt die wiederhergestellte weg. Ein Ordner, der schon da ist, wird mit dem wiederhergestellten zusammengeführt, und ein Ordner ersetzt nie eine Datei oder umgekehrt: Beide bleiben.
+- **Wenn eine Datei schon da ist**: **Beide behalten** legt die wiederhergestellte Datei daneben als `<name> (version yyyy-MM-dd HH.mm UTC)<endung>`, so wie [vorherige Versionen](/de/docs/user/files/#frühere-versionen) in Dateien wiederhergestellt werden, und lässt eine Datei mit derselben Größe und Zeit wie die vorhandene aus, weil sich nichts geändert hat, ebenso einen symbolischen Link mit demselben Ziel; **Ersetzen** setzt die wiederhergestellte Datei an ihre Stelle; **Lassen** behält die vorhandene Datei und lässt die wiederhergestellte weg. Ein Ordner, der schon da ist, wird mit dem wiederhergestellten zusammengeführt, und ein Ordner ersetzt nie eine Datei oder umgekehrt: Beide bleiben.
 
 Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Eine Wiederherstellung ist eine Aufgabe der Box: Ihr Fortschritt steht in der Aufgabenliste und auf der Seite, und am Ende sagt die Seite, wie viele Einträge sie wiederhergestellt, ersetzt, daneben gelegt und ausgelassen hat. Eine Wiederherstellung wartet, solange ein Lauf oder eine Prüfung desselben Backups läuft ([`backup.job.busy`](/de/docs/reference/errors/#backup.job.busy)).
 
@@ -59,4 +59,4 @@ Der Dialog bietet drei Orte an:
 
 ## Ohne die Box
 
-Jedes Repository ist ein gewöhnliches restic-Repository. Ist die Box weg, öffnet restic es mit seinem Schlüssel von jedem Rechner aus, der das Ziel über SFTP mit einem eigenen SSH-Schlüssel erreicht, zum Beispiel `restic -r sftp:<benutzer>@<server>:<ordner>/<repository> restore latest --target <ordner>`. Den Schlüssel gibt es unter **Schlüssel** auf der Seite des Backups.
+Jedes Repository ist ein gewöhnliches restic-Repository. Ist die Box weg, öffnet restic es mit seinem Schlüssel von jedem Rechner aus, der das Ziel über SFTP mit einem eigenen SSH-Schlüssel erreicht, zum Beispiel `restic -r sftp:<benutzer>@<server>:<ordner>/<repository> restore latest --target <ordner>`. Nutzt der Server einen anderen SSH-Port, etwa 23 bei manchem gemieteten Speicher, schreib stattdessen `sftp://<benutzer>@<server>:23/<ordner>/<repository>`. Den Schlüssel gibt es unter **Schlüssel** auf der Seite des Backups.

@@ -1,7 +1,7 @@
 ---
 title: 'Backup-Übersicht'
 description: 'Auf einen Blick sehen, was deine Backups schützen, wie ihre Läufe Tag für Tag verliefen, was gerade läuft, was Aufmerksamkeit braucht und wie viel die Backups auf ihren Zielen belegen.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

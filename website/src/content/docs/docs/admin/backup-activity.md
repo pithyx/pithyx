@@ -1,14 +1,14 @@
 ---
 title: 'Backup activity'
 description: 'See which backups run now with their progress, every run and check so far with filters and a CSV export, and the files a run could not back up.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
   order: 11
 ---
 
-**Activity** in the **Backup** app shows what runs now and every run and check of the [box backups](/docs/admin/backup-jobs/) so far. It is for administrators, like the rest of the app. The number next to **Activity** in the navigation counts the runs going on.
+**Activity** in the **Backup** app shows what runs now and every run and check of the [box backups](/docs/admin/backup-jobs/) and [server backups](/docs/admin/backup-servers/) so far. It is for administrators, like the rest of the app. The number next to **Activity** in the navigation counts the runs going on.
 
 ![The Backup app, Activity: a backup running with its progress, speed and time left, below the history of runs with filters and the details of a run with warnings](../../../../assets/screenshots/backup-activity.webp)
 
@@ -20,15 +20,15 @@ _Activity shows the running backup on top and the history below; the selected ru
 
 ## History
 
-**History** lists the runs and checks of every box backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**) or a check (**Check**), the state, the files and the data added.
+**History** lists the runs and checks of every backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**) or a check (**Check**), the state, the files and the data added.
 
-- **Backup** shows only the runs of one box backup.
+- **Backup** shows only the runs of one backup.
 - **State** shows only runs that succeeded, ended with warnings, failed, were cancelled or interrupted, or still run.
 - **Period** shows the runs of today, the last 7, 30 or 90 days, or all of them.
 - **Show more** loads older runs, up to 2,000.
 - **Export as CSV** downloads the runs shown, with their start and end, backup, kind, state, files, size and data added in bytes, warnings and error code, for a spreadsheet.
 
-Runs of a deleted box backup are deleted with it.
+Runs of a deleted backup are deleted with it.
 
 ## Run details
 

@@ -1,7 +1,7 @@
 ---
 title: 'Spiegel'
 description: 'Eine einfache, aktuelle Kopie freigegebener Ordner und Home-Ordner auf einem Backup-Ziel halten, mit rsync über SSH, ohne Versionen, und was das für gelöschte und beschädigte Dateien heißt.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:

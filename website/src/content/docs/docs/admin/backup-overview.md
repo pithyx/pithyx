@@ -1,7 +1,7 @@
 ---
 title: 'Backup overview'
 description: 'See at a glance what your backups protect, how their runs went day by day, what runs now, what needs attention and how much the backups take on their targets.'
-status: draft
+status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
