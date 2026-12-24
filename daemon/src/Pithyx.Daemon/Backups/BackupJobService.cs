@@ -122,8 +122,12 @@ public sealed partial class BackupJobService(
             .Select(share =>
             {
                 var root = roots[share.Id];
+                var dataset = pools.Current.Datasets.FirstOrDefault(dataset => dataset.Name == root.Dataset);
+                var below = pools.Current.Datasets.Where(dataset => dataset.Mounted && root.Dataset is not null
+                    && dataset.Name.StartsWith(root.Dataset + "/", StringComparison.Ordinal)
+                    && dataset.MountPoint?.StartsWith(root.Path.TrimEnd('/') + "/", StringComparison.Ordinal) == true);
                 return new BackupSourceOption(share.Id, DisplayName(share.Name), share.Name.StartsWith(Homes.RowPrefix, StringComparison.Ordinal), root.Dataset is not null, root.Available,
-                    pools.Current.Datasets.FirstOrDefault(dataset => dataset.Name == root.Dataset)?.ReferencedBytes);
+                    dataset?.ReferencedBytes + below.Sum(dataset => dataset.ReferencedBytes));
             })
             .OrderBy(source => source.Home)
             .ThenBy(source => source.Name, StringComparer.OrdinalIgnoreCase)
@@ -529,8 +533,9 @@ public sealed partial class BackupJobService(
         {
             (state, error) = (BackupRunState.Failed, new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" }));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // Whatever it was, the run must end as failed and tell the administrators.
             LogRunCrashed(exception, id, runId);
             (state, error) = (BackupRunState.Failed, new PithyxException(ErrorCodes.SystemInternalUnexpected));
         }
@@ -551,10 +556,7 @@ public sealed partial class BackupJobService(
         var mounts = new List<SnapshotMount>();
         try
         {
-            foreach (var dataset in sources.Select(source => (source.Dataset, source.Mountpoint, source.Share)).Distinct())
-            {
-                mounts.Add(await TakeSnapshotAsync(dataset.Dataset, dataset.Mountpoint, dataset.Share, context.Cancellation));
-            }
+            await TakeSnapshotsAsync(sources, mounts, context.Cancellation);
             var result = await restic.BackupAsync(
                 location,
                 mounts,
@@ -825,6 +827,37 @@ public sealed partial class BackupJobService(
         var result = await commands.RunAsync(new CommandRequest("zfs", ["get", "-H", "-p", "-o", "value", "mounted,mountpoint", dataset]), cancellationToken);
         var lines = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return result.ExitCode == 0 && lines.Length == 2 && lines[0] == "yes" && lines[1].StartsWith('/') ? lines[1] : null;
+    }
+
+    /// <summary>
+    /// Takes the run's snapshots into <paramref name="mounts"/>: of each source's dataset and of the datasets mounted
+    /// below it that hold a part of the source, which the snapshot of the dataset above has only as empty folders.
+    /// </summary>
+    private async Task TakeSnapshotsAsync(IReadOnlyList<ResolvedSource> sources, List<SnapshotMount> mounts, CancellationToken cancellationToken)
+    {
+        var listing = await commands.RunAsync(new CommandRequest("zfs", ["list", "-H", "-o", "name,mounted,mountpoint,canmount", "-t", "filesystem"]), cancellationToken);
+        if (listing.ExitCode != 0)
+        {
+            throw SourceUnavailable(sources[0].Share, "unavailable", "");
+        }
+        var datasets = new Dictionary<string, (string Mountpoint, string Share)>(StringComparer.Ordinal);
+        foreach (var source in sources)
+        {
+            datasets.TryAdd(source.Dataset, (source.Mountpoint, source.Share));
+            foreach (var below in BackupJobRules.DatasetsBelow(listing.StandardOutput, source.Dataset, source.Path))
+            {
+                if (!below.Mounted)
+                {
+                    // Its folder looks empty now: a version without its files, or a mirror that deletes them, must not pass as complete.
+                    throw SourceUnavailable(source.Share, "unavailable", Path.GetRelativePath(source.Root, below.Mountpoint));
+                }
+                datasets.TryAdd(below.Name, (below.Mountpoint, source.Share));
+            }
+        }
+        foreach (var (dataset, (mountpoint, share)) in datasets)
+        {
+            mounts.Add(await TakeSnapshotAsync(dataset, mountpoint, share, cancellationToken));
+        }
     }
 
     /// <summary>Takes the run's snapshot of a dataset, after dropping backup snapshots a crashed run left there.</summary>

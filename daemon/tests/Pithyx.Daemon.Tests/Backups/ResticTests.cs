@@ -45,18 +45,18 @@ public sealed class ResticTests
             [new SnapshotMount("tank/homes/anna@pithyx-backup-20261122T200000Z", "/tank/homes/anna"), new SnapshotMount("tank/shares/media@pithyx-backup-20261122T200000Z", "/tank/shares/media")],
             ["env", .. ResticCommands.Env(backup)]);
 
-        Assert.Equal(["-r", "x", "backup", "--group-by", "", "--host", "box", "--exclude", "*.tmp", "--exclude", "cache/", "--", "/tank/shares/media", "/tank/homes/anna/Photos"], backup);
+        Assert.Equal(["-r", "x", "backup", "--group-by", "", "--host", "box", "--tag", "pithyx", "--exclude", "*.tmp", "--exclude", "cache/", "--", "/tank/shares/media", "/tank/homes/anna/Photos"], backup);
         Assert.Equal(["--mount", "--propagation", "private", "--", "sh", "-c", ResticCommands.MountScript, "sh", "/run/pithyx/backup-stage"], command.Take(9));
         Assert.Equal(["tank/homes/anna@pithyx-backup-20261122T200000Z", "/tank/homes/anna", "tank/shares/media@pithyx-backup-20261122T200000Z", "/tank/shares/media", "--", "env"], command.Skip(9).Take(6));
         Assert.Equal("restic", command[command.ToList().IndexOf("restic")]);
     }
 
     [Fact]
-    public void RetentionForgetsOverTheWholeRepositoryAndKeepingAllRunsNoForget()
+    public void RetentionForgetsOnlyVersionsTheBoxMadeAndKeepingAllRunsNoForget()
     {
         Assert.Null(ResticCommands.Forget([], new BackupRetention(0, 0, 0, 0, 0, 0)));
         Assert.Equal(
-            ["forget", "--prune", "--group-by", "", "--keep-tag", "pithyx-protected", "--keep-last", "2", "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12"],
+            ["forget", "--prune", "--tag", "pithyx", "--group-by", "", "--keep-tag", "pithyx-protected", "--keep-last", "2", "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12"],
             ResticCommands.Forget([], new BackupRetention(2, 0, 7, 4, 12, 0)));
         Assert.Equal(["check", "--with-cache", "--read-data-subset=5%"], ResticCommands.Check([], 5));
         Assert.Equal(["check", "--with-cache"], ResticCommands.Check([], 0));

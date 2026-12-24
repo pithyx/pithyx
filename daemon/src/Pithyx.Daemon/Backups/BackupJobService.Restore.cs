@@ -449,14 +449,10 @@ public sealed partial class BackupJobService
         // The folder may be a dataset of its own (a server backup's), so the staging folder goes into it, not into the share.
         using var root = FileService.Open(share, into?.Folder ?? "", LinuxFs.ReadOnly | LinuxFs.Directory);
         var stagingName = StagingPrefix + context.JobId.ToString(CultureInfo.InvariantCulture);
-        LinuxFs.MakeDirectory(root, stagingName, 0x1C0);
-        using var staging = LinuxFs.OpenBeneath(root, stagingName, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+        var across = new Queue<(SafeFileHandle Source, SafeFileHandle Place)>();
+        using var staging = MakeStaging(root, stagingName);
         try
         {
-            // The share's default ACL would let its users into the folder.
-            LinuxFs.RemoveAcls(staging);
-            LinuxFs.ChangeMode(staging, 0x1C0);
-            LinuxFs.MakeDirectory(staging, "r", 0x1C0);
             var warnings = await fill(root, [.. items.Select(item => item.Path)], HandlePath(staging) + "/r");
             using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
             try
@@ -469,7 +465,7 @@ public sealed partial class BackupJobService
                     {
                         foreach (var (child, _) in LinuxFs.ReadNames(image))
                         {
-                            BackupRestoreMerge.Entry(image, child, root, child, conflict, version.Time, tally, context.Cancellation);
+                            BackupRestoreMerge.Entry(image, child, root, child, conflict, version.Time, tally, across, context.Cancellation);
                         }
                     }
                 }
@@ -481,8 +477,16 @@ public sealed partial class BackupJobService
                         using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
                         if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..]) is not null)
                         {
-                            BackupRestoreMerge.Entry(parent, path[(slash + 1)..], root, BackupRestorePaths.Last(name), conflict, version.Time, tally, context.Cancellation);
+                            BackupRestoreMerge.Entry(parent, path[(slash + 1)..], root, BackupRestorePaths.Last(name), conflict, version.Time, tally, across, context.Cancellation);
                         }
+                    }
+                }
+                while (across.TryDequeue(out var folders))
+                {
+                    using (folders.Source)
+                    using (folders.Place)
+                    {
+                        await MergeAcrossAsync(folders.Source, folders.Place, stagingName, version, conflict, tally, across, context.Cancellation);
                     }
                 }
             }
@@ -498,7 +502,69 @@ public sealed partial class BackupJobService
         }
         finally
         {
+            foreach (var (source, place) in across)
+            {
+                source.Dispose();
+                place.Dispose();
+            }
             RemoveStaging(root, stagingName, staging);
+        }
+    }
+
+    /// <summary>
+    /// Merges a staged folder into one in place that is a dataset of its own, where renames do not reach: its content is
+    /// copied into a staging folder there first.
+    /// </summary>
+    private async Task MergeAcrossAsync(
+        SafeFileHandle source,
+        SafeFileHandle place,
+        string stagingName,
+        BrowseVersion version,
+        BackupRestoreConflict conflict,
+        BackupRestoreTally tally,
+        Queue<(SafeFileHandle Source, SafeFileHandle Place)> across,
+        CancellationToken cancellationToken)
+    {
+        using var staging = MakeStaging(place, stagingName);
+        try
+        {
+            var copy = await commands.RunAsync(
+                new Commands.CommandRequest("cp", ["-a", "--", HandlePath(source) + "/.", HandlePath(staging) + "/r"], BackupRestic.RestoreTimeout), cancellationToken);
+            if (copy.ExitCode != 0)
+            {
+                LogCopyAcrossFailed(copy.ExitCode, copy.StandardError.Length > 4000 ? copy.StandardError[..4000] : copy.StandardError);
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
+            }
+            using var copied = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+            foreach (var (child, _) in LinuxFs.ReadNames(copied))
+            {
+                BackupRestoreMerge.Entry(copied, child, place, child, conflict, version.Time, tally, across, cancellationToken);
+            }
+        }
+        finally
+        {
+            RemoveStaging(place, stagingName, staging);
+        }
+    }
+
+    /// <summary>Makes the staging folder <paramref name="name"/> with its folder <c>r</c>, which only the daemon may enter.</summary>
+    private static SafeFileHandle MakeStaging(SafeFileHandle root, string name)
+    {
+        LinuxFs.MakeDirectory(root, name, 0x1C0);
+        var staging = LinuxFs.OpenBeneath(root, name, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+        try
+        {
+            // The share's default ACL would let its users into the folder.
+            LinuxFs.RemoveAcls(staging);
+            LinuxFs.ChangeMode(staging, 0x1C0);
+            LinuxFs.MakeDirectory(staging, "r", 0x1C0);
+            return staging;
+        }
+        catch
+        {
+            staging.Dispose();
+            LinuxFs.Unlink(root, name, folder: true);
+            throw;
         }
     }
 
@@ -770,4 +836,7 @@ public sealed partial class BackupJobService
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Restore folder {Name} could not be removed: errno {Errno}")]
     private partial void LogStagingLeft(string name, int errno);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A restore could not copy into a folder on a dataset of its own, exit code {ExitCode}: {StandardError}")]
+    private partial void LogCopyAcrossFailed(int exitCode, string standardError);
 }

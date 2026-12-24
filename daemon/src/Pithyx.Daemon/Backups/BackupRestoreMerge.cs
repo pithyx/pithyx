@@ -34,11 +34,16 @@ public sealed class BackupRestoreTally
 /// Moves what restic restored into a private folder of the share to its place (#395, D419), by handles only: every
 /// step opens one name below a folder it holds open, without following a symlink, so nothing a user puts into the share
 /// meanwhile can send the daemon's writes elsewhere. Folders in place are merged; files follow the conflict choice.
-/// Staging and place must be on one file system: moves are renames.
+/// Staging and place must be on one file system: moves are renames. A folder in place that is a dataset of its own (a
+/// server backup's) is handed back with its staged folder for a copy across.
 /// </summary>
 internal static class BackupRestoreMerge
 {
-    /// <summary>Moves entry <paramref name="name"/> of <paramref name="from"/> to <paramref name="target"/> in <paramref name="to"/>.</summary>
+    /// <summary>
+    /// Moves entry <paramref name="name"/> of <paramref name="from"/> to <paramref name="target"/> in <paramref name="to"/>.
+    /// Folders to merge that are on different file systems are left as they are and added to <paramref name="across"/>;
+    /// the caller disposes them.
+    /// </summary>
     public static void Entry(
         SafeFileHandle from,
         string name,
@@ -47,6 +52,7 @@ internal static class BackupRestoreMerge
         BackupRestoreConflict conflict,
         DateTimeOffset versionTime,
         BackupRestoreTally tally,
+        Queue<(SafeFileHandle Source, SafeFileHandle Place)> across,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -68,11 +74,25 @@ internal static class BackupRestoreMerge
         var incoming = LinuxFs.Stat(from, name);
         if (incoming.Kind == FsKind.Folder && existing.Kind == FsKind.Folder)
         {
+            if (Device(incoming) != Device(existing))
+            {
+                var staged = LinuxFs.OpenBeneath(from, name, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+                try
+                {
+                    across.Enqueue((staged, LinuxFs.OpenBeneath(to, target, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow)));
+                }
+                catch
+                {
+                    staged.Dispose();
+                    throw;
+                }
+                return;
+            }
             using var source = LinuxFs.OpenBeneath(from, name, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
             using var place = LinuxFs.OpenBeneath(to, target, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
             foreach (var (child, _) in LinuxFs.ReadNames(source))
             {
-                Entry(source, child, place, child, conflict, versionTime, tally, cancellationToken);
+                Entry(source, child, place, child, conflict, versionTime, tally, across, cancellationToken);
             }
             return;
         }
@@ -98,6 +118,9 @@ internal static class BackupRestoreMerge
                 return;
         }
     }
+
+    /// <summary>The file system of an entry: its id without the inode.</summary>
+    private static string Device(FsStat stat) => stat.Id[..stat.Id.LastIndexOf('.')];
 
     /// <summary>Whether two files have the same size and modification time.</summary>
     private static bool Same(FsStat incoming, FsStat existing) =>

@@ -105,6 +105,22 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ABackupFollowsWhenItsDatasetOrTheOneAboveIsRenamed()
+    {
+        var id = (await CreateAsync("Web")).GetProperty("id").GetInt64();
+        var shares = _daemon.Services.GetRequiredService<Pithyx.Daemon.Shares.ShareService>();
+        var parent = Dataset[..Dataset.LastIndexOf('/')];
+        async Task<(string, string)> WhereAsync() =>
+            Assert.Single(await _factory.QueryAsync<(string, string)>($"SELECT destination_dataset, destination_folder FROM backup_jobs WHERE id = {id}"));
+
+        await shares.MoveDatasetsAsync(parent, parent + "-new", Token);
+        Assert.Equal((parent + "-new" + Dataset[parent.Length..], Dataset[(parent.Length + 1)..]), await WhereAsync());
+
+        await shares.MoveDatasetsAsync(parent + "-new" + Dataset[parent.Length..], parent + "-new/renamed", Token);
+        Assert.Equal((parent + "-new/renamed", "renamed"), await WhereAsync());
+    }
+
+    [Fact]
     public async Task ABackupMakesItsOwnDatasetInTheSharedFolder()
     {
         var job = await CreateAsync("Web");

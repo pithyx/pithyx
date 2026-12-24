@@ -37,7 +37,7 @@ A mirror needs rsync on the target and a user who may run it over SSH. The targe
 
 ## What a run does
 
-A run first takes a ZFS snapshot of each source, as a box backup does, so the copy shows one moment. Then rsync sends the folders into the mirror's folder on the target, each below the name of its shared folder or home: the folder `Photos/2026` of the shared folder Media lands in `<folder>/Media/Photos/2026`, a home in `<folder>/homes/<user>`. rsync sends only changed files and only their changed parts, and keeps modification times, symbolic links and hard links. Owners, permissions and ACLs are not kept: the files belong to the target's user, who can always read and change them.
+A run first takes a ZFS snapshot of each source, as a box backup does, with the datasets below it, so the copy shows one moment. Then rsync sends the folders into the mirror's folder on the target, each below the name of its shared folder or home: the folder `Photos/2026` of the shared folder Media lands in `<folder>/Media/Photos/2026`, a home in `<folder>/homes/<user>`. rsync sends only changed files and only their changed parts, and keeps modification times, symbolic links and hard links. Owners, permissions and ACLs are not kept: the files belong to the target's user, who can always read and change them.
 
 The run's **Size** is the size of the copy, and the added data is what rsync transferred. A file the box could not read, or that vanished during the run, makes the run **Backed up with warnings** and is listed in its details. A target that is full or refuses to write fails the run with [`backup.target.not_writable`](/docs/reference/errors/#backup.target.not_writable); a target that is unreachable or refuses the key fails it as for every target.
 

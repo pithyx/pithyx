@@ -38,6 +38,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string _snapshots = "";
     private string _versions = "[]";
     private string _forget = "";
+    private int _locked;
     private string _list = "";
     private string _diff = "";
     private string _tag = "";
@@ -272,6 +273,33 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         var next = await HistoryAsync($"?limit=2&before={first.GetProperty("id").GetInt64()}");
         Assert.Equal(all.Skip(1).Select(run => run.GetProperty("id").GetInt64()), next.Select(run => run.GetProperty("id").GetInt64()));
     }
+
+    [Fact]
+    public async Task AStaleLockIsRemovedAndTheRetentionRunsAgain()
+    {
+        var id = await CreateJobAsync("Media");
+        _locked = 1;
+
+        Assert.Equal("succeeded", (await RunAsync(id)).GetProperty("state").GetString());
+
+        Assert.Equal(["forget", "unlock", "forget"], Exclusive());
+        Assert.All(_commands.Calls.Where(call => call.Arguments.Contains("forget")), call => Assert.Equal("pithyx", call.Arguments[call.Arguments.ToList().IndexOf("--tag") + 1]));
+    }
+
+    [Fact]
+    public async Task ALockInUseIsReportedAfterOneMoreTry()
+    {
+        var id = await CreateJobAsync("Media");
+        _locked = 2;
+
+        await RunAsync(id);
+
+        Assert.Equal(["forget", "unlock", "forget"], Exclusive());
+        Assert.Equal(ErrorCodes.BackupRepositoryLocked, (await JobAsync(id)).GetProperty("lastRun").GetProperty("errorCode").GetString());
+    }
+
+    private List<string> Exclusive() =>
+        [.. _commands.Calls.Select(call => call.Arguments.FirstOrDefault(argument => argument is "forget" or "unlock")).OfType<string>()];
 
     [Fact]
     public async Task AFailedRunKeepsTheRepositoryAndTellsTheAdministrators()
@@ -908,6 +936,10 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 return _init;
             case "env" when arguments.Contains("cat"):
                 return _verify;
+            case "env" when arguments.Contains("unlock"):
+                return Ok;
+            case "env" when arguments.Contains("forget") && _locked-- > 0:
+                return new CommandResult(ResticCommands.Locked, "", "unable to create lock in backend: repository is already locked by PID 1\n", TimeSpan.Zero);
             case "env" when arguments.Contains("forget"):
                 return new CommandResult(0, _forget, "", TimeSpan.Zero);
             case "env" when arguments.Contains("snapshots"):

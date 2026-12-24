@@ -34,6 +34,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Backup**: a box backup or mirror of a folder with datasets below it, such as a shared folder that holds a server backup, saves their files too. They were missing and the run still said **Succeeded**. A dataset below that is not mounted fails the run, and a restore reaches into such folders (D429, #445).
+- **Backup**: after a power cut during a run the box removes the lock restic left in the repository. Before, no old version was removed any more, checks failed, and a cut during the clean-up stopped the backup itself (D429, #446).
+- **Backup**: the retention of a box backup connected to an existing repository only removes versions the box made, never those of other computers (D429, #447).
+- **Backup**: a server backup keeps running after its dataset or the one above it was renamed under **Advanced storage**, and a run that breaks off with an unexpected error ends as failed instead of staying at running (#445).
 - **File search** and the search in backup versions find names written with separate accents, as some programs on macOS store them: "ü" as "u" and a diaeresis is one letter now. The box reads its index of names in again once (#437).
 - Deleting a shared folder with its data works while users see it over SFTP; it failed as busy, even without an open session. While a user transfers a file of it over SFTP, deleting, renaming or exporting is refused with the new `fs.share.in_use`; before, a refused delete could leave the folder unmounted (#375).
 - **Files**: an entry renamed or deleted right after it was made or changed no longer comes back under its old name for a moment, where a click or drag could hit the wrong row (#427).
