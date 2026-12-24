@@ -48,6 +48,7 @@ import {
   DeleteTargetDialog,
   EditTargetDialog,
   HostKeyDialog,
+  PasswordSetup,
   PublicKey,
   useReplaceTarget,
   type Purpose,
@@ -613,6 +614,9 @@ function TargetCard({
           />
         )}
         {test.isError && <ErrorNotice error={describeProblem(test.error)} />}
+        {last?.errorCode === 'backup.target.auth_failed' && (
+          <PasswordSetup app={app} target={target} />
+        )}
         <PublicKey app={app} target={target} />
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('targets.hostKey')}</span>

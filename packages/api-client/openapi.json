@@ -8133,7 +8133,7 @@
         "tags": [
           "Backups"
         ],
-        "description": "Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys.",
+        "description": "Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection.",
         "operationId": "CreateBackupTarget",
         "requestBody": {
           "content": {
@@ -8365,6 +8365,58 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/authorize": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Signs in to the target once with the user's password over SFTP, adds the target's public key to authorized_keys if it is missing, and tests the connection. The password is not stored or logged. backup.target.password_refused says whether it was wrong or the server takes none.",
+        "operationId": "AuthorizeBackupTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupTargetPassword"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -15652,6 +15704,18 @@
         },
         "description": "Every backup target, by name."
       },
+      "BackupTargetPassword": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "description": "The user's password on a target's server, used for one sign-in and not stored."
+      },
       "BackupTargetPurpose": {
         "enum": [
           "target",
@@ -15704,6 +15768,13 @@
           "purpose": {
             "description": "A target or a server; set when it is added, a change keeps it.",
             "$ref": "#/components/schemas/BackupTargetPurpose"
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the\nconnection; nothing is saved when that fails. It is not stored, and a change ignores it."
           }
         },
         "description": "A new target, or the changes to one."
@@ -17353,6 +17424,7 @@
           "backup.target.name_taken",
           "backup.target.not_found",
           "backup.target.not_writable",
+          "backup.target.password_refused",
           "backup.target.rsync_missing",
           "backup.target.unreachable",
           "backup.version.not_found",

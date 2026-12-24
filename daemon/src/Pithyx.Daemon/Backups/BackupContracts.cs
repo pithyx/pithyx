@@ -89,6 +89,10 @@ public sealed record BackupTargetList(IReadOnlyList<BackupTarget> Targets);
 /// new target and when the host or port changes; left out, a change keeps the key.
 /// </param>
 /// <param name="Purpose">A target or a server; set when it is added, a change keeps it.</param>
+/// <param name="Password">
+/// For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the
+/// connection; nothing is saved when that fails. It is not stored, and a change ignores it.
+/// </param>
 public sealed record BackupTargetRequest(
     string Name,
     string Host,
@@ -96,7 +100,11 @@ public sealed record BackupTargetRequest(
     int? Port = null,
     string? Path = null,
     string? HostKey = null,
-    BackupTargetPurpose Purpose = BackupTargetPurpose.Target);
+    BackupTargetPurpose Purpose = BackupTargetPurpose.Target,
+    string? Password = null);
+
+/// <summary>The user's password on a target's server, used for one sign-in and not stored.</summary>
+public sealed record BackupTargetPassword(string Password);
 
 /// <summary>A server whose host keys the box reads before a target is saved.</summary>
 /// <param name="Host">A host name, IPv4 or IPv6 address.</param>

@@ -74,6 +74,11 @@ interface BackupMethods {
   };
   /** Signs in, creates the folder if missing, writes and removes a test file; the outcome is the target's `lastTest`. */
   'internal.admin.backups.test': { params: { id: number }; result: BackupTarget };
+  /** Signs in once with the user's password to add the target's key on the server, then tests it. */
+  'internal.admin.backups.authorize': {
+    params: { id: number; password: string };
+    result: BackupTarget;
+  };
   'internal.admin.backups.delete': { params: { id: number }; result: null };
   /** The shared folders and homes a job can back up. */
   'internal.admin.backups.sources': {
@@ -223,6 +228,7 @@ const isTarget = (value: unknown): value is BackupTargetRequest =>
   isPort(value.port) &&
   optionalString(value.path) &&
   optionalString(value.hostKey) &&
+  optionalString(value.password) &&
   (value.purpose === undefined || value.purpose === 'target' || value.purpose === 'server');
 
 // The request without the id, and without fields left out, so the daemon sees what the administrator entered.
@@ -235,6 +241,7 @@ function body(params: BackupTargetRequest): BackupTargetRequest {
     ...(params.path === undefined ? {} : { path: params.path }),
     ...(params.hostKey === undefined ? {} : { hostKey: params.hostKey }),
     ...(params.purpose === undefined ? {} : { purpose: params.purpose }),
+    ...(params.password === undefined ? {} : { password: params.password }),
   };
 }
 
@@ -432,6 +439,21 @@ export function backupsHost(): HostExtensions {
             }),
           ),
         ),
+    },
+    'internal.admin.backups.authorize': {
+      validate: (value) =>
+        hasId(value) && typeof (value as { password?: unknown }).password === 'string',
+      handle: (params) =>
+        daemon(async () => {
+          const { id, password } =
+            params as BackupMethods['internal.admin.backups.authorize']['params'];
+          return unwrap(
+            await api.POST('/api/backups/targets/{id}/authorize', {
+              params: { path: { id } },
+              body: { password },
+            }),
+          );
+        }),
     },
     'internal.admin.backups.delete': {
       validate: hasId,
