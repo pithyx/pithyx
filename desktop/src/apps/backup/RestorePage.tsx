@@ -42,6 +42,7 @@ import {
   type BackupNameHit,
   type BackupRestoreConflict,
   type BackupRestoreResult,
+  type BackupTarget,
   type BackupVersion,
 } from '../sdk/backups';
 import { describeProblem, formatDate } from '../storage/shared';
@@ -49,6 +50,7 @@ import type { BoardJob } from './data';
 import { directionOf } from './Direction';
 import { EmptyCard } from './EmptyCard';
 import { EntryPreview } from './EntryPreview';
+import { ServerPassword } from './TargetDialogs';
 import styles from './Backup.module.css';
 
 /** Where the page starts: a backup and one of its versions, for example from the backup's own page. */
@@ -83,17 +85,19 @@ const CHANGE_TONES = { added: 'success', modified: 'accent', removed: 'danger' }
  * folders as they were, each marked when it changed against the version before. Selected entries go back where they
  * were or into another folder, with their owners, permissions and times; a file in place is kept, replaced or left.
  * The selected file shows in the details pane with a preview and its versions, each to download or to put next to
- * the current one. The versions of server backups (#421, D424) work the same way; they come back to this box, not to
- * the server. A search finds names in every version of a box backup (#415).
+ * the current one. The versions of server backups (#421, D424) work the same way; they come back to this box or,
+ * with a password of the server, onto it (D428). A search finds names in every version of a box backup (#415).
  */
 export function RestorePage({
   app,
   jobs,
+  servers,
   start,
   onAddJob,
 }: {
   app: PithyxApp;
   jobs: readonly BackupJob[] | undefined;
+  servers: readonly BackupTarget[];
   start: RestoreStart | null;
   onAddJob: () => void;
 }) {
@@ -351,6 +355,7 @@ export function RestorePage({
             <RestoreDialog
               app={app}
               job={job}
+              server={servers.find((entry) => job.pull !== null && entry.id === job.targetId)}
               version={version}
               paths={restoring}
               onClose={() => {
@@ -772,7 +777,7 @@ function EntryDetails({
   );
 }
 
-type Place = 'original' | 'folder';
+type Place = 'original' | 'folder' | 'server';
 
 /** A choice's label with a line about what it does below. */
 function Choice({ label, hint }: { label: string; hint: string }) {
@@ -788,6 +793,7 @@ function Choice({ label, hint }: { label: string; hint: string }) {
 function RestoreDialog({
   app,
   job,
+  server,
   version,
   paths,
   onClose,
@@ -795,6 +801,8 @@ function RestoreDialog({
 }: {
   app: PithyxApp;
   job: BackupJob;
+  /** The server a server backup came from. */
+  server: BackupTarget | undefined;
   version: BackupVersion;
   paths: string[];
   onClose: () => void;
@@ -802,7 +810,9 @@ function RestoreDialog({
 }) {
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
-  const [place, setPlace] = useState<Place>('original');
+  const [place, setPlace] = useState<Place>(server === undefined ? 'original' : 'server');
+  const [user, setUser] = useState(server?.user ?? '');
+  const [password, setPassword] = useState('');
   const [shareId, setShareId] = useState<number | null>(null);
   const [folder, setFolder] = useState('');
   const [conflict, setConflict] = useState<BackupRestoreConflict>('keepBoth');
@@ -819,16 +829,19 @@ function RestoreDialog({
         versionId: version.id,
         paths,
         destination:
-          place === 'original' || share === undefined
+          place !== 'folder' || share === undefined
             ? null
             : { shareId: share.shareId, path: folder.trim() },
         conflict,
+        server: place === 'server' ? { user: user.trim(), password } : null,
       }),
     onSuccess: (board) => {
       onStarted(board.id);
     },
   });
-  const ready = place === 'original' || share !== undefined;
+  const ready =
+    place === 'original' ||
+    (place === 'folder' ? share !== undefined : user.trim() !== '' && password !== '');
   return (
     <Dialog
       isOpen
@@ -873,9 +886,17 @@ function RestoreDialog({
           label={t('restore.place')}
           value={place}
           onChange={(value) => {
-            setPlace(value === 'folder' ? 'folder' : 'original');
+            setPlace(value === 'folder' || value === 'server' ? value : 'original');
           }}
         >
+          {server !== undefined && (
+            <Radio value="server">
+              <Choice
+                label={t('restore.places.server')}
+                hint={t('restore.places.serverHint', { name: server.name })}
+              />
+            </Radio>
+          )}
           <Radio value="original">
             <Choice
               label={t(
@@ -894,6 +915,24 @@ function RestoreDialog({
             <Choice label={t('restore.places.folder')} hint={t('restore.places.folderHint')} />
           </Radio>
         </RadioGroup>
+        {place === 'server' && server !== undefined && (
+          <>
+            <TextField
+              label={t('restore.serverUser', { name: server.name })}
+              description={t('restore.serverUserHint')}
+              value={user}
+              onChange={setUser}
+              autoCapitalize="none"
+              autoComplete="off"
+              isRequired
+            />
+            <ServerPassword
+              value={password}
+              hint={t('restore.serverPasswordHint')}
+              onChange={setPassword}
+            />
+          </>
+        )}
         {place === 'folder' && (
           <>
             <Select
@@ -913,29 +952,31 @@ function RestoreDialog({
             />
           </>
         )}
-        <RadioGroup
-          label={t('restore.conflict')}
-          value={conflict}
-          onChange={(value) => {
-            setConflict(value as BackupRestoreConflict);
-          }}
-        >
-          <Radio value="keepBoth">
-            <Choice
-              label={t('restore.conflicts.keepBoth')}
-              hint={t('restore.conflicts.keepBothHint')}
-            />
-          </Radio>
-          <Radio value="overwrite">
-            <Choice
-              label={t('restore.conflicts.overwrite')}
-              hint={t('restore.conflicts.overwriteHint')}
-            />
-          </Radio>
-          <Radio value="skip">
-            <Choice label={t('restore.conflicts.skip')} hint={t('restore.conflicts.skipHint')} />
-          </Radio>
-        </RadioGroup>
+        {place !== 'server' && (
+          <RadioGroup
+            label={t('restore.conflict')}
+            value={conflict}
+            onChange={(value) => {
+              setConflict(value as BackupRestoreConflict);
+            }}
+          >
+            <Radio value="keepBoth">
+              <Choice
+                label={t('restore.conflicts.keepBoth')}
+                hint={t('restore.conflicts.keepBothHint')}
+              />
+            </Radio>
+            <Radio value="overwrite">
+              <Choice
+                label={t('restore.conflicts.overwrite')}
+                hint={t('restore.conflicts.overwriteHint')}
+              />
+            </Radio>
+            <Radio value="skip">
+              <Choice label={t('restore.conflicts.skip')} hint={t('restore.conflicts.skipHint')} />
+            </Radio>
+          </RadioGroup>
+        )}
         {restore.isError && <ErrorNotice error={describeProblem(restore.error)} />}
       </form>
     </Dialog>

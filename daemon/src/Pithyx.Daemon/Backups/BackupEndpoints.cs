@@ -183,7 +183,7 @@ public static class BackupEndpoints
                 return TypedResults.Accepted($"/api/jobs/{job.Id}", job);
             })
             .WithName("RestoreBackupVersion")
-            .WithDescription("Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). Logged. Refused with backup.job.busy while a run or check goes on.");
+            .WithDescription("Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). With server, the entries of a server backup go back onto the server with that user's password, which is not stored; a file replaced there stays with .before-restore-<time> behind its name. Logged. Refused with backup.job.busy while a run or check goes on.");
         jobs.MapPost("/{id:long}/key", RevealKeyAsync)
             .WithName("RevealBackupJobKey")
             .WithDescription("Administrators only. The job's repository key, for an administrator who lost the copy shown at creation. Needs the password again and, with two-factor sign-in on, a current authenticator code; failures count like failed sign-ins. Logged without the key.");

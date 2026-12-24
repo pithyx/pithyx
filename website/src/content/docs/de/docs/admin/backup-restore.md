@@ -51,9 +51,11 @@ Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **au
 
 Die Versionen eines Server-Backups sind ZFS-Snapshots auf dieser Box, deshalb öffnen sie sofort und ohne Verbindung. Oben zeigt eine Version den Ordner des Backups mit den Pfaden des Servers, und Besitzer erscheinen als die Nummern des Servers.
 
-Alles kommt auf diese Box zurück; der Server wird nie verändert. Im Dialog legt **In den Ordner des Backups auf dieser Box** die Einträge dorthin zurück, wo das Backup sie aufbewahrt. Der nächste Lauf holt dann bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt Dateien, die der Server nicht hat, falls das Backup entfernt, was der Server entfernt hat. Damit wiederhergestellte Dateien bleiben, wähle **In einen anderen Ordner**. Dort bleiben setuid- und setgid-Bits und Datei-Capabilities weg, die ein Server gesetzt hat, damit nichts vom Server auf der Box mit mehr Rechten läuft.
+Der Dialog bietet drei Orte an:
 
-Um Dateien auf den Server zurückzuholen, stell sie in einem anderen Ordner wieder her oder lade sie herunter und kopiere sie selbst dorthin.
+- **Zurück auf den Server** legt jeden Eintrag an seinen alten Platz. Gib einen Benutzer ein, der dort schreiben darf, und das Passwort; die Box nutzt es nur für diese Wiederherstellung und speichert es nicht, denn ihr eigener Schlüssel kann auf dem Server nur lesen. Eine ersetzte Datei bleibt neben der wiederhergestellten, mit `.before-restore-<Zeit>` hinter dem Namen, Ordner werden zusammengeführt, und gelöscht wird nichts. Eine Datei, die der Benutzer nicht schreiben darf, bleibt, wie sie ist, und die Seite sagt, wie viele es waren ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed)). Systemdateien wie die in `/etc` brauchen `root`, den viele Server nicht mit Passwort hereinlassen; stell sie in einem anderen Ordner wieder her und kopiere sie selbst dorthin.
+- **In den Ordner des Backups auf dieser Box** legt die Einträge dorthin zurück, wo das Backup sie aufbewahrt. Der nächste Lauf holt dann bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt Dateien, die der Server nicht hat, falls das Backup entfernt, was der Server entfernt hat.
+- **In einen anderen Ordner** behält wiederhergestellte Dateien dauerhaft auf dieser Box. Dort bleiben setuid- und setgid-Bits und Datei-Capabilities weg, die ein Server gesetzt hat, damit nichts vom Server auf der Box mit mehr Rechten läuft.
 
 ## Ohne die Box
 

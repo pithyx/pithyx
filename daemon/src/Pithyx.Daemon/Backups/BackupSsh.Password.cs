@@ -4,7 +4,8 @@ using Pithyx.Daemon.Errors;
 namespace Pithyx.Daemon.Backups;
 
 /// <summary>
-/// Signing in with a password once, to put the box's own key on the server (#439, D426). The password reaches ssh only
+/// Signing in with a password once, to put the box's own key on the server (#439, D426) or to restore onto it (#421,
+/// D428). The password reaches ssh only
 /// through a file in the <see cref="KeyFolder"/> that a helper prints, so it is in no argument, no environment and no log.
 /// </summary>
 public sealed partial class BackupSsh
@@ -58,19 +59,13 @@ public sealed partial class BackupSsh
 
     private async Task<CommandResult> SftpWithPasswordAsync(KeyFolder folder, SshEndpoint endpoint, string password, string script, CancellationToken cancellationToken)
     {
-        var secret = folder.Write("password", password + "\n");
-        var helper = folder.Write("askpass", $"#!/bin/sh\nexec cat \"{secret}\"\n");
-        if (OperatingSystem.IsLinux())
-        {
-            File.SetUnixFileMode(helper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
         CommandResult result;
         try
         {
             result = await commands.RunAsync(
                 new CommandRequest(
                     "env",
-                    [.. CleanEnvironment(), "SSH_ASKPASS=" + helper, "SSH_ASKPASS_REQUIRE=force", "sftp", .. PasswordOptions(folder, endpoint), "-b", "-", Alias],
+                    [.. PasswordEnvironment(folder, password), "sftp", .. PasswordOptions(folder, endpoint), "-b", "-", Alias],
                     ProbeTimeout,
                     StandardInput: script),
                 cancellationToken);
@@ -83,17 +78,35 @@ public sealed partial class BackupSsh
         {
             return result;
         }
-        throw ProbeOutcome(result, "~/.ssh") is { Code: not ErrorCodes.BackupTargetAuthFailed } error
-            ? error
-            : new PithyxException(ErrorCodes.BackupTargetPasswordRefused, new Dictionary<string, object?>
-            {
-                // ssh names what the server offers: "Permission denied (publickey)." means it takes no passwords at all.
-                ["reason"] = result.StandardError.Contains("password", StringComparison.Ordinal) || result.StandardError.Contains("keyboard-interactive", StringComparison.Ordinal) ? "wrong" : "off",
-            });
+        throw ProbeOutcome(result, "~/.ssh") is { Code: not ErrorCodes.BackupTargetAuthFailed } error ? error : PasswordRefused(result.StandardError);
+    }
+
+    /// <summary>What a refused sign-in with a password means, from ssh's message.</summary>
+    public static PithyxException PasswordRefused(string standardError)
+    {
+        ArgumentNullException.ThrowIfNull(standardError);
+        return new PithyxException(ErrorCodes.BackupTargetPasswordRefused, new Dictionary<string, object?>
+        {
+            // ssh names what the server offers: "Permission denied (publickey)." means it takes no passwords at all.
+            ["reason"] = standardError.Contains("password", StringComparison.Ordinal) || standardError.Contains("keyboard-interactive", StringComparison.Ordinal) ? "wrong" : "off",
+        });
+    }
+
+    /// <summary><c>env</c>'s arguments with which ssh reads the password from a file in <paramref name="folder"/>, through a helper there.</summary>
+    public static IReadOnlyList<string> PasswordEnvironment(KeyFolder folder, string password)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var secret = folder.Write("password", password + "\n");
+        var helper = folder.Write("askpass", $"#!/bin/sh\nexec cat \"{secret}\"\n");
+        if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(helper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        return [.. CleanEnvironment(), "SSH_ASKPASS=" + helper, "SSH_ASKPASS_REQUIRE=force"];
     }
 
     /// <summary>The options of <see cref="Options"/> without the box's key, asking for the password once.</summary>
-    private static List<string> PasswordOptions(KeyFolder folder, SshEndpoint endpoint)
+    public static IReadOnlyList<string> PasswordOptions(KeyFolder folder, SshEndpoint endpoint)
     {
         var options = Options(folder, endpoint).ToList();
         options.RemoveRange(options.IndexOf("-i"), 2);

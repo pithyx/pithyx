@@ -1048,7 +1048,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). Logged. Refused with backup.job.busy while a run or check goes on. */
+        /** @description Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). With server, the entries of a server backup go back onto the server with that user's password, which is not stored; a file replaced there stays with .before-restore-<time> behind its name. Logged. Refused with backup.job.busy while a run or check goes on. */
         post: operations["RestoreBackupVersion"];
         delete?: never;
         options?: never;
@@ -5332,11 +5332,20 @@ export type components = {
             destination?: null | components["schemas"]["BackupRestoreDestination"];
             /** @description 1 to 1000 files or folders, as in string BackupFileList.Path. */
             paths: string[];
+            /** @description Puts the entries of a server backup back onto its server. */
+            server?: null | components["schemas"]["BackupRestoreServer"];
             /**
              * Format: int64
              * @description The version.
              */
             versionId: number;
+        };
+        /** @description Puts the entries of a server backup back onto its server. */
+        BackupRestoreServer: {
+            /** @description That user's password, used for this restore only and not stored. */
+            password: string;
+            /** @description The user who writes them there; often not the one the box reads with. */
+            user: string;
         };
         /** @description How many versions a job keeps after each successful run (restic's `forget`). 0 keeps none of that kind; all 0 keeps everything. */
         BackupRetention: {

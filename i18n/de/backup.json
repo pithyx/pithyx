@@ -513,7 +513,9 @@
       "pullOriginalHint": "Der Server bleibt, wie er ist. Der nächste Lauf holt bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers.",
       "pullDeleteHint": "Der Server bleibt, wie er ist. Der nächste Lauf holt bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt, was der Server nicht hat. Damit die Dateien bleiben, stell sie in einem anderen Ordner wieder her.",
       "folder": "In einen anderen Ordner",
-      "folderHint": "Jeder Eintrag kommt unter seinem Namen in den Ordner, den du wählst."
+      "folderHint": "Jeder Eintrag kommt unter seinem Namen in den Ordner, den du wählst.",
+      "server": "Zurück auf den Server",
+      "serverHint": "Auf {name}, an den alten Platz jedes Eintrags. Eine ersetzte Datei bleibt daneben, mit .before-restore und der Zeit hinter dem Namen."
     },
     "share": "Freigegebener Ordner oder Home",
     "folder": "Ordner darin",
@@ -545,7 +547,10 @@
       "none": "Keine Datei und kein Ordner hat das im Namen.",
       "incomplete": "Die Box hat noch nicht die Namen aller Versionen gelesen, darum können hier Dateien fehlen. Der nächste Lauf dieses Backups liest sie.",
       "more": "Es gibt weitere Treffer. Gib mehr vom Namen ein."
-    }
+    },
+    "serverUser": "Benutzer auf {name}",
+    "serverUserHint": "Ein Benutzer, der dort schreiben darf. Die Box selbst kann auf dem Server nur lesen.",
+    "serverPasswordHint": "Nur für diese Wiederherstellung. Die Box speichert es nicht."
   },
   "pulls": {
     "title": "Server-Backups",
