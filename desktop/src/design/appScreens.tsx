@@ -497,11 +497,11 @@ export const appScreens: ScreenDefinition[] = [
     ),
   },
   {
-    id: 'backup-job-new',
+    id: 'backup-guide-where',
     group: 'apps',
-    title: 'Backup: new box backup',
+    title: 'Backup guide: where to',
     description:
-      'The dialog of a new box backup: target and repository, folders, schedule, versions to keep, the integrity check and limits.',
+      'The first question of a new backup: a target the box has, or rented storage, a second box or an own server with its address, user and password.',
     render: (context) => (
       <CoreAppScene
         context={context}
@@ -511,6 +511,79 @@ export const appScreens: ScreenDefinition[] = [
         script={[
           { press: 'backup:nav.jobs' },
           { press: 'backup:jobs.add' },
+          { check: 'backup:guide.place.storage.title' },
+          { show: 'backup:guide.where.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-what',
+    group: 'apps',
+    title: 'Backup guide: what',
+    description:
+      'The second question: the shared folders and home folders with their sizes, two ticked.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { show: 'backup:guide.what.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-when',
+    group: 'apps',
+    title: 'Backup guide: when',
+    description:
+      'The last question: a preset or another time, the name, a summary and the note about the key.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { show: 'backup:guide.when.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-job-new',
+    group: 'apps',
+    title: 'Backup: new box backup, more settings',
+    description:
+      'The full dialog of a new box backup, opened from the guide: target and repository, folders, schedule, versions to keep, the integrity check and limits.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { press: 'backup:jobForm.advanced' },
           { show: 'backup:jobForm.addTitle' },
         ]}
       />
@@ -599,6 +672,11 @@ export const appScreens: ScreenDefinition[] = [
         script={[
           { press: 'backup:nav.jobs' },
           { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { press: 'backup:jobForm.advanced' },
           { press: 'backup:jobForm.kindMirror' },
           { show: 'backup:jobForm.addTitle' },
         ]}

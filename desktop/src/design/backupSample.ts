@@ -84,12 +84,54 @@ export const sampleTargets: BackupTarget[] = [
 ];
 
 const sources = [
-  { shareId: 2, name: 'Photos', home: false, available: true, supported: true },
-  { shareId: 3, name: 'Documents', home: false, available: true, supported: true },
-  { shareId: 4, name: 'Media', home: false, available: true, supported: true },
-  { shareId: 5, name: 'Servers', home: false, available: true, supported: true },
-  { shareId: 11, name: 'homes/alex', home: true, available: true, supported: true },
-  { shareId: 12, name: 'homes/sam', home: true, available: true, supported: true },
+  {
+    sizeBytes: 412000000000,
+    shareId: 2,
+    name: 'Photos',
+    home: false,
+    available: true,
+    supported: true,
+  },
+  {
+    sizeBytes: 23000000000,
+    shareId: 3,
+    name: 'Documents',
+    home: false,
+    available: true,
+    supported: true,
+  },
+  {
+    sizeBytes: 3100000000000,
+    shareId: 4,
+    name: 'Media',
+    home: false,
+    available: true,
+    supported: true,
+  },
+  {
+    sizeBytes: 6800000000,
+    shareId: 5,
+    name: 'Servers',
+    home: false,
+    available: true,
+    supported: true,
+  },
+  {
+    sizeBytes: 61000000000,
+    shareId: 11,
+    name: 'homes/alex',
+    home: true,
+    available: true,
+    supported: true,
+  },
+  {
+    sizeBytes: 27000000000,
+    shareId: 12,
+    name: 'homes/sam',
+    home: true,
+    available: true,
+    supported: true,
+  },
 ];
 
 const retention = { last: 0, hourly: 0, daily: 7, weekly: 4, monthly: 12, yearly: 0 };

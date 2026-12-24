@@ -1,0 +1,541 @@
+import type { PithyxApp } from '@pithyx/sdk';
+import { Button, Checkbox, Dialog, Radio, RadioGroup, Select, TextField } from '@pithyx/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatBytes } from '../../desktop/format';
+import { ErrorNotice } from '../../errors/ErrorNotice';
+import { useFormatLocale } from '../../i18n';
+import {
+  IconCloudUpload,
+  IconDeviceDesktop,
+  IconFolder,
+  IconServer,
+  IconServer2,
+} from '../../ui/icons';
+import {
+  backupsCall,
+  jobsKey,
+  sourcesKey,
+  type BackupJob,
+  type BackupTarget,
+} from '../sdk/backups';
+import { describeProblem } from '../storage/shared';
+import { freeName, targetNameOf } from './guide';
+import {
+  closeOn,
+  draftOf,
+  NEW_SCHEDULE,
+  repositoryFor,
+  ScheduleField,
+  settingsOf,
+  type Draft,
+} from './JobDialogs';
+import type { Schedule } from './schedule';
+import { ServerPassword, useReplaceTarget, useScan } from './TargetDialogs';
+import styles from './Backup.module.css';
+
+const STEPS = ['where', 'what', 'when'] as const;
+type Step = (typeof STEPS)[number];
+
+/** Where a backup goes: a target the box has, or a new place. */
+type Place = 'existing' | 'storage' | 'box' | 'server';
+
+const PLACES = [
+  ['storage', <IconCloudUpload key="storage" size={28} stroke={1.5} />],
+  ['box', <IconDeviceDesktop key="box" size={28} stroke={1.5} />],
+  ['server', <IconServer2 key="server" size={28} stroke={1.5} />],
+] as const;
+
+/** Rented storage often offers what the box needs on port 23 and something less on 22, so 23 is tried first. */
+const PORTS: Record<Exclude<Place, 'existing'>, readonly number[]> = {
+  storage: [23, 22],
+  box: [22],
+  server: [22],
+};
+
+const PRESETS = ['daily', 'weekly', 'hourly', 'other'] as const;
+type Preset = (typeof PRESETS)[number];
+
+const PRESET_SCHEDULES: Record<Exclude<Preset, 'other'>, Schedule> = {
+  daily: NEW_SCHEDULE,
+  weekly: { kind: 'weekly', day: 0, time: '02:00' },
+  hourly: { kind: 'hourly', minute: 0 },
+};
+
+/** A choice as a card with its icon; the cards of one `name` are one radio group. */
+function ChoiceCard({
+  name,
+  icon,
+  title,
+  text,
+  checked,
+  onSelect,
+}: {
+  name: string;
+  icon: ReactNode;
+  title: string;
+  text: string;
+  checked: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label className={styles.chooserCard}>
+      <input
+        type="radio"
+        name={name}
+        className={styles.visuallyHidden}
+        checked={checked}
+        onChange={onSelect}
+      />
+      <span className={styles.guideIcon} aria-hidden>
+        {icon}
+      </span>
+      <span className={styles.chooserTitle}>{title}</span>
+      <span className={styles.chooserText}>{text}</span>
+    </label>
+  );
+}
+
+/**
+ * A new box backup in three questions (#440, D427): where to, what and when. A new place is set up with the user's
+ * password there (D426); everything else has a default. **More settings** goes on in the full dialog with what was
+ * answered so far.
+ */
+export function GuideDialog({
+  app,
+  jobs,
+  targets,
+  onClose,
+  onCreated,
+  onMore,
+}: {
+  app: PithyxApp;
+  jobs: readonly BackupJob[];
+  targets: readonly BackupTarget[];
+  onClose: () => void;
+  onCreated: (job: BackupJob, key: string) => void;
+  onMore: (draft: Partial<Draft>) => void;
+}) {
+  const { t } = useTranslation('backup');
+  const locale = useFormatLocale();
+  const queryClient = useQueryClient();
+  const placeName = useId();
+  const [step, setStep] = useState<Step>('where');
+  const [place, setPlace] = useState<Place>(targets.length > 0 ? 'existing' : 'storage');
+  const [targetId, setTargetId] = useState<number | null>(targets[0]?.id ?? null);
+  const [host, setHost] = useState('');
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [folders, setFolders] = useState<ReadonlySet<number>>(new Set());
+  const [preset, setPreset] = useState<Preset>('daily');
+  const [other, setOther] = useState<Schedule>(NEW_SCHEDULE);
+  const [name, setName] = useState<string | null>(null);
+
+  // The server that answered, whose fingerprint waits to be confirmed.
+  const { scan, chosen } = useScan(app);
+  const [port, setPort] = useState<number | null>(null);
+  const replace = useReplaceTarget();
+  const find = useMutation({
+    mutationFn: async () => {
+      const ports = place === 'existing' ? [] : PORTS[place];
+      for (const candidate of ports) {
+        try {
+          await scan.mutateAsync({ host: host.trim(), port: candidate });
+          return candidate;
+        } catch (error) {
+          if (candidate === ports.at(-1)) {
+            throw error;
+          }
+        }
+      }
+      return 22;
+    },
+    onSuccess: setPort,
+  });
+  const connect = useMutation({
+    mutationFn: () =>
+      backupsCall(app, 'internal.admin.backups.create', {
+        name: freeName(
+          targetNameOf(host),
+          targets.map((target) => target.name),
+        ),
+        host: host.trim(),
+        user: user.trim(),
+        port: port ?? 22,
+        hostKey: chosen,
+        purpose: 'target',
+        password,
+      }),
+    onSuccess: (target) => {
+      setPassword('');
+      replace(target);
+      setTargetId(target.id);
+      // A folder that cannot be used or a refused key: the step stays and says so.
+      if (target.lastTest?.succeeded === true) {
+        setPlace('existing');
+        setPort(null);
+        setStep('what');
+      }
+    },
+  });
+  const failedTest = connect.data?.lastTest?.succeeded === false ? connect.data.lastTest : null;
+
+  const sources = useQuery({
+    queryKey: sourcesKey,
+    queryFn: () => backupsCall(app, 'internal.admin.backups.sources', {}),
+  });
+  const list = sources.data?.sources ?? [];
+  const picked = list.filter((source) => folders.has(source.shareId));
+  const bytes = picked.reduce((total, source) => total + (source.sizeBytes ?? 0), 0);
+  const target = targets.find((entry) => entry.id === targetId) ?? connect.data;
+  const schedule = preset === 'other' ? other : PRESET_SCHEDULES[preset];
+  const suggested = freeName(
+    picked.length === 1 ? (picked[0]?.name.split('/').at(-1) ?? '') : t('guide.name'),
+    jobs.map((job) => job.settings.name),
+  );
+  const jobName = name ?? suggested;
+  const answers: Partial<Draft> = {
+    name: jobName,
+    repository: repositoryFor(jobName) || 'backup',
+    targetId: target?.id ?? null,
+    sources: picked.map(({ shareId }) => ({ shareId, path: '' })),
+    schedule,
+  };
+  const settings = settingsOf({ ...draftOf(undefined, targets), ...answers });
+  const create = useMutation({
+    mutationFn: async () => {
+      if (settings === undefined || target === undefined) {
+        return undefined;
+      }
+      const created = await backupsCall(app, 'internal.admin.backups.createJob', {
+        targetId: target.id,
+        repository: answers.repository ?? '',
+        existingKey: null,
+        settings,
+      });
+      // The backup is there now: a first run that cannot start shows on it, not here.
+      await backupsCall(app, 'internal.admin.backups.start', {
+        id: created.job.id,
+        kind: 'run',
+      }).catch(() => undefined);
+      return created;
+    },
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: jobsKey });
+      if (created?.key != null) {
+        onCreated(created.job, created.key);
+      } else {
+        onClose();
+      }
+    },
+  });
+
+  const confirming = step === 'where' && port !== null;
+  const isNew = place !== 'existing';
+  const filled = host.trim() !== '' && user.trim() !== '' && password !== '';
+  const back = () => {
+    connect.reset();
+    create.reset();
+    if (step === 'where') {
+      setPort(null);
+    } else {
+      setStep(step === 'when' ? 'what' : 'where');
+    }
+  };
+
+  const next =
+    step === 'when' ? (
+      <Button
+        variant="primary"
+        isDisabled={settings === undefined || create.isPending}
+        onPress={() => {
+          create.mutate();
+        }}
+      >
+        {t('guide.create')}
+      </Button>
+    ) : step === 'what' ? (
+      <Button
+        variant="primary"
+        isDisabled={picked.length === 0}
+        onPress={() => {
+          setStep('when');
+        }}
+      >
+        {t('form.next')}
+      </Button>
+    ) : confirming ? (
+      <Button
+        variant="primary"
+        isDisabled={chosen === '' || connect.isPending || failedTest !== null}
+        onPress={() => {
+          connect.mutate();
+        }}
+      >
+        {t('add.confirm')}
+      </Button>
+    ) : isNew ? (
+      <Button
+        variant="primary"
+        isDisabled={!filled || find.isPending}
+        onPress={() => {
+          find.mutate();
+        }}
+      >
+        {t('guide.connect')}
+      </Button>
+    ) : (
+      <Button
+        variant="primary"
+        isDisabled={target === undefined}
+        onPress={() => {
+          setStep('what');
+        }}
+      >
+        {t('form.next')}
+      </Button>
+    );
+
+  return (
+    <Dialog
+      isOpen
+      onOpenChange={closeOn(onClose)}
+      title={t(confirming ? 'guide.confirm.title' : `guide.${step}.title`)}
+      size="large"
+      actions={
+        <>
+          {step === 'where' && !confirming ? (
+            <Button onPress={onClose}>{t('form.cancel')}</Button>
+          ) : (
+            <Button isDisabled={connect.isPending || create.isPending} onPress={back}>
+              {t('form.back')}
+            </Button>
+          )}
+          {next}
+        </>
+      }
+    >
+      <div className={styles.form}>
+        <ol className={styles.guideSteps} aria-label={t('guide.steps')}>
+          {STEPS.map((entry, index) => (
+            <li
+              key={entry}
+              data-state={
+                entry === step ? 'current' : index < STEPS.indexOf(step) ? 'done' : undefined
+              }
+              aria-current={entry === step ? 'step' : undefined}
+            >
+              <span className={styles.guideNumber} aria-hidden>
+                {index + 1}
+              </span>
+              {t(`guide.${entry}.step`)}
+            </li>
+          ))}
+        </ol>
+        {!confirming && <p className={styles.muted}>{t(`guide.${step}.text`)}</p>}
+
+        {step === 'where' && !confirming && (
+          <>
+            <fieldset className={styles.chooser}>
+              <legend className={styles.visuallyHidden}>{t('guide.where.title')}</legend>
+              {targets.length > 0 && (
+                <ChoiceCard
+                  name={placeName}
+                  icon={<IconServer size={28} stroke={1.5} />}
+                  title={t('guide.place.existing.title')}
+                  text={t('guide.place.existing.text')}
+                  checked={place === 'existing'}
+                  onSelect={() => {
+                    setPlace('existing');
+                  }}
+                />
+              )}
+              {PLACES.map(([id, icon]) => (
+                <ChoiceCard
+                  key={id}
+                  name={placeName}
+                  icon={icon}
+                  title={t(`guide.place.${id}.title`)}
+                  text={t(`guide.place.${id}.text`)}
+                  checked={place === id}
+                  onSelect={() => {
+                    setPlace(id);
+                  }}
+                />
+              ))}
+            </fieldset>
+            {isNew ? (
+              <>
+                <div className={styles.inline}>
+                  <TextField
+                    label={t('guide.address')}
+                    value={host}
+                    onChange={setHost}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    isRequired
+                  />
+                  <TextField
+                    label={t('form.user')}
+                    value={user}
+                    onChange={setUser}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    isRequired
+                  />
+                </div>
+                <ServerPassword value={password} hint={t('password.hint')} onChange={setPassword} />
+                {place === 'box' && <p className={styles.hint}>{t('guide.place.box.hint')}</p>}
+              </>
+            ) : (
+              <Select
+                label={t('jobForm.target')}
+                options={targets.map((entry) => ({ id: String(entry.id), label: entry.name }))}
+                value={targetId === null ? null : String(targetId)}
+                onChange={(id) => {
+                  setTargetId(id === null ? null : Number(id));
+                }}
+              />
+            )}
+            {find.isPending && (
+              <p className={styles.muted} role="status">
+                {t('guide.finding')}
+              </p>
+            )}
+            {find.isError && <ErrorNotice error={describeProblem(find.error)} />}
+          </>
+        )}
+
+        {confirming && (
+          <>
+            <p>{t('add.found', { host: host.trim() })}</p>
+            <p className={`${styles.mono} ${styles.breakable}`}>
+              {scan.data?.keys.find((key) => key.key === chosen)?.fingerprint}
+            </p>
+            <details className={styles.more}>
+              <summary>{t('add.fingerprintHelp')}</summary>
+              <p className={styles.muted}>{t('add.fingerprints')}</p>
+            </details>
+            {connect.isPending && (
+              <p className={styles.muted} role="status">
+                {t('add.settingUp')}
+              </p>
+            )}
+            {connect.isError && <ErrorNotice error={describeProblem(connect.error)} />}
+            {failedTest?.errorCode != null && (
+              <>
+                <ErrorNotice
+                  error={describeProblem({
+                    code: failedTest.errorCode,
+                    params: (failedTest.errorParams ?? {}) as Record<string, unknown>,
+                    requestId: '',
+                  })}
+                />
+                <p className={styles.muted}>{t('guide.savedAnyway')}</p>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 'what' && (
+          <>
+            {sources.isError && <ErrorNotice error={describeProblem(sources.error)} />}
+            <ul className={styles.guideFolders} aria-label={t('jobForm.sources')}>
+              {list.map((source) => {
+                const usable = source.supported && source.available;
+                return (
+                  <li key={source.shareId}>
+                    <Checkbox
+                      isSelected={folders.has(source.shareId)}
+                      isDisabled={!usable}
+                      onChange={(on) => {
+                        const chosenFolders = new Set(folders);
+                        if (on) {
+                          chosenFolders.add(source.shareId);
+                        } else {
+                          chosenFolders.delete(source.shareId);
+                        }
+                        setFolders(chosenFolders);
+                      }}
+                    >
+                      <span className={styles.guideFolder}>
+                        <IconFolder size={18} stroke={1.75} aria-hidden />
+                        {source.home
+                          ? t('guide.home', { name: source.name.split('/').at(-1) })
+                          : source.name}
+                      </span>
+                    </Checkbox>
+                    <span className={styles.muted}>
+                      {!source.supported
+                        ? t('guide.unsupported')
+                        : !source.available
+                          ? t('guide.unavailable')
+                          : source.sizeBytes == null
+                            ? ''
+                            : formatBytes(source.sizeBytes, locale)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className={styles.muted} role="status">
+              {t('guide.picked', { count: picked.length, size: formatBytes(bytes, locale) })}
+            </p>
+          </>
+        )}
+
+        {step === 'when' && (
+          <>
+            <RadioGroup
+              label={t('guide.when.step')}
+              value={preset}
+              onChange={(value) => {
+                setPreset(PRESETS.find((entry) => entry === value) ?? 'daily');
+              }}
+            >
+              {PRESETS.map((entry) => (
+                <Radio key={entry} value={entry}>
+                  {t(`guide.every.${entry}`)}
+                </Radio>
+              ))}
+            </RadioGroup>
+            {preset === 'other' && (
+              <ScheduleField
+                label={t('jobForm.schedule')}
+                hint={t('jobForm.scheduleHint')}
+                value={other}
+                onChange={setOther}
+              />
+            )}
+            <TextField label={t('guide.nameLabel')} value={jobName} onChange={setName} isRequired />
+            <dl className={styles.guideSummary}>
+              <dt>{t('guide.where.step')}</dt>
+              <dd>{target?.name}</dd>
+              <dt>{t('guide.what.step')}</dt>
+              <dd>
+                {picked.map((source) => source.name).join(', ')} ({formatBytes(bytes, locale)})
+              </dd>
+              <dt>{t('guide.versions')}</dt>
+              <dd>{t('guide.versionsValue')}</dd>
+            </dl>
+            <p className={styles.muted}>{t('guide.keyNote')}</p>
+            <div className={styles.row}>
+              <Button
+                size="sm"
+                variant="quiet"
+                isDisabled={create.isPending}
+                onPress={() => {
+                  onMore(answers);
+                }}
+              >
+                {t('jobForm.advanced')}
+              </Button>
+            </div>
+            {create.isError && <ErrorNotice error={describeProblem(create.error)} />}
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}

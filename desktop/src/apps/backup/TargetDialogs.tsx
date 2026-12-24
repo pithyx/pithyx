@@ -1,5 +1,5 @@
 import type { PithyxApp } from '@pithyx/sdk';
-import { Button, Dialog, Radio, RadioGroup, TextField } from '@pithyx/ui';
+import { Button, Dialog, PasswordField, Radio, RadioGroup, TextField } from '@pithyx/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -223,7 +223,7 @@ export function PublicKey({ app, target }: { app: PithyxApp; target: BackupTarge
 }
 
 /** The user's password on the server, for the one sign-in that adds the box's key (#439). */
-function PasswordField({
+export function ServerPassword({
   value,
   hint,
   onChange,
@@ -234,13 +234,11 @@ function PasswordField({
 }) {
   const { t } = useTranslation('backup');
   return (
-    <TextField
+    <PasswordField
       label={t('password.label')}
       description={hint}
-      type="password"
-      // The password of another machine: the browser must not offer or save it for the box.
-      autoComplete="off"
-      spellCheck="false"
+      // The password of another machine: the browser must not fill in the one it keeps for the box.
+      autoComplete="new-password"
       value={value}
       onChange={onChange}
     />
@@ -268,7 +266,7 @@ export function PasswordSetup({ app, target }: { app: PithyxApp; target: BackupT
         authorize.mutate();
       }}
     >
-      <PasswordField value={password} hint={t('password.hint')} onChange={setPassword} />
+      <ServerPassword value={password} hint={t('password.hint')} onChange={setPassword} />
       <div className={styles.row}>
         <Button size="sm" type="submit" isDisabled={password === '' || authorize.isPending}>
           <IconPlugConnected size={16} stroke={1.75} aria-hidden />
@@ -322,7 +320,7 @@ function TestNow({ app, target }: { app: PithyxApp; target: BackupTarget }) {
 }
 
 /** Reads the server's host keys; the first, Ed25519 where offered, is chosen. */
-function useScan(app: PithyxApp) {
+export function useScan(app: PithyxApp) {
   const [chosen, setChosen] = useState('');
   const scan = useMutation({
     mutationFn: (server: { host: string; port?: number }) =>
@@ -465,7 +463,7 @@ export function AddTargetDialog({
               </p>
             )}
             <TargetFields purpose={purpose} fields={fields} onChange={setFields} />
-            <PasswordField
+            <ServerPassword
               value={password}
               hint={t('password.optionalHint')}
               onChange={setPassword}
