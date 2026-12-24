@@ -533,8 +533,9 @@ public sealed partial class BackupJobService(
         {
             (state, error) = (BackupRunState.Failed, new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" }));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // Whatever it was, the run must end as failed and tell the administrators.
             LogRunCrashed(exception, id, runId);
             (state, error) = (BackupRunState.Failed, new PithyxException(ErrorCodes.SystemInternalUnexpected));
         }

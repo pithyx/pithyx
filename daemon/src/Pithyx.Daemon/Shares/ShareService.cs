@@ -338,7 +338,7 @@ public sealed class ShareService(SqliteConnectionFactory connections, TimeProvid
 
     /// <summary>
     /// After a dataset was renamed: every share whose dataset is <paramref name="oldName"/> or below it gets the same
-    /// name below <paramref name="newName"/>. Returns how many moved.
+    /// name below <paramref name="newName"/>, and so does the folder of every server backup. Returns how many shares moved.
     /// </summary>
     public async Task<int> MoveDatasetsAsync(string oldName, string newName, CancellationToken cancellationToken)
     {
@@ -349,6 +349,13 @@ public sealed class ShareService(SqliteConnectionFactory connections, TimeProvid
             return 0;
         }
         await using var connection = await connections.OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(
+            """
+            UPDATE backup_jobs SET destination_dataset = @newName || substr(destination_dataset, length(@oldName) + 1),
+                destination_folder = CASE WHEN destination_dataset = @oldName THEN @folder ELSE destination_folder END
+            WHERE destination_dataset = @oldName OR substr(destination_dataset, 1, length(@oldName) + 1) = @oldName || '/'
+            """,
+            new { oldName, newName, folder = newName[(newName.LastIndexOf('/') + 1)..] });
         return await connection.ExecuteAsync(
             """
             UPDATE shares SET dataset = @newName || substr(dataset, length(@oldName) + 1), updated_at = @now
