@@ -226,6 +226,31 @@ public static class BackupJobRules
         return path;
     }
 
+    /// <summary>
+    /// The datasets below <paramref name="dataset"/> that hold a part of the folder <paramref name="path"/>, from
+    /// <c>zfs list -H -o name,mounted,mountpoint,canmount -t filesystem</c>: mounted in the folder or above it. One that
+    /// should be mounted there and is not comes with <c>Mounted</c> false.
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Mountpoint, bool Mounted)> DatasetsBelow(string standardOutput, string dataset, string path)
+    {
+        ArgumentNullException.ThrowIfNull(standardOutput);
+        ArgumentNullException.ThrowIfNull(path);
+        var result = new List<(string, string, bool)>();
+        foreach (var line in standardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.Split('\t');
+            if (fields.Length == 4 && fields[0].StartsWith(dataset + "/", StringComparison.Ordinal) && fields[2].StartsWith('/')
+                && (Within(fields[2], path) || Within(path, fields[2])) && (fields[1] == "yes" || fields[3] == "on"))
+            {
+                result.Add((fields[0], fields[2], fields[1] == "yes"));
+            }
+        }
+        return result;
+    }
+
+    private static bool Within(string path, string folder) =>
+        path == folder || path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
+
     /// <summary>The mounted backup caches of <c>zfs list -H -o name,mounted,mountpoint -t filesystem</c>.</summary>
     public static IReadOnlyList<string> CacheRoots(string standardOutput)
     {

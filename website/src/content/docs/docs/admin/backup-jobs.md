@@ -90,7 +90,7 @@ To use a repository that already exists, for example after a reinstall, tick **U
 
 ## What a run saves
 
-A run takes a ZFS snapshot of every dataset the folders are on and lets restic read the snapshot in place of the live folder. The repository stores the folders under their paths on the box, with owners, permissions, ACLs and modification times. The snapshots exist only while the run lasts and are dropped when it ends. Each run backs up into the backup's repository as a new version; restic saves only what changed since the last one.
+A run takes a ZFS snapshot of every dataset the folders are on and lets restic read the snapshot in place of the live folder. The repository stores the folders under their paths on the box, with owners, permissions, ACLs and modification times. Datasets below the folders, such as the folder of a [server backup](/docs/admin/backup-servers/) in a shared folder, are saved with them; if one of them should be mounted and is not, for example because it is locked, the run fails instead of saving an empty folder ([`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable)). The snapshots exist only while the run lasts and are dropped when it ends. Each run backs up into the backup's repository as a new version; restic saves only what changed since the last one.
 
 Runs and checks are tasks of the box: they show their progress in the backup's details, in [Activity](/docs/admin/backup-activity/) and in the box's task list, run one at a time per backup and can be cancelled with **Cancel**. **Back up now** and **Check now** start one at once. A time the box missed while it was off is not caught up; the overdue warning covers it.
 
@@ -98,7 +98,7 @@ The run's state:
 
 - **Succeeded**: every file was saved.
 - **Warnings**: a new version was saved, but some files could not be read (restic's exit code 3), or removing old versions failed. The run's details in [Activity](/docs/admin/backup-activity/#files-not-backed-up) name the files.
-- **Failed**: no new version was saved. The details name the reason, for example [`backup.target.unreachable`](/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/docs/reference/errors/#backup.repository.locked) or [`backup.run.failed`](/docs/reference/errors/#backup.run.failed).
+- **Failed**: no new version was saved. The details name the reason, for example [`backup.target.unreachable`](/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/docs/reference/errors/#backup.repository.locked) or [`backup.run.failed`](/docs/reference/errors/#backup.run.failed). A lock that an interrupted run left in the repository is removed by the box itself; `backup.repository.locked` means that another program is using the repository.
 - **Cancelled**: an administrator cancelled it.
 - **Interrupted**: the box restarted during the run.
 
@@ -106,7 +106,7 @@ The run's state:
 
 ## Versions to keep
 
-After every successful backup the box applies the retention: it keeps the latest versions, then one version per hour, day, week, month and year for as many of each as you set, and removes the others from the repository to free their space (`restic forget --prune`). All values at 0 keep every version. A protected version is always kept (see [Versions](#versions)).
+After every successful backup the box applies the retention: it keeps the latest versions, then one version per hour, day, week, month and year for as many of each as you set, and removes the others from the repository to free their space (`restic forget --prune`). All values at 0 keep every version. A protected version is always kept (see [Versions](#versions)). In a repository that already existed, only the versions this app made count; versions of another computer or program stay until you remove them there.
 
 ## Integrity check
 

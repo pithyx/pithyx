@@ -415,7 +415,13 @@ public sealed partial class BackupJobService
     private async Task<List<PullSnapshot>> PullSnapshotsAsync(string dataset, CancellationToken cancellationToken)
     {
         var listing = await commands.RunAsync(new CommandRequest("zfs", ["list", "-H", "-p", "-o", "name,creation,written,userrefs", "-t", "snapshot", "-d", "1", dataset]), cancellationToken);
-        return listing.ExitCode != 0 ? [] : [.. BackupRsync.ParseSnapshots(listing.StandardOutput, dataset).Select(item => new PullSnapshot(item.Name, item.Created, item.Written, item.Holds))];
+        if (listing.ExitCode != 0)
+        {
+            // No answer is not "no versions": the caller would forget every version it knows.
+            LogDestinationFailed(dataset, listing.StandardError);
+            throw DestinationUnavailable(dataset, "dataset");
+        }
+        return [.. BackupRsync.ParseSnapshots(listing.StandardOutput, dataset).Select(item => new PullSnapshot(item.Name, item.Created, item.Written, item.Holds))];
     }
 
     private async Task<long?> DatasetBytesAsync(string dataset, string property, CancellationToken cancellationToken)

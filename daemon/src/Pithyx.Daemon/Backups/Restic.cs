@@ -26,6 +26,9 @@ public static class ResticCommands
     /// <summary>The tag of versions the retention always keeps.</summary>
     public const string ProtectedTag = "pithyx-protected";
 
+    /// <summary>The tag of every version the box makes. The retention only looks at versions with it.</summary>
+    public const string OwnTag = "pithyx";
+
     /// <summary>The namespace script's exit code when a snapshot could not be mounted.</summary>
     public const int MountFailed = 70;
 
@@ -109,7 +112,7 @@ public static class ResticCommands
 
     public static IReadOnlyList<string> Backup(IReadOnlyList<string> global, IReadOnlyList<string> paths, IReadOnlyList<string> excludes, string host)
     {
-        var arguments = new List<string>(global) { "backup", "--group-by", "", "--host", host };
+        var arguments = new List<string>(global) { "backup", "--group-by", "", "--host", host, "--tag", OwnTag };
         foreach (var pattern in excludes)
         {
             arguments.AddRange(["--exclude", pattern]);
@@ -137,8 +140,8 @@ public static class ResticCommands
     }
 
     /// <summary>
-    /// <c>forget --prune</c> with the retention, over every version of the repository; null when it keeps all. Versions
-    /// with the tag <see cref="ProtectedTag"/> are always kept.
+    /// <c>forget --prune</c> with the retention, over every version the box made; null when it keeps all. Versions that
+    /// somebody else made in a repository the box was connected to stay, and versions with the tag <see cref="ProtectedTag"/> are always kept.
     /// </summary>
     public static IReadOnlyList<string>? Forget(IReadOnlyList<string> global, BackupRetention retention)
     {
@@ -147,7 +150,7 @@ public static class ResticCommands
         {
             return null;
         }
-        var arguments = new List<string>(global) { "forget", "--prune", "--group-by", "", "--keep-tag", ProtectedTag };
+        var arguments = new List<string>(global) { "forget", "--prune", "--tag", OwnTag, "--group-by", "", "--keep-tag", ProtectedTag };
         void Keep(string flag, int count)
         {
             if (count > 0)
@@ -163,6 +166,12 @@ public static class ResticCommands
         Keep("--keep-yearly", retention.Yearly);
         return arguments;
     }
+
+    /// <summary>
+    /// Removes stale locks only: of a process of this host that is gone, or not refreshed for 30 minutes. A running
+    /// restic refreshes its lock every 5 minutes.
+    /// </summary>
+    public static IReadOnlyList<string> Unlock(IReadOnlyList<string> global) => [.. global, "unlock"];
 
     /// <summary>Every version in the repository.</summary>
     public static IReadOnlyList<string> Snapshots(IReadOnlyList<string> global) => [.. global, "snapshots"];

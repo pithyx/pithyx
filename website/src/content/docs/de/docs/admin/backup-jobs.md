@@ -90,7 +90,7 @@ Um ein Repository zu verwenden, das es schon gibt, zum Beispiel nach einer Neuin
 
 ## Was ein Lauf sichert
 
-Ein Lauf nimmt einen ZFS-Snapshot von jedem Dataset, auf dem die Ordner liegen, und lässt restic den Snapshot an Stelle des laufenden Ordners lesen. Das Repository speichert die Ordner unter ihren Pfaden auf der Box, mit Eigentümern, Rechten, ACLs und Änderungszeiten. Die Snapshots gibt es nur, solange der Lauf dauert; danach werden sie gelöscht. Jeder Lauf sichert als neue Version in das Repository des Backups; restic speichert nur, was sich seit der letzten geändert hat.
+Ein Lauf nimmt einen ZFS-Snapshot von jedem Dataset, auf dem die Ordner liegen, und lässt restic den Snapshot an Stelle des laufenden Ordners lesen. Das Repository speichert die Ordner unter ihren Pfaden auf der Box, mit Eigentümern, Rechten, ACLs und Änderungszeiten. Datasets unterhalb der Ordner, etwa der Ordner eines [Server-Backups](/de/docs/admin/backup-servers/) in einem freigegebenen Ordner, werden mitgesichert; ist eins davon nicht eingehängt, obwohl es das sein sollte, zum Beispiel weil es gesperrt ist, schlägt der Lauf fehl, statt einen leeren Ordner zu sichern ([`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable)). Die Snapshots gibt es nur, solange der Lauf dauert; danach werden sie gelöscht. Jeder Lauf sichert als neue Version in das Repository des Backups; restic speichert nur, was sich seit der letzten geändert hat.
 
 Läufe und Prüfungen sind Aufgaben der Box: Sie zeigen ihren Fortschritt in den Details des Backups, unter [Aktivität](/de/docs/admin/backup-activity/) und in der Aufgabenliste der Box, laufen pro Backup einzeln und lassen sich mit **Abbrechen** abbrechen. **Jetzt sichern** und **Jetzt prüfen** starten sofort einen. Eine Zeit, die die Box verpasst hat, weil sie aus war, wird nicht nachgeholt; die Warnung „überfällig“ deckt das ab.
 
@@ -98,7 +98,7 @@ Der Zustand eines Laufs:
 
 - **Erfolgreich**: Jede Datei wurde gesichert.
 - **Warnungen**: Eine neue Version wurde gesichert, aber einige Dateien ließen sich nicht lesen (restic-Exit-Code 3), oder das Entfernen alter Versionen schlug fehl. Die Details des Laufs unter [Aktivität](/de/docs/admin/backup-activity/#nicht-gesicherte-dateien) nennen die Dateien.
-- **Fehlgeschlagen**: Es wurde keine neue Version gesichert. Die Details nennen den Grund, zum Beispiel [`backup.target.unreachable`](/de/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/de/docs/reference/errors/#backup.repository.locked) oder [`backup.run.failed`](/de/docs/reference/errors/#backup.run.failed).
+- **Fehlgeschlagen**: Es wurde keine neue Version gesichert. Die Details nennen den Grund, zum Beispiel [`backup.target.unreachable`](/de/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/de/docs/reference/errors/#backup.repository.locked) oder [`backup.run.failed`](/de/docs/reference/errors/#backup.run.failed). Eine Sperre, die ein unterbrochener Lauf im Repository hinterlassen hat, entfernt die Box selbst; `backup.repository.locked` heißt, dass ein anderes Programm das Repository gerade benutzt.
 - **Abgebrochen**: Ein Administrator hat ihn abgebrochen.
 - **Unterbrochen**: Die Box wurde während des Laufs neu gestartet.
 
@@ -106,7 +106,7 @@ Der Zustand eines Laufs:
 
 ## Aufzubewahrende Versionen
 
-Nach jedem erfolgreichen Backup wendet die Box die Aufbewahrung an: Sie behält die neuesten Versionen, dann je eine Version pro Stunde, Tag, Woche, Monat und Jahr, so viele, wie du jeweils einträgst, und entfernt die anderen aus dem Repository, um ihren Platz freizugeben (`restic forget --prune`). Alle Werte auf 0 behalten jede Version. Eine geschützte Version bleibt immer (siehe [Versionen](#versionen)).
+Nach jedem erfolgreichen Backup wendet die Box die Aufbewahrung an: Sie behält die neuesten Versionen, dann je eine Version pro Stunde, Tag, Woche, Monat und Jahr, so viele, wie du jeweils einträgst, und entfernt die anderen aus dem Repository, um ihren Platz freizugeben (`restic forget --prune`). Alle Werte auf 0 behalten jede Version. Eine geschützte Version bleibt immer (siehe [Versionen](#versionen)). In einem Repository, das es schon gab, zählen nur die Versionen, die diese App angelegt hat; Versionen eines anderen Computers oder Programms bleiben, bis du sie dort entfernst.
 
 ## Prüfung
 

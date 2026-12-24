@@ -213,6 +213,15 @@ public sealed class BackupRestic(ICommandRunner commands)
             ? new CommandRequest("env", env, timeout, OutputLine: outputLine, Interruptible: true)
             : new CommandRequest("unshare", ResticCommands.InNamespace(mounts, ["env", .. env]), timeout, OutputLine: outputLine, Interruptible: true);
         var result = await commands.RunAsync(request, cancellationToken);
+        if (result.ExitCode == ResticCommands.Locked)
+        {
+            // A run that was cut off leaves its lock behind for good. Only stale locks go, one in use stays.
+            var unlock = await commands.RunAsync(new CommandRequest("env", ResticCommands.Env(ResticCommands.Unlock(global)), SetupTimeout, Interruptible: true), cancellationToken);
+            if (unlock.ExitCode == 0)
+            {
+                result = await commands.RunAsync(request, cancellationToken);
+            }
+        }
         if (report is not null)
         {
             // restic prints its errors as JSON on stderr.

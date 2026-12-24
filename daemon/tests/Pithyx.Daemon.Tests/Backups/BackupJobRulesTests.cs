@@ -144,4 +144,23 @@ public sealed class BackupJobRulesTests
         Assert.Equal(ErrorCodes.BackupJobInvalid, error.Code);
         Assert.Equal(field, error.Parameters["field"]);
     }
+
+    [Fact]
+    public void TheDatasetsBelowAFolderAreThoseThatHoldAPartOfIt()
+    {
+        const string listing =
+            "tank/shares/media\tyes\t/tank/media\ton\n" +
+            "tank/shares/media/web01\tyes\t/tank/media/web01\ton\n" +
+            "tank/shares/media/locked\tno\t/tank/media/Photos/locked\ton\n" +
+            "tank/shares/media/off\tno\t/tank/media/off\toff\n" +
+            "tank/shares/media/none\tno\tnone\ton\n" +
+            "tank/shares/media/away\tyes\t/srv/away\ton\n" +
+            "tank/shares/media2/x\tyes\t/tank/media/x\ton\n";
+
+        Assert.Equal(
+            [("tank/shares/media/web01", "/tank/media/web01", true), ("tank/shares/media/locked", "/tank/media/Photos/locked", false)],
+            BackupJobRules.DatasetsBelow(listing, "tank/shares/media", "/tank/media"));
+        Assert.Equal([("tank/shares/media/web01", "/tank/media/web01", true)], BackupJobRules.DatasetsBelow(listing, "tank/shares/media", "/tank/media/web01/etc"));
+        Assert.Empty(BackupJobRules.DatasetsBelow(listing, "tank/shares/media", "/tank/media/web"));
+    }
 }

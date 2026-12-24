@@ -158,10 +158,7 @@ public sealed partial class BackupJobService
         var mounts = new List<SnapshotMount>();
         try
         {
-            foreach (var dataset in sources.Select(source => (source.Dataset, source.Mountpoint, source.Share)).Distinct())
-            {
-                mounts.Add(await TakeSnapshotAsync(dataset.Dataset, dataset.Mountpoint, dataset.Share, context.Cancellation));
-            }
+            await TakeSnapshotsAsync(sources, mounts, context.Cancellation);
             var rsync = new RsyncReport();
             CommandResult result;
             using (var folder = new KeyFolder())

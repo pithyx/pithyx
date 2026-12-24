@@ -39,6 +39,7 @@ public sealed class BackupMirrorApiTests : IAsyncLifetime
     private long _shareId;
 
     private CommandResult _probe = Ok;
+    private string _filesystems = "";
     private CommandResult _rsync = new(0, RsyncOutput, "", TimeSpan.Zero);
 
     private string SharePath => Path.Combine(_root, "media");
@@ -133,6 +134,34 @@ public sealed class BackupMirrorApiTests : IAsyncLifetime
         Assert.Contains(_commands.Calls, call => call is { FileName: "zfs", Arguments: ["destroy", var name] } && name == snapshot);
         Assert.Empty(JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/versions", Token)).RootElement.GetProperty("versions").EnumerateArray());
         Assert.Equal(3_000, (await JobAsync(id)).GetProperty("repositoryBytes").GetInt64());
+    }
+
+    [Fact]
+    public async Task ARunSnapshotsTheDatasetsBelowItsFoldersToo()
+    {
+        var id = (await CreateAsync("Copy", delete: true)).GetProperty("id").GetInt64();
+        _filesystems = $"pithyxtestm\tyes\t{SharePath}\ton\npithyxtestm/web01\tyes\t{SharePath}/Photos/web01\ton\npithyxtestm/other\tyes\t{SharePath}/Other\ton\n";
+
+        Assert.Equal("succeeded", (await RunAsync(id)).GetProperty("state").GetString());
+
+        var snapshots = _commands.Calls.Where(call => call is { FileName: "zfs", Arguments: ["snapshot", ..] }).Select(call => call.Arguments[1]).ToList();
+        Assert.Equal(["pithyxtestm", "pithyxtestm/web01"], snapshots.Select(snapshot => snapshot.Split('@')[0]));
+        var arguments = Assert.Single(_commands.Calls, call => call.FileName == "unshare").Arguments;
+        Assert.Equal([snapshots[0], SharePath, snapshots[1], SharePath + "/Photos/web01", "--"], arguments.Skip(9).Take(5));
+        Assert.Equal(snapshots, _commands.Calls.Where(call => call is { FileName: "zfs", Arguments: ["destroy", _] }).Select(call => call.Arguments[1]));
+    }
+
+    [Fact]
+    public async Task ADatasetBelowThatIsNotMountedFailsTheRunBeforeAnythingIsCopied()
+    {
+        var id = (await CreateAsync("Copy", delete: true)).GetProperty("id").GetInt64();
+        _filesystems = $"pithyxtestm\tyes\t{SharePath}\ton\npithyxtestm/web01\tno\t{SharePath}/Photos/web01\ton\n";
+
+        var run = await RunAsync(id, JobState.Failed);
+
+        Assert.Equal(ErrorCodes.BackupSourceUnavailable, run.GetProperty("errorCode").GetString());
+        Assert.Equal("Photos/web01", run.GetProperty("errorParams").GetProperty("path").GetString());
+        Assert.DoesNotContain(_commands.Calls, call => call.FileName == "unshare");
     }
 
     [Fact]
@@ -251,6 +280,8 @@ public sealed class BackupMirrorApiTests : IAsyncLifetime
                 return Ok;
             case "zfs" when arguments is ["get", "-H", "-p", "-o", "value", "mounted,mountpoint", _]:
                 return new CommandResult(0, $"yes\n{SharePath}\n", "", TimeSpan.Zero);
+            case "zfs" when arguments is ["list", .., "filesystem"]:
+                return new CommandResult(0, _filesystems, "", TimeSpan.Zero);
             case "zfs" when arguments is ["list", ..]:
                 return Ok;
             case "zfs":

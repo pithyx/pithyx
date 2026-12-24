@@ -1,3 +1,4 @@
+using Microsoft.Win32.SafeHandles;
 using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Files;
 
@@ -126,12 +127,53 @@ public sealed class BackupRestoreMergeTests : IDisposable
         Assert.Null(BackupRestoreMerge.OpenStaged(root, "/tank/shares/media/a.txt"));
     }
 
+    [Fact]
+    public void AFolderInPlaceOnAnotherFileSystemIsHandedBackForACopy()
+    {
+        Assert.SkipUnless(Directory.Exists("/dev/shm") && !SameFileSystem("/dev/shm", _root.FullName), "needs a second file system");
+        Write("staged/web01/a.txt", "old a");
+        var shm = Directory.CreateDirectory("/dev/shm/pithyx-restore-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            shm.CreateSubdirectory("web01");
+            var tally = new BackupRestoreTally();
+            var across = new Queue<(SafeFileHandle Source, SafeFileHandle Place)>();
+            using var from = LinuxFs.OpenRoot(Full("staged"));
+            using var to = LinuxFs.OpenRoot(shm.FullName);
+
+            BackupRestoreMerge.Entry(from, "web01", to, "web01", BackupRestoreConflict.KeepBoth, VersionTime, tally, across, CancellationToken.None);
+
+            var (source, place) = Assert.Single(across);
+            using (source)
+            using (place)
+            {
+                Assert.NotNull(FileService.TryStat(source, "a.txt"));
+                Assert.Empty(LinuxFs.ReadNames(place));
+            }
+            Assert.Equal((0L, 0L, 0L, 0L), Counts(tally));
+        }
+        finally
+        {
+            shm.Delete(recursive: true);
+        }
+    }
+
+    private static bool SameFileSystem(string one, string other)
+    {
+        using var first = LinuxFs.OpenRoot(one);
+        using var second = LinuxFs.OpenRoot(other);
+        static string Device(SafeFileHandle folder) => LinuxFs.Stat(folder, "").Id is var id ? id[..id.LastIndexOf('.')] : "";
+        return Device(first) == Device(second);
+    }
+
     private BackupRestoreTally Merge(string name, BackupRestoreConflict conflict)
     {
         var tally = new BackupRestoreTally();
+        var across = new Queue<(SafeFileHandle Source, SafeFileHandle Place)>();
         using var from = LinuxFs.OpenRoot(Full("staged"));
         using var to = LinuxFs.OpenRoot(Full("live"));
-        BackupRestoreMerge.Entry(from, name, to, name, conflict, VersionTime, tally, CancellationToken.None);
+        BackupRestoreMerge.Entry(from, name, to, name, conflict, VersionTime, tally, across, CancellationToken.None);
+        Assert.Empty(across);
         return tally;
     }
 
