@@ -361,7 +361,7 @@ const isRestore = (value: unknown): value is BackupRestoreRequest & { id: number
   if (!hasId(value)) {
     return false;
   }
-  const { versionId, paths, destination, conflict } = value as Record<string, unknown>;
+  const { versionId, paths, destination, conflict, server } = value as Record<string, unknown>;
   return (
     Number.isSafeInteger(versionId) &&
     Array.isArray(paths) &&
@@ -371,7 +371,10 @@ const isRestore = (value: unknown): value is BackupRestoreRequest & { id: number
       (isRecord(destination) &&
         Number.isSafeInteger(destination.shareId) &&
         typeof destination.path === 'string')) &&
-    (conflict === undefined || CONFLICTS.includes(conflict))
+    (conflict === undefined || CONFLICTS.includes(conflict)) &&
+    (server === undefined ||
+      server === null ||
+      (isRecord(server) && typeof server.user === 'string' && typeof server.password === 'string'))
   );
 };
 
@@ -775,7 +778,7 @@ export function backupsHost(): HostExtensions {
       validate: isRestore,
       handle: (params) =>
         daemon(async () => {
-          const { id, versionId, paths, destination, conflict } =
+          const { id, versionId, paths, destination, conflict, server } =
             params as BackupMethods['internal.admin.backups.restore']['params'];
           return unwrap(
             await api.POST('/api/backups/jobs/{id}/restore', {
@@ -788,6 +791,9 @@ export function backupsHost(): HostExtensions {
                     ? null
                     : { shareId: destination.shareId, path: destination.path },
                 ...(conflict === undefined ? {} : { conflict }),
+                ...(server == null
+                  ? {}
+                  : { server: { user: server.user, password: server.password } }),
               },
             }),
           );

@@ -66,12 +66,26 @@ public sealed record BackupNameResults(IReadOnlyList<BackupNameHit> Hits, bool C
 /// <param name="Path">The folder in it, empty for its top.</param>
 public sealed record BackupRestoreDestination(long ShareId, string Path);
 
+/// <summary>Puts the entries of a server backup back onto its server.</summary>
+/// <param name="User">The user who writes them there; often not the one the box reads with.</param>
+/// <param name="Password">That user's password, used for this restore only and not stored.</param>
+public sealed record BackupRestoreServer(string User, string Password);
+
 /// <summary>Restores entries of a version.</summary>
 /// <param name="VersionId">The version.</param>
 /// <param name="Paths">1 to 1000 files or folders, as in <see cref="BackupFileList.Path"/>.</param>
 /// <param name="Destination">Null puts each where it was, with the folders above it; otherwise each goes into this folder under its name.</param>
 /// <param name="Conflict">What happens with a file that is already there (keep both by default); folders are merged.</param>
-public sealed record BackupRestoreRequest(long VersionId, IReadOnlyList<string> Paths, BackupRestoreDestination? Destination = null, BackupRestoreConflict Conflict = BackupRestoreConflict.KeepBoth);
+/// <param name="Server">
+/// For a server backup, instead of a destination: back onto the server, where the entries came from. A file replaced
+/// there stays beside it with <c>.before-restore-&lt;time&gt;</c> behind its name; <paramref name="Conflict"/> does not count.
+/// </param>
+public sealed record BackupRestoreRequest(
+    long VersionId,
+    IReadOnlyList<string> Paths,
+    BackupRestoreDestination? Destination = null,
+    BackupRestoreConflict Conflict = BackupRestoreConflict.KeepBoth,
+    BackupRestoreServer? Server = null);
 
 /// <summary>What a restore did, the result of its box job.</summary>
 /// <param name="Restored">Entries put where nothing was; a folder counts once with everything in it.</param>

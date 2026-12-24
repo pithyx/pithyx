@@ -41,6 +41,7 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     private string? _owner;
     private readonly List<(string Name, DateTimeOffset Created, int Holds)> _snapshots = [];
     private CommandResult _rsync = Ok;
+    private CommandResult _toServer = Ok;
     // What the next snapshot holds, by path.
     private readonly Dictionary<string, string> _content = [];
 
@@ -274,6 +275,58 @@ public sealed class BackupPullApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FilesGoBackOntoTheServerWithAPasswordAskedForThatRestore()
+    {
+        const string Password = "pa ss'$x";
+        var id = (await CreateAsync("Web")).GetProperty("id").GetInt64();
+        MountDataset();
+        _content["etc/app.conf"] = "first";
+        await RunAsync(id);
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        object Request(string user = "root", string password = Password, object? destination = null) => new { versionId = version, paths = OneFile, destination, server = new { user, password } };
+        _toServer = new CommandResult(0, "<f+++++++++ etc/new.conf\n<f..tp..... etc/app.conf\n.f...p..... etc/other\n", "", TimeSpan.Zero);
+
+        await RestoreAsync(id, Request());
+
+        var call = Assert.Single(_commands.Calls, IsToServer);
+        Assert.Equal("pithyx-target:/", call.Arguments[^1]);
+        Assert.EndsWith("/./etc/app.conf", call.Arguments[^2], StringComparison.Ordinal);
+        Assert.Contains("--backup", call.Arguments);
+        Assert.Matches("^--suffix=[.]before-restore-[0-9]{8}-[0-9]{6}$", call.Arguments.Single(argument => argument.StartsWith("--suffix=", StringComparison.Ordinal)));
+        Assert.DoesNotContain(call.Arguments, argument => argument.StartsWith("--delete", StringComparison.Ordinal) || argument.Contains(Password, StringComparison.Ordinal));
+        var shell = call.Arguments[call.Arguments.ToList().IndexOf("-e") + 1];
+        Assert.Contains("User=root", shell, StringComparison.Ordinal);
+        Assert.Contains("StrictHostKeyChecking=yes", shell, StringComparison.Ordinal);
+        var result = JsonDocument.Parse(await _factory.ScalarAsync<string>("SELECT result FROM jobs WHERE kind = 'backup.restore'")).RootElement;
+        Assert.Equal((1, 1), (result.GetProperty("restored").GetInt32(), result.GetProperty("replaced").GetInt32()));
+        Assert.DoesNotContain(await _factory.QueryAsync<string>("SELECT coalesce(params, '') FROM audit_log UNION ALL SELECT coalesce(params, '') FROM jobs"), text => text.Contains(Password, StringComparison.Ordinal));
+
+        // Files the user may not write are counted; a wrong password says so.
+        _toServer = new CommandResult(BackupRsync.Partial, "", "rsync: [receiver] mkstemp \"/etc/.app.conf.GV2b\" failed: Permission denied (13)\nrsync error: some files/attrs were not transferred (code 23)\n", TimeSpan.Zero);
+        Assert.Equal((ErrorCodes.BackupRestoreFailed, "server"), await FailedAsync(Request("backup")));
+        _toServer = new CommandResult(255, "", "root@pithyx-target: Permission denied (publickey,password).\nrsync error: unexplained error (code 255)\n", TimeSpan.Zero);
+        Assert.Equal((ErrorCodes.BackupTargetPasswordRefused, "wrong"), await FailedAsync(Request()));
+
+        foreach (var (request, code) in new[]
+        {
+            (Request(password: ""), ErrorCodes.BackupTargetInvalid),
+            (Request(user: "-oProxyCommand=x"), ErrorCodes.BackupTargetInvalid),
+            (Request(destination: new { shareId = _shareId, path = "" }), ErrorCodes.BackupJobUnsupported),
+        })
+        {
+            using var refused = await _admin.PostAsync($"/api/backups/jobs/{id}/restore", request);
+            Assert.Equal(code, await refused.ErrorCodeAsync());
+        }
+
+        async Task<(string?, string?)> FailedAsync(object request)
+        {
+            using var started = await _admin.PostAsync($"/api/backups/jobs/{id}/restore", request);
+            var job = await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Failed);
+            return (job.ErrorCode, JsonSerializer.SerializeToElement(job.ErrorParams).GetProperty("reason").GetString());
+        }
+    }
+
+    [Fact]
     public async Task ASymlinkFromTheServerLeadsNowhere()
     {
         var outside = Directory.CreateDirectory(Path.Combine(_root, "outside")).FullName;
@@ -393,6 +446,8 @@ public sealed class BackupPullApiTests : IAsyncLifetime
         });
     }
 
+    private static bool IsToServer(CommandRequest call) => call.Arguments.Contains("SSH_ASKPASS_REQUIRE=force");
+
     private static bool IsRestore(CommandRequest call) => call.FileName == "env" && call.Arguments.Any(argument => argument.Contains("/./", StringComparison.Ordinal));
 
     private async Task RestoreAsync(long id, object request)
@@ -497,6 +552,8 @@ public sealed class BackupPullApiTests : IAsyncLifetime
                 return Ok;
             case "env" when arguments.Contains("--list-only"):
                 return new CommandResult(0, "drwxr-xr-x          4,096 2026/11/24 10:00:00 .\n", "", TimeSpan.Zero);
+            case "env" when IsToServer(request):
+                return _toServer;
             case "env" when IsRestore(request):
                 return Copy(arguments);
             case "env" when arguments.Contains("--itemize-changes"):
