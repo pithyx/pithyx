@@ -8,7 +8,7 @@ public sealed class SearchRankingTests
     public void ASearchIsSplitIntoLowerCaseComposedWordsWithoutRepeats()
     {
         // An accent written as a combining mark, as some clients write names, is composed.
-        Assert.Equal(["café".Normalize(System.Text.NormalizationForm.FormC), "plan"], SearchRanking.Terms("  Café   PLAN plan "));
+        Assert.Equal(["caf\u00e9", "plan"], SearchRanking.Terms("  Cafe\u0301   PLAN plan "));
         Assert.Empty(SearchRanking.Terms("   "));
         Assert.Empty(SearchRanking.Terms(null));
         Assert.Equal(FileSearch.MaxTerms, SearchRanking.Terms(string.Join(' ', Enumerable.Range(0, 20).Select(i => $"w{i}"))).Count);
