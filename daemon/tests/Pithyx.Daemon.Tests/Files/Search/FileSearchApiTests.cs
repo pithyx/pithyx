@@ -48,6 +48,11 @@ public sealed class FileSearchApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         _share = (await created.JsonAsync()).GetProperty("id").GetInt64();
         await Index.IdleAsync();
+        // The administrator's home joins once the simulated pools are known; until it is read, a search is not complete.
+        for (var attempt = 0; attempt < 100 && !(await SearchAsync(_admin, "plan")).GetProperty("complete").GetBoolean(); attempt++)
+        {
+            await Task.Delay(50, Token);
+        }
     }
 
     public ValueTask DisposeAsync()

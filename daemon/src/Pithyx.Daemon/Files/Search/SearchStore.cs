@@ -22,7 +22,7 @@ internal sealed class SearchStore(string directory) : IDisposable
 {
     public const string Folder = "search";
     public const string FileName = "names.db";
-    private const int Version = 1;
+    private const int Version = 2;
 
     private const string Schema = """
         CREATE TABLE roots (
@@ -73,7 +73,7 @@ internal sealed class SearchStore(string directory) : IDisposable
     public static string KeyOf(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return name.Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        return Composition.Compose(name.ToLowerInvariant());
     }
 
     /// <summary>Lets go of the database file, so its dataset can be unmounted. Indexer thread or under its gate.</summary>

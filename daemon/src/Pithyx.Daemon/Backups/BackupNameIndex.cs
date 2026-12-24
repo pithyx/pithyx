@@ -23,7 +23,7 @@ internal sealed class BackupNameIndex : IDisposable
 {
     public const string FileName = "names.db";
 
-    private const int Version = 1;
+    private const int Version = 2;
     private const int BrokenFile = 11;
     private const int NoDatabase = 26;
 
