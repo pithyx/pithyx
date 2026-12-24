@@ -59,6 +59,25 @@ public sealed class BackupRestoreMergeTests : IDisposable
     }
 
     [Fact]
+    public void KeepingBothLeavesALinkWithTheSameTargetAlone()
+    {
+        Directory.CreateDirectory(Full("staged/docs"));
+        Directory.CreateDirectory(Full("live/docs"));
+        File.CreateSymbolicLink(Full("staged/docs/same"), "a.txt");
+        File.CreateSymbolicLink(Full("live/docs/same"), "a.txt");
+        File.CreateSymbolicLink(Full("staged/docs/moved"), "a.txt");
+        File.CreateSymbolicLink(Full("live/docs/moved"), "b.txt");
+
+        var tally = Merge("docs", BackupRestoreConflict.KeepBoth);
+
+        Assert.Equal(
+            ["moved", "moved (version 2026-11-23 18.42 UTC)", "same"],
+            Directory.GetFileSystemEntries(Full("live/docs")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("b.txt", new FileInfo(Full("live/docs/moved")).LinkTarget);
+        Assert.Equal((0L, 0L, 1L, 1L), Counts(tally));
+    }
+
+    [Fact]
     public void KeepingBothTwiceFindsAFreeName()
     {
         Write("staged/docs/a.txt", "old a");
