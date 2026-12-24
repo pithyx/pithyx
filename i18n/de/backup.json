@@ -50,10 +50,14 @@
     "title": "Ziel hinzufügen",
     "fingerprints": "Der Server hat diese Host-Schlüssel angeboten. Vergleich den Fingerabdruck mit dem, den dir dein Anbieter oder die Person zeigt, die den Server betreut (auf dem Server selbst: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Speichere nur, wenn er übereinstimmt: Die Box verbindet sich für dieses Ziel mit keinem anderen Server.",
     "hostKey": "Zu bestätigender Host-Schlüssel",
-    "confirm": "Fingerabdruck stimmt, speichern",
+    "confirm": "Das ist mein Server",
     "saved": "{name} ist gespeichert. Trag seinen öffentlichen Schlüssel auf dem Server ein und teste dann die Verbindung.",
     "continue": "Weiter zum Backup",
-    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box. Danach wählst du Ordner und Zeitplan."
+    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box. Danach wählst du Ordner und Zeitplan.",
+    "found": "Die Box hat {host} gefunden. Dieser Fingerabdruck weist den Server aus; vergleich ihn, falls dein Anbieter einen zeigt. Ab jetzt verbindet sich die Box unter dieser Adresse mit keinem anderen Server.",
+    "fingerprintHelp": "Wo finde ich den Fingerabdruck?",
+    "settingUp": "Der Zugang wird eingerichtet…",
+    "ready": "{name} ist verbunden und bereit."
   },
   "edit": {
     "title": "{name} bearbeiten",
@@ -649,5 +653,11 @@
   },
   "deleteJobMirror": {
     "text": "Die Box vergisst den Spiegel und seine Läufe. Die Kopie bleibt auf dem Ziel."
+  },
+  "password": {
+    "label": "Passwort",
+    "hint": "Die Box meldet sich einmal an, um ihren eigenen Zugang einzurichten. Sie speichert das Passwort nicht.",
+    "optionalHint": "Nur für dieses eine Mal: Die Box richtet damit ihren eigenen Zugang ein und speichert es nicht. Lass es leer, wenn du den Schlüssel der Box selbst auf dem Server eintragen willst.",
+    "setUp": "Mit dem Passwort einrichten"
   }
 }

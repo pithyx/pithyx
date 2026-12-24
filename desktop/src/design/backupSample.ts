@@ -451,6 +451,11 @@ function samplePdf(): string {
 export const backupAnswers: ExtraAnswers = {
   'internal.admin.backups.targets': () => ({ targets: sampleTargets }),
   'internal.admin.backups.sources': () => ({ sources }),
+  'internal.admin.backups.scan': () => ({ keys: [hostKey] }),
+  'internal.admin.backups.create': (params) => {
+    const { name, host, user } = params as { name: string; host: string; user: string };
+    return { ...sampleTargets[0], id: 9, name, host, user };
+  },
   'internal.admin.backups.jobs': () => ({ jobs: sampleJobs }),
   'internal.admin.backups.runs': (params) => ({
     runs:

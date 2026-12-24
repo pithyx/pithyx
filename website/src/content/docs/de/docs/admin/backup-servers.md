@@ -23,10 +23,10 @@ Ein Server ist der Rechner, von dem ein Server-Backup liest. Jeder Server hat ei
 1. Öffne **Server** und wähle **Server hinzufügen**.
 2. Gib einen Namen, den Server, den SSH-Port (22, wenn leer) und den Benutzer ein. Damit jede Datei mit ihren Besitzern gesichert wird, melde dich als `root` an; der Schlüssel bleibt so oder so nur lesend.
 3. **Ordner, den der Schlüssel lesen darf** ist der Ordner, auf den der Schlüssel des Servers beschränkt ist: absolut und ohne Leerzeichen, `/` für den ganzen Server. Die Backups wählen Ordner darunter.
-4. Wähle **Weiter**, vergleiche den Fingerabdruck des Host-Schlüssels mit dem des Servers (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` auf dem Server) und wähle **Fingerabdruck stimmt, speichern** nur, wenn er gleich ist.
-5. Die Box zeigt die **Zeile für authorized_keys**. Trag sie in die Datei `.ssh/authorized_keys` des Benutzers auf dem Server ein und wähle **Verbindung testen**.
+4. Gib das **Passwort** des Benutzers auf dem Server ein, das die Box nur dieses eine Mal braucht, und wähle **Weiter**. Vergleich den Fingerabdruck, wenn du kannst (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` auf dem Server), und wähle **Das ist mein Server**.
+5. Die Box meldet sich einmal an, trägt ihre Zeile in `.ssh/authorized_keys` des Benutzers ein und testet die Verbindung.
 
-Die Zeile sieht so aus:
+Nimmt der Server für diesen Benutzer keine Passwörter an (bei `root` ist das oft so), lass das Passwort leer. Die Box zeigt dann die **Zeile für authorized_keys**; trag sie selbst auf dem Server ein und wähle **Verbindung testen**. So oder so sieht die Zeile so aus:
 
 ```
 restrict,command="rrsync -ro /" ssh-ed25519 AAAA... pithyx-backup@box

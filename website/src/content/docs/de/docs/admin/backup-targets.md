@@ -13,11 +13,13 @@ Die App **Backup** für Administratoren schickt Kopien deiner Dateien auf andere
 
 1. Öffne **Backup** im Pithyx-Menü und wähle **Ziel hinzufügen**.
 2. Gib einen Namen ein, den Server (Hostname oder IP-Adresse), den SSH-Port (22, wenn leer; manche Speicheranbieter nutzen 23), den Benutzer und den Ordner auf dem Server. Der Ordner ist relativ zum Anmeldeordner des Benutzers oder beginnt mit `/`; lass ihn leer für den Anmeldeordner.
-3. Wähle **Weiter**. Die Box liest die Host-Schlüssel, die der Server anbietet, und zeigt ihre Fingerabdrücke, Ed25519 zuerst.
-4. Vergleich den Fingerabdruck mit dem, den dir dein Anbieter oder die Person zeigt, die den Server betreut. Auf dem Server selbst gibt `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` ihn aus. Wähle **Fingerabdruck stimmt, speichern** nur, wenn er gleich ist.
-5. Die Box erzeugt den eigenen SSH-Schlüssel des Ziels und zeigt seinen öffentlichen Schlüssel. Trag diese Zeile in die Datei `.ssh/authorized_keys` des Benutzers auf dem Server ein und wähle dann **Verbindung testen**.
+3. Gib das **Passwort** des Benutzers auf dem Server ein. Die Box braucht es nur dieses eine Mal.
+4. Wähle **Weiter**. Die Box zeigt den Fingerabdruck, der den Server ausweist. Zeigt dein Anbieter einen, vergleich die beiden; auf dem Server selbst gibt `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` ihn aus. Wähle **Das ist mein Server** nur, wenn du ihm vertraust: Das Passwort geht an diesen Server.
+5. Die Box meldet sich einmal an, trägt ihren eigenen Schlüssel in die Datei `.ssh/authorized_keys` des Benutzers ein (vorhandene Schlüssel bleiben) und testet die Verbindung. Bei einem falschen Passwort speichert sie nichts und sagt es dir ([`backup.target.password_refused`](/de/docs/reference/errors/#backup.target.password_refused)).
 
-Die Box speichert für ein Ziel kein Passwort: Sie meldet sich nur mit dem Schlüssel des Ziels an. Jedes Ziel hat einen eigenen Schlüssel, eine Zeile weniger in den `authorized_keys` eines Servers sperrt also genau ein Ziel aus.
+Nimmt ein Server keine Passwörter an, lass das Feld leer: Der letzte Schritt zeigt dann den öffentlichen Schlüssel des Ziels. Trag diese Zeile selbst in `.ssh/authorized_keys` auf dem Server ein und wähle **Verbindung testen**. Ein Ziel, dessen Schlüssel der Server ablehnt, bietet auf seiner Karte **Mit dem Passwort einrichten** an, zum Beispiel nachdem der Server neu installiert wurde.
+
+Die Box speichert für ein Ziel kein Passwort: Nach dem Einrichten meldet sie sich nur mit dem Schlüssel des Ziels an. Jedes Ziel hat einen eigenen Schlüssel, eine Zeile weniger in den `authorized_keys` eines Servers sperrt also genau ein Ziel aus.
 
 ## Die Verbindung testen
 

@@ -13,11 +13,13 @@ The **Backup** app, for administrators, sends copies of your files to other mach
 
 1. Open **Backup** from the Pithyx menu and choose **Add target**.
 2. Enter a name, the server (host name or IP address), the SSH port (22 when left empty; some storage providers use 23), the user and the folder on the server. The folder is relative to the user's login folder, or starts with `/`; leave it empty for the login folder.
-3. Choose **Next**. The box reads the host keys the server offers and shows their fingerprints, Ed25519 first.
-4. Compare the fingerprint with the one your provider or the server's administrator shows you. On the server itself, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints it. Choose **Fingerprint matches, save** only if it is the same.
-5. The box makes the target's own SSH key and shows its public key. Add that line to the file `.ssh/authorized_keys` of the user on the server, then choose **Test connection**.
+3. Enter the user's **Password** on the server. The box needs it only this once.
+4. Choose **Next**. The box shows the fingerprint that identifies the server. If your provider shows one, compare them; on the server itself, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints it. Choose **This is my server** only if you trust it: the password goes to this server.
+5. The box signs in once, adds its own key to the file `.ssh/authorized_keys` of the user (keys already there stay) and tests the connection. A wrong password saves nothing and says so ([`backup.target.password_refused`](/docs/reference/errors/#backup.target.password_refused)).
 
-The box stores no password for a target: it signs in only with the target's key. Each target has a key of its own, so removing one line from a server's `authorized_keys` locks out exactly one target.
+Without a password, for a server that takes none, leave the field empty: the last step then shows the target's public key. Add that line to `.ssh/authorized_keys` on the server yourself and choose **Test connection**. A target whose key the server refuses offers **Set up with the password** on its card, for example after the server was reinstalled.
+
+The box stores no password for a target: after the setup it signs in only with the target's key. Each target has a key of its own, so removing one line from a server's `authorized_keys` locks out exactly one target.
 
 ## Testing the connection
 

@@ -44,7 +44,12 @@ function serverOf(fields: Fields): { host: string; port?: number } {
 export type Purpose = BackupTarget['purpose'];
 
 /** The target as the daemon takes it; the port left out for 22. */
-function requestOf(fields: Fields, purpose: Purpose, hostKey?: string): BackupTargetRequest {
+function requestOf(
+  fields: Fields,
+  purpose: Purpose,
+  hostKey?: string,
+  password = '',
+): BackupTargetRequest {
   return {
     ...serverOf(fields),
     name: fields.name.trim(),
@@ -52,6 +57,7 @@ function requestOf(fields: Fields, purpose: Purpose, hostKey?: string): BackupTa
     path: fields.path.trim(),
     purpose,
     ...(hostKey === undefined ? {} : { hostKey }),
+    ...(password === '' ? {} : { password }),
   };
 }
 
@@ -216,6 +222,64 @@ export function PublicKey({ app, target }: { app: PithyxApp; target: BackupTarge
   );
 }
 
+/** The user's password on the server, for the one sign-in that adds the box's key (#439). */
+function PasswordField({
+  value,
+  hint,
+  onChange,
+}: {
+  value: string;
+  hint: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation('backup');
+  return (
+    <TextField
+      label={t('password.label')}
+      description={hint}
+      type="password"
+      // The password of another machine: the browser must not offer or save it for the box.
+      autoComplete="off"
+      spellCheck="false"
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Adds the box's key to a server that refused it, with the user's password there. */
+export function PasswordSetup({ app, target }: { app: PithyxApp; target: BackupTarget }) {
+  const { t } = useTranslation('backup');
+  const replace = useReplaceTarget();
+  const [password, setPassword] = useState('');
+  const authorize = useMutation({
+    mutationFn: () =>
+      backupsCall(app, 'internal.admin.backups.authorize', { id: target.id, password }),
+    onSuccess: (saved) => {
+      setPassword('');
+      replace(saved);
+    },
+  });
+  return (
+    <form
+      className={styles.field}
+      onSubmit={(event) => {
+        event.preventDefault();
+        authorize.mutate();
+      }}
+    >
+      <PasswordField value={password} hint={t('password.hint')} onChange={setPassword} />
+      <div className={styles.row}>
+        <Button size="sm" type="submit" isDisabled={password === '' || authorize.isPending}>
+          <IconPlugConnected size={16} stroke={1.75} aria-hidden />
+          {t('password.setUp')}
+        </Button>
+      </div>
+      {authorize.isError && <ErrorNotice error={describeProblem(authorize.error)} />}
+    </form>
+  );
+}
+
 /** Tests a target right after it was saved or changed; the outcome also lands on its card. */
 function TestNow({ app, target }: { app: PithyxApp; target: BackupTarget }) {
   const { t } = useTranslation('backup');
@@ -279,9 +343,9 @@ function closeOn(onClose: () => void) {
 }
 
 /**
- * A new target or server in three steps: where it is, the host key whose fingerprint the administrator compares and
- * confirms, then the key (for a server its authorized_keys line) for the server and a first test. With `onContinue`
- * it is the first step of a backup, which follows.
+ * A new target or server: where it is and the password there, then the server's fingerprint to confirm; the box adds
+ * its key with the password and tests the connection. Without a password the last step shows the key (for a server
+ * its authorized_keys line) to add by hand. With `onContinue` it is the first step of a backup, which follows.
  */
 export function AddTargetDialog({
   app,
@@ -296,13 +360,21 @@ export function AddTargetDialog({
 }) {
   const { t } = useTranslation('backup');
   const [fields, setFields] = useState<Fields>(EMPTY);
+  const [password, setPassword] = useState('');
   const [step, setStep] = useState<'details' | 'hostKey'>('details');
   const { scan, chosen, setChosen } = useScan(app);
   const replace = useReplaceTarget();
   const create = useMutation({
     mutationFn: () =>
-      backupsCall(app, 'internal.admin.backups.create', requestOf(fields, purpose, chosen)),
-    onSuccess: replace,
+      backupsCall(
+        app,
+        'internal.admin.backups.create',
+        requestOf(fields, purpose, chosen, password),
+      ),
+    onSuccess: (target) => {
+      setPassword('');
+      replace(target);
+    },
   });
   const saved = create.data;
   const keys = scan.data?.keys ?? [];
@@ -362,11 +434,28 @@ export function AddTargetDialog({
       <div className={styles.form}>
         {saved !== undefined ? (
           <>
-            <p className={styles.success} role="status">
-              {t(purpose === 'server' ? 'addServer.saved' : 'add.saved', { name: saved.name })}
-            </p>
-            <PublicKey app={app} target={saved} />
-            <TestNow app={app} target={saved} />
+            {saved.lastTest?.succeeded === true ? (
+              <p className={styles.success} role="status">
+                {t('add.ready', { name: saved.name })}
+              </p>
+            ) : (
+              <>
+                {saved.lastTest?.errorCode != null && (
+                  <ErrorNotice
+                    error={describeProblem({
+                      code: saved.lastTest.errorCode,
+                      params: (saved.lastTest.errorParams ?? {}) as Record<string, unknown>,
+                      requestId: '',
+                    })}
+                  />
+                )}
+                <p className={styles.success} role="status">
+                  {t(purpose === 'server' ? 'addServer.saved' : 'add.saved', { name: saved.name })}
+                </p>
+                <PublicKey app={app} target={saved} />
+                <TestNow app={app} target={saved} />
+              </>
+            )}
           </>
         ) : step === 'details' ? (
           <>
@@ -376,17 +465,36 @@ export function AddTargetDialog({
               </p>
             )}
             <TargetFields purpose={purpose} fields={fields} onChange={setFields} />
+            <PasswordField
+              value={password}
+              hint={t('password.optionalHint')}
+              onChange={setPassword}
+            />
             {scan.isError && <ErrorNotice error={describeProblem(scan.error)} />}
           </>
         ) : (
           <>
-            <p className={styles.muted}>{t('add.fingerprints')}</p>
-            <HostKeyChoice
-              label={t('add.hostKey')}
-              keys={keys}
-              selected={chosen}
-              onSelect={setChosen}
-            />
+            <p>{t('add.found', { host: fields.host.trim() })}</p>
+            <p className={`${styles.mono} ${styles.breakable}`}>
+              {keys.find((key) => key.key === chosen)?.fingerprint}
+            </p>
+            <details className={styles.more}>
+              <summary>{t('add.fingerprintHelp')}</summary>
+              <div className={styles.form}>
+                <p className={styles.muted}>{t('add.fingerprints')}</p>
+                <HostKeyChoice
+                  label={t('add.hostKey')}
+                  keys={keys}
+                  selected={chosen}
+                  onSelect={setChosen}
+                />
+              </div>
+            </details>
+            {create.isPending && password !== '' && (
+              <p className={styles.muted} role="status">
+                {t('add.settingUp')}
+              </p>
+            )}
             {create.isError && <ErrorNotice error={describeProblem(create.error)} />}
           </>
         )}

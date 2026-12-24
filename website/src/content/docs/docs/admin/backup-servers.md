@@ -23,10 +23,10 @@ A server is the machine a server backup reads from. Each server has its own SSH 
 1. Open **Servers** and choose **Add server**.
 2. Enter a name, the server, the SSH port (22 when left empty) and the user. To keep every file with its owners, sign in as `root`; the key stays read-only either way.
 3. **Folder the key may read** is the folder the server's key is limited to: absolute and without spaces, `/` for the whole server. The backups choose folders below it.
-4. Choose **Next**, compare the host key's fingerprint with the one of the server (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server) and choose **Fingerprint matches, save** only if it is the same.
-5. The box shows the **Line for authorized_keys**. Add it to the file `.ssh/authorized_keys` of the user on the server and choose **Test connection**.
+4. Enter the user's **Password** on the server, which the box needs only this once, and choose **Next**. Compare the fingerprint if you can (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server) and choose **This is my server**.
+5. The box signs in once, adds its line to `.ssh/authorized_keys` of the user and tests the connection.
 
-The line looks like this:
+If the server takes no passwords for this user (many do not for `root`), leave the password empty. The box then shows the **Line for authorized_keys**; add it on the server yourself and choose **Test connection**. Either way the line looks like this:
 
 ```
 restrict,command="rrsync -ro /" ssh-ed25519 AAAA... pithyx-backup@box

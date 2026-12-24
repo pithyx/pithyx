@@ -50,10 +50,14 @@
     "title": "Add target",
     "fingerprints": "The server offered these host keys. Compare the fingerprint with the one your provider or the server's administrator shows you (on the server itself: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Save only if it matches: the box will connect to no other server for this target.",
     "hostKey": "Host key to confirm",
-    "confirm": "Fingerprint matches, save",
+    "confirm": "This is my server",
     "saved": "{name} is saved. Add its public key on the server, then test the connection.",
     "continue": "Continue to the backup",
-    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent. Then you pick the folders and the schedule."
+    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent. Then you pick the folders and the schedule.",
+    "found": "The box found {host}. This fingerprint identifies the server; compare it if your provider shows one. From now on the box connects to no other server for this address.",
+    "fingerprintHelp": "Where do I find the fingerprint?",
+    "settingUp": "Setting up the access…",
+    "ready": "{name} is connected and ready."
   },
   "edit": {
     "title": "Edit {name}",
@@ -649,5 +653,11 @@
   },
   "deleteJobMirror": {
     "text": "The box forgets the mirror and its runs. The copy stays on the target."
+  },
+  "password": {
+    "label": "Password",
+    "hint": "The box signs in once to set up its own access. It does not store the password.",
+    "optionalHint": "Only for this once: the box sets up its own access with it and does not store it. Leave it empty to add the box's key on the server yourself.",
+    "setUp": "Set up with the password"
   }
 }
