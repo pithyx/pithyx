@@ -6,7 +6,7 @@ namespace Pithyx.Daemon.Backups;
 /// <summary>What a restore does with a file that is already in place.</summary>
 public enum BackupRestoreConflict
 {
-    /// <summary>The restored file goes next to it, named after the version's time, unless the two have the same size and time.</summary>
+    /// <summary>The restored file goes next to it, named after the version's time, unless the two have the same size and time, or are links with the same target.</summary>
     KeepBoth,
 
     /// <summary>The restored file replaces it; a folder is never replaced, the two are kept instead.</summary>
@@ -96,7 +96,7 @@ internal static class BackupRestoreMerge
             }
             return;
         }
-        if (conflict == BackupRestoreConflict.KeepBoth && Same(incoming, existing))
+        if (conflict == BackupRestoreConflict.KeepBoth && (Same(incoming, existing) || SameLink(from, name, incoming, to, target, existing)))
         {
             // Unchanged since the version, compared as restic compares: a copy next to it would only clutter the folder.
             tally.Skipped++;
@@ -125,6 +125,13 @@ internal static class BackupRestoreMerge
     /// <summary>Whether two files have the same size and modification time.</summary>
     private static bool Same(FsStat incoming, FsStat existing) =>
         incoming.Kind == FsKind.File && existing.Kind == FsKind.File && incoming.Size == existing.Size && incoming.Modified == existing.Modified;
+
+    /// <summary>Whether two entries are symbolic links with the same target.</summary>
+    private static bool SameLink(SafeFileHandle from, string name, FsStat incoming, SafeFileHandle to, string target, FsStat existing)
+    {
+        static string? Target(SafeFileHandle folder, string link) => new FileInfo($"/proc/self/fd/{folder.DangerousGetHandle()}/{link}").LinkTarget;
+        return incoming.Kind == FsKind.Symlink && existing.Kind == FsKind.Symlink && Target(from, name) is { } link && link == Target(to, target);
+    }
 
     /// <summary>
     /// Opens the folders of <paramref name="path"/> (an absolute path as restic stored it) one by one below
