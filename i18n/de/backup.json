@@ -659,5 +659,65 @@
     "hint": "Die Box meldet sich einmal an, um ihren eigenen Zugang einzurichten. Sie speichert das Passwort nicht.",
     "optionalHint": "Nur für dieses eine Mal: Die Box richtet damit ihren eigenen Zugang ein und speichert es nicht. Lass es leer, wenn du den Schlüssel der Box selbst auf dem Server eintragen willst.",
     "setUp": "Mit dem Passwort einrichten"
+  },
+  "guide": {
+    "steps": "Schritte",
+    "name": "Backup",
+    "nameLabel": "Name des Backups",
+    "create": "Backup erstellen und starten",
+    "connect": "Verbinden",
+    "finding": "Der Server wird gesucht…",
+    "address": "Adresse",
+    "where": {
+      "step": "Wohin?",
+      "title": "Wohin soll dein Backup?",
+      "text": "An einen Ort außerhalb der Box, damit deine Daten auch einen Defekt der Box überstehen."
+    },
+    "what": {
+      "step": "Was?",
+      "title": "Was möchtest du sichern?",
+      "text": "Hake an, was du nicht verlieren willst."
+    },
+    "when": {
+      "step": "Wann?",
+      "title": "Wann soll gesichert werden?",
+      "text": "Die Box macht das von allein und sagt dir Bescheid, wenn etwas schiefgeht."
+    },
+    "confirm": {
+      "title": "Ist das dein Server?"
+    },
+    "place": {
+      "existing": {
+        "title": "Ein vorhandenes Ziel",
+        "text": "Eines, an das die Box schon Backups schickt"
+      },
+      "storage": {
+        "title": "Gemieteter Speicher",
+        "text": "Zum Beispiel eine Storage-Box im Internet"
+      },
+      "box": {
+        "title": "Zweite Pithyx-Box",
+        "text": "Bei Freunden oder in einem anderen Raum",
+        "hint": "Der Benutzer dort braucht das Recht, sich über SSH mit einer Shell anzumelden, und in den Dateidiensten der anderen Box müssen SSH-Anmeldungen an sein."
+      },
+      "server": {
+        "title": "Eigener Server",
+        "text": "Ein Linux-Rechner, den du über SSH erreichst"
+      }
+    },
+    "savedAnyway": "Der Ort ist unter Ziele gespeichert. Behebe dort das Problem, füge das Backup dann noch einmal hinzu und wähle ihn aus.",
+    "home": "Home-Ordner von {name}",
+    "unsupported": "nicht auf einem Pool",
+    "unavailable": "Pool fehlt oder ist gesperrt",
+    "picked": "{count, plural, =0 {Noch nichts angehakt} one {# Ordner, {size}} other {# Ordner, {size}}}",
+    "every": {
+      "daily": "Jede Nacht um 02:00",
+      "weekly": "Jede Woche, sonntags um 02:00",
+      "hourly": "Jede Stunde",
+      "other": "Andere Zeit"
+    },
+    "versions": "Frühere Stände",
+    "versionsValue": "Du kannst bis zu 12 Monate zurück.",
+    "keyNote": "Dein Backup ist verschlüsselt. Als Nächstes zeigt die Box seinen Schlüssel: Heb ihn außerhalb der Box auf, denn ohne ihn kann niemand das Backup lesen."
   }
 }

@@ -15500,7 +15500,8 @@
           "name",
           "home",
           "supported",
-          "available"
+          "available",
+          "sizeBytes"
         ],
         "type": "object",
         "properties": {
@@ -15524,6 +15525,14 @@
           "available": {
             "type": "boolean",
             "description": "Its pool is there and unlocked."
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What its files take now, without snapshots; null when the box does not know.",
+            "format": "int64"
           }
         },
         "description": "A shared folder or home a job can back up."

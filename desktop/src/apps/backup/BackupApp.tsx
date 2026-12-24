@@ -37,7 +37,8 @@ import { RestorePage, type RestoreStart } from './RestorePage';
 import { useActiveRuns } from './data';
 import { ChooserDialog } from './ChooserDialog';
 import { DirectionTag, directionOf } from './Direction';
-import { DeleteJobDialog, JobDialog, KeyDialog, RevealKeyDialog } from './JobDialogs';
+import { GuideDialog } from './GuideDialog';
+import { DeleteJobDialog, JobDialog, KeyDialog, RevealKeyDialog, type Draft } from './JobDialogs';
 import { JobDetailPage } from './JobDetailPage';
 import { EmptyCard } from './EmptyCard';
 import { JOB_TONES, JobsPage, jobState, useBackupJobs, useSourceNames } from './JobsPage';
@@ -72,6 +73,7 @@ type Opened =
   | { kind: 'edit' | 'hostKey' | 'delete'; target: BackupTarget }
   | { kind: 'choose' }
   | { kind: 'addJob' | 'addPull' }
+  | { kind: 'addJobMore'; initial: Partial<Draft> }
   | { kind: 'editJob' | 'deleteJob'; job: BackupJob }
   | { kind: 'key'; job: BackupJob; key: string }
   | { kind: 'revealKey'; job: BackupJob }
@@ -118,14 +120,11 @@ export function BackupApp({ app }: SdkAppProps) {
   const addServer = () => {
     setOpened({ kind: 'add', purpose: 'server' });
   };
-  // A backup needs a target and a server backup a server; the first backup starts with adding it.
+  // The guide sets up a target on the way.
   const addJob = () => {
-    if (targetList?.length === 0) {
-      setOpened({ kind: 'add', purpose: 'target', forBackup: true });
-    } else {
-      setOpened({ kind: 'addJob' });
-    }
+    setOpened({ kind: 'addJob' });
   };
+  // A server backup needs a server; the first one starts with adding it.
   const addPull = () => {
     if (serverList?.length === 0) {
       setOpened({ kind: 'add', purpose: 'server', forBackup: true });
@@ -402,11 +401,25 @@ export function BackupApp({ app }: SdkAppProps) {
           onClose={close}
         />
       )}
-      {(opened?.kind === 'addJob' ||
+      {opened?.kind === 'addJob' && targetList !== undefined && (
+        <GuideDialog
+          app={app}
+          jobs={jobs.data?.jobs ?? []}
+          targets={targetList}
+          onClose={close}
+          onCreated={(job, key) => {
+            setOpened({ kind: 'key', job, key });
+          }}
+          onMore={(initial) => {
+            setOpened({ kind: 'addJobMore', initial });
+          }}
+        />
+      )}
+      {(opened?.kind === 'addJobMore' ||
         (opened?.kind === 'editJob' && opened.job.kind !== 'pull')) && (
         <JobDialog
           app={app}
-          {...(opened.kind === 'editJob' ? { job: opened.job } : {})}
+          {...('initial' in opened ? { initial: opened.initial } : { job: opened.job })}
           targets={targetList ?? []}
           onClose={close}
           onCreated={(job, key) => {

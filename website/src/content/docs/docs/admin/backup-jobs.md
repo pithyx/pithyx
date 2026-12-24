@@ -58,13 +58,17 @@ The box stores the versions after every run and after every change of a version,
 
 ## Adding a box backup
 
-1. Open **Backup**, choose **Box backups** and **Add box backup**. Without a target yet, the box asks for a [target](/docs/admin/backup-targets/) first; test its connection there and go on with **Continue to the backup**.
-2. Enter a name.
-3. Under **Folders to back up**, choose a shared folder or a home and, in **Folder inside**, a folder in it, or nothing for all of it. **Add folder** adds more, up to 32.
-4. Leave **Kind** at **With versions** ([Mirror](/docs/admin/backup-mirrors/) is the other one) and choose the target.
-5. Choose when it **Backs up**: every hour, day, week or month at a time, or a cron expression with five fields (minute, hour, day of the month, month, day of the week). Times are in the box's time zone. Without **Run on schedule** the backup runs only by hand.
-6. Set the **Versions to keep**. **More settings** holds what most backups leave as it is (see below).
-7. Choose **Create**. The box creates the repository on the target and shows its key.
+**Add box backup** on **Box backups**, or **Add backup** on the Overview with **Back up folders of this box**, asks three questions:
+
+![The guide of a new box backup, first question: a target the box has, rented storage, a second Pithyx box or your own server, with the address, user and password](../../../../assets/screenshots/backup-guide.webp)
+
+1. **Where to?** Pick a target the box has, or a new place: rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. The box shows the server's fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). It does not store the password.
+2. **What?** Tick shared folders and home folders. Each shows what its files take.
+3. **When?** Every night, every week, every hour, or **Another time**: at a time of the day, week or month, or a cron expression with five fields (minute, hour, day of the month, month, day of the week), in the box's time zone. Change the name if you like, check the summary and choose **Create and start the backup**.
+
+The box makes an encrypted repository at the place, starts the first backup and shows the repository's key (see below). For rented storage the box tries port 23 first and then 22. For any other port, add the [target](/docs/admin/backup-targets/) first and pick it here.
+
+**More settings** in the last step opens the full dialog with your answers, for everything else: a folder inside a shared folder, [Mirror](/docs/admin/backup-mirrors/) instead of versions, the **Versions to keep** and the settings below.
 
 A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions and checks the repository every Sunday at 05:00, reading 5 percent of the data.
 

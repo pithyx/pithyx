@@ -1141,3 +1141,103 @@
 .restoreToolbar {
   align-items: flex-end;
 }
+
+/* The guide of a new backup (D427): its three questions, the folders and the summary. */
+
+/* Four places (the legend is the first child) stand two by two instead of three and one. */
+.chooser:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(max(16rem, 40%), 1fr));
+}
+
+.guideSteps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideSteps > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 3px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.guideSteps > li[data-state] {
+  border-color: var(--color-accent);
+}
+
+.guideSteps > li[data-state='current'] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.guideNumber {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  font-size: var(--font-size-sm);
+}
+
+.guideSteps > li[data-state] > .guideNumber {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.guideIcon {
+  color: var(--color-accent);
+}
+
+.guideFolders {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+
+.guideFolders > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+}
+
+.guideFolders > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.guideFolder {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.guideSummary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-2);
+}
+
+.guideSummary > dt {
+  color: var(--color-text-muted);
+}
+
+.guideSummary > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

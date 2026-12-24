@@ -122,7 +122,8 @@ public sealed partial class BackupJobService(
             .Select(share =>
             {
                 var root = roots[share.Id];
-                return new BackupSourceOption(share.Id, DisplayName(share.Name), share.Name.StartsWith(Homes.RowPrefix, StringComparison.Ordinal), root.Dataset is not null, root.Available);
+                return new BackupSourceOption(share.Id, DisplayName(share.Name), share.Name.StartsWith(Homes.RowPrefix, StringComparison.Ordinal), root.Dataset is not null, root.Available,
+                    pools.Current.Datasets.FirstOrDefault(dataset => dataset.Name == root.Dataset)?.ReferencedBytes);
             })
             .OrderBy(source => source.Home)
             .ThenBy(source => source.Name, StringComparer.OrdinalIgnoreCase)

@@ -233,7 +233,8 @@ public sealed record BackupJobList(IReadOnlyList<BackupJob> Jobs);
 /// <param name="Home">Whether it is a home.</param>
 /// <param name="Supported">It is a dataset of a pool, so the box can back it up from a snapshot.</param>
 /// <param name="Available">Its pool is there and unlocked.</param>
-public sealed record BackupSourceOption(long ShareId, string Name, bool Home, bool Supported, bool Available);
+/// <param name="SizeBytes">What its files take now, without snapshots; null when the box does not know.</param>
+public sealed record BackupSourceOption(long ShareId, string Name, bool Home, bool Supported, bool Available, long? SizeBytes);
 
 /// <summary>Every shared folder and home, by name.</summary>
 public sealed record BackupSourceList(IReadOnlyList<BackupSourceOption> Sources);

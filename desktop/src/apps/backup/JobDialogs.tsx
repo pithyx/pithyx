@@ -56,7 +56,7 @@ interface SourceDraft {
 type OutKind = 'versioned' | 'mirror';
 
 /** What the administrator edits; numbers as typed. */
-interface Draft {
+export interface Draft {
   kind: OutKind;
   name: string;
   targetId: number | null;
@@ -78,7 +78,7 @@ interface Draft {
   deleteRemoved: boolean;
 }
 
-function draftOf(job: BackupJob | undefined, targets: readonly BackupTarget[]): Draft {
+export function draftOf(job: BackupJob | undefined, targets: readonly BackupTarget[]): Draft {
   if (job === undefined) {
     return {
       kind: 'versioned',
@@ -152,7 +152,7 @@ export function repositoryFor(name: string): string {
  * The settings the daemon takes, or undefined while a field cannot be one; the daemon checks the rest. A mirror keeps
  * no versions, has no check and reads nothing back, so its retention, check and download limit are always none.
  */
-function settingsOf(draft: Draft): BackupJobSettings | undefined {
+export function settingsOf(draft: Draft): BackupJobSettings | undefined {
   const mirror = draft.kind === 'mirror';
   const schedule = cronOf(draft.schedule);
   const checkSchedule = draft.check === null || mirror ? null : cronOf(draft.check);
@@ -454,18 +454,21 @@ export function JobDialog({
   app,
   job,
   targets,
+  initial,
   onClose,
   onCreated,
 }: {
   app: PithyxApp;
   job?: BackupJob;
   targets: readonly BackupTarget[];
+  /** What a new backup starts with, from the guide. */
+  initial?: Partial<Draft>;
   onClose: () => void;
   onCreated?: (job: BackupJob, key: string) => void;
 }) {
   const { t } = useTranslation('backup');
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(() => draftOf(job, targets));
+  const [draft, setDraft] = useState(() => ({ ...draftOf(job, targets), ...initial }));
   const update = (change: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...change }));
   };

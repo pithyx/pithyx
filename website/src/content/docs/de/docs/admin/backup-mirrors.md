@@ -24,9 +24,9 @@ Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH star
 
 ## Einen Spiegel hinzufügen
 
-1. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**. Gibt es noch kein [Ziel](/de/docs/admin/backup-targets/), fragt die Box zuerst danach.
-2. Gib einen Namen ein.
-3. Wähle unter **Zu sichernde Ordner** freigegebene Ordner oder Home-Ordner und Ordner darin, wie bei einem [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen).
+1. Wähle **Box-Backup hinzufügen** unter **Box-Backups**, beantworte **Wohin?**, **Was?** und **Wann?** wie bei einem [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen) und öffne im letzten Schritt **Weitere Einstellungen**.
+2. Prüf den Namen.
+3. Unter **Zu sichernde Ordner** stehen deine Ordner schon; **Ordner darin** grenzt einen ein.
 4. Wähle unter **Art** den **Spiegel**.
 5. Wähle das Ziel. **Ordner auf dem Ziel** unter **Weitere Einstellungen** ist der Ordner unterhalb des Ordners des Ziels, der die Kopie enthält; er folgt dem Namen, bis du ihn änderst. Die Box legt ihn an, wenn er fehlt. Eine Kopie, die schon dort liegt, zum Beispiel von vor einer Neuinstallation, bringt der erste Lauf auf den neuesten Stand. Zwei Backups der Box können nicht denselben Ordner auf einem Ziel nutzen ([`backup.repository.exists`](/de/docs/reference/errors/#backup.repository.exists)).
 6. Wähle, ob die Box **Auf dem Ziel löschen, was hier gelöscht wurde** soll. Aus, die Vorgabe, behält Dateien auf dem Ziel, die auf der Box weg sind.

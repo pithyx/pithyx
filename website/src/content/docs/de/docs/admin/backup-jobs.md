@@ -58,13 +58,17 @@ Die Box speichert die Versionen nach jedem Lauf und nach jeder Änderung einer V
 
 ## Ein Box-Backup hinzufügen
 
-1. Öffne **Backup**, wähle **Box-Backups** und **Box-Backup hinzufügen**. Gibt es noch kein Ziel, fragt die Box zuerst nach einem [Ziel](/de/docs/admin/backup-targets/); teste dort die Verbindung und mach mit **Weiter zum Backup** weiter.
-2. Gib einen Namen ein.
-3. Wähle unter **Zu sichernde Ordner** einen freigegebenen Ordner oder Home-Ordner und unter **Ordner darin** einen Ordner darin, oder nichts für alles. **Ordner hinzufügen** fügt weitere hinzu, bis zu 32.
-4. Lass die **Art** auf **Mit Versionen** (die andere ist der [Spiegel](/de/docs/admin/backup-mirrors/)) und wähle das Ziel.
-5. Wähle, wann das Backup **Sichert**: stündlich, täglich, wöchentlich oder monatlich zu einer Uhrzeit, oder einen Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag). Die Zeiten gelten in der Zeitzone der Box. Ohne **Nach Zeitplan ausführen** läuft das Backup nur von Hand.
-6. Lege die **Aufzubewahrenden Versionen** fest. Unter **Weitere Einstellungen** steht, was die meisten Backups lassen, wie es ist (siehe unten).
-7. Wähle **Erstellen**. Die Box legt das Repository auf dem Ziel an und zeigt seinen Schlüssel.
+**Box-Backup hinzufügen** unter **Box-Backups**, oder **Backup hinzufügen** in der Übersicht mit **Ordner dieser Box sichern**, stellt drei Fragen:
+
+![Der Assistent für ein neues Box-Backup, erste Frage: ein vorhandenes Ziel, gemieteter Speicher, eine zweite Pithyx-Box oder ein eigener Server, mit Adresse, Benutzer und Passwort](../../../../../assets/screenshots/backup-guide.de.webp)
+
+1. **Wohin?** Wähle ein Ziel, das die Box schon hat, oder einen neuen Ort: gemieteten Speicher, eine zweite Pithyx-Box oder einen eigenen Server. Für einen neuen Ort gibst du Adresse, Benutzer und das Passwort dort ein und wählst **Verbinden**. Die Box zeigt den Fingerabdruck des Servers; bestätige ihn mit **Das ist mein Server**. Dann meldet sich die Box einmal an, richtet ihren eigenen Zugang ein und testet ihn ([Ziele](/de/docs/admin/backup-targets/)). Das Passwort speichert sie nicht.
+2. **Was?** Hake freigegebene Ordner und Home-Ordner an. Bei jedem steht, wie viel seine Dateien belegen.
+3. **Wann?** Jede Nacht, jede Woche, jede Stunde oder **Andere Zeit**: zu einer Uhrzeit am Tag, in der Woche oder im Monat, oder ein Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag), in der Zeitzone der Box. Ändere den Namen, wenn du magst, sieh dir die Zusammenfassung an und wähle **Backup erstellen und starten**.
+
+Die Box legt an dem Ort ein verschlüsseltes Repository an, startet das erste Backup und zeigt den Schlüssel des Repositorys (siehe unten). Bei gemietetem Speicher versucht die Box zuerst Port 23 und dann 22. Für jeden anderen Port füge zuerst das [Ziel](/de/docs/admin/backup-targets/) hinzu und wähle es hier aus.
+
+**Weitere Einstellungen** im letzten Schritt öffnet den vollen Dialog mit deinen Antworten, für alles andere: einen Ordner in einem freigegebenen Ordner, einen [Spiegel](/de/docs/admin/backup-mirrors/) statt Versionen, die **Aufzubewahrenden Versionen** und die Einstellungen weiter unten.
 
 Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchentliche und 12 monatliche Versionen und prüft das Repository jeden Sonntag um 05:00, wobei es 5 Prozent der Daten liest.
 

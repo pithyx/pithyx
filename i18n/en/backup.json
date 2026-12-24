@@ -659,5 +659,65 @@
     "hint": "The box signs in once to set up its own access. It does not store the password.",
     "optionalHint": "Only for this once: the box sets up its own access with it and does not store it. Leave it empty to add the box's key on the server yourself.",
     "setUp": "Set up with the password"
+  },
+  "guide": {
+    "steps": "Steps",
+    "name": "Backup",
+    "nameLabel": "Name of the backup",
+    "create": "Create and start the backup",
+    "connect": "Connect",
+    "finding": "Looking for the server…",
+    "address": "Address",
+    "where": {
+      "step": "Where to?",
+      "title": "Where should your backup go?",
+      "text": "To a place outside the box, so your data also survives when the box breaks."
+    },
+    "what": {
+      "step": "What?",
+      "title": "What do you want to back up?",
+      "text": "Tick what you do not want to lose."
+    },
+    "when": {
+      "step": "When?",
+      "title": "When should the box back up?",
+      "text": "The box does it by itself and tells you when something goes wrong."
+    },
+    "confirm": {
+      "title": "Is this your server?"
+    },
+    "place": {
+      "existing": {
+        "title": "A target you have",
+        "text": "One the box already sends backups to"
+      },
+      "storage": {
+        "title": "Rented storage",
+        "text": "For example a storage box on the internet"
+      },
+      "box": {
+        "title": "Second Pithyx box",
+        "text": "At a friend's or in another room",
+        "hint": "The user there needs the right to sign in over SSH with a shell, and SSH logins have to be on in that box's file services."
+      },
+      "server": {
+        "title": "Your own server",
+        "text": "A Linux machine you reach over SSH"
+      }
+    },
+    "savedAnyway": "The place is saved under Targets. Fix the problem there, then add the backup again and pick it.",
+    "home": "Home folder of {name}",
+    "unsupported": "not on a pool",
+    "unavailable": "its pool is missing or locked",
+    "picked": "{count, plural, =0 {Nothing ticked yet} one {# folder, {size}} other {# folders, {size}}}",
+    "every": {
+      "daily": "Every night at 02:00",
+      "weekly": "Every week, Sunday at 02:00",
+      "hourly": "Every hour",
+      "other": "Another time"
+    },
+    "versions": "Earlier versions",
+    "versionsValue": "You can go back up to 12 months.",
+    "keyNote": "Your backup is encrypted. The box shows its key next: keep it outside the box, because without it nobody can read the backup."
   }
 }

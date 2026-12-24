@@ -56,6 +56,7 @@ export const shots: Shot[] = [
   { name: 'backup-checked', screen: 'settings-backup-checked' },
   { name: 'backup-overview', screen: 'backup-overview' },
   { name: 'backup-jobs', screen: 'backup-jobs' },
+  { name: 'backup-guide', screen: 'backup-guide-where' },
   { name: 'backup-activity', screen: 'backup-activity' },
   { name: 'backup-job-versions', screen: 'backup-job-versions' },
   { name: 'backup-restore', screen: 'backup-restore' },

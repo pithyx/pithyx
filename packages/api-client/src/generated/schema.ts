@@ -5465,6 +5465,11 @@ export type components = {
              * @description Its id.
              */
             shareId: number;
+            /**
+             * Format: int64
+             * @description What its files take now, without snapshots; null when the box does not know.
+             */
+            sizeBytes: null | number;
             /** @description It is a dataset of a pool, so the box can back it up from a snapshot. */
             supported: boolean;
         };
