@@ -601,6 +601,13 @@ public static class ErrorCodes
     public const string BackupTargetAuthFailed = "backup.target.auth_failed";
 
     /// <summary>
+    /// The one sign-in with a password failed; <c>params.reason</c> is <c>wrong</c> (the user or the password) or
+    /// <c>off</c> (the server takes no passwords, so the box's key has to be added there by hand).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetPasswordRefused = "backup.target.password_refused";
+
+    /// <summary>
     /// The server answered with another host key than the one confirmed for the target, so the box did not connect;
     /// <c>params.fingerprint</c> is the key it sent, when ssh named it.
     /// </summary>

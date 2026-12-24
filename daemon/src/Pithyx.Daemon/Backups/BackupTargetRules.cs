@@ -104,6 +104,10 @@ public static partial class BackupTargetRules
         return path.StartsWith('/') && !path.Contains(' ', StringComparison.Ordinal) ? path : throw Invalid("path");
     }
 
+    /// <summary>A password ssh can take: one line of at most <see cref="BackupSsh.MaxPasswordLength"/> characters.</summary>
+    public static string CheckPassword(string? password) =>
+        password is { Length: > 0 and <= BackupSsh.MaxPasswordLength } && !password.Any(char.IsControl) ? password : throw Invalid("password");
+
     /// <summary>The authorized_keys line of a server: the key may only run rsync's <c>rrsync</c>, read-only, below <paramref name="path"/>.</summary>
     public static string AuthorizedKeys(string path, string publicKey) => $"restrict,command=\"rrsync -ro {path}\" {publicKey}";
 

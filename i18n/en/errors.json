@@ -155,8 +155,9 @@
     },
     "target": {
       "auth_failed": "The server refused the box's key. Put the target's public key into the user's authorized_keys on the server and check the user name.",
+      "password_refused": "The server did not let the box in: {reason, select, off {it takes no passwords. Add the box's key there by hand} other {the user name or the password is wrong}}.",
       "host_key_changed": "The server answered with another host key than the one confirmed for this target, so the box did not connect. Check with the server's administrator before you confirm the new key.",
-      "invalid": "This setting of the target is not valid: {field, select, name {name} host {server} port {port} user {user} path {folder} hostKey {host key} other {{field}}}.",
+      "invalid": "This setting of the target is not valid: {field, select, name {name} host {server} port {port} user {user} path {folder} password {password} hostKey {host key} other {{field}}}.",
       "name_taken": "Another target is already named {name}.",
       "not_found": "This backup target no longer exists.",
       "not_writable": "The box signed in but cannot use the folder {path} on the server ({reason, select, path {it does not exist and could not be made} full {it has no space left} other {no file can be written there}}).",

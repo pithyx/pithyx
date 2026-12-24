@@ -155,8 +155,9 @@
     },
     "target": {
       "auth_failed": "Der Server hat den Schlüssel der Box abgelehnt. Trag den öffentlichen Schlüssel des Ziels in die authorized_keys des Benutzers auf dem Server ein und prüf den Benutzernamen.",
+      "password_refused": "Der Server hat die Box nicht hereingelassen: {reason, select, off {Er nimmt keine Passwörter an. Trag den Schlüssel der Box dort von Hand ein} other {Benutzername oder Passwort stimmt nicht}}.",
       "host_key_changed": "Der Server hat mit einem anderen Host-Schlüssel geantwortet als dem, der für dieses Ziel bestätigt ist. Die Box hat sich deshalb nicht verbunden. Kläre das mit der Person, die den Server betreut, bevor du den neuen Schlüssel bestätigst.",
-      "invalid": "Diese Einstellung des Ziels ist ungültig: {field, select, name {Name} host {Server} port {Port} user {Benutzer} path {Ordner} hostKey {Host-Schlüssel} other {{field}}}.",
+      "invalid": "Diese Einstellung des Ziels ist ungültig: {field, select, name {Name} host {Server} port {Port} user {Benutzer} path {Ordner} password {Passwort} hostKey {Host-Schlüssel} other {{field}}}.",
       "name_taken": "Ein anderes Ziel heißt schon {name}.",
       "not_found": "Dieses Backup-Ziel gibt es nicht mehr.",
       "not_writable": "Die Box hat sich angemeldet, kann den Ordner {path} auf dem Server aber nicht nutzen ({reason, select, path {er existiert nicht und konnte nicht angelegt werden} full {dort ist kein Platz mehr frei} other {dort lässt sich keine Datei schreiben}}).",

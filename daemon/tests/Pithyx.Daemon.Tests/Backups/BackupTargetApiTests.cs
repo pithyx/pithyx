@@ -24,7 +24,11 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
     private readonly ScriptedCommandRunner _commands = new();
     private WebApplicationFactory<Program> _daemon = null!;
     private HttpClient _admin = null!;
+    private const string Password = "pa ss'\"$x";
     private CommandResult _sftp = new(0, "", "", TimeSpan.Zero);
+    private CommandResult? _signIn;
+    private string? _authorizedKeys;
+    private readonly List<string> _passwords = [];
 
     public async ValueTask InitializeAsync()
     {
@@ -121,6 +125,63 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APasswordSignsInOnceToAddTheKeyAndIsStoredNowhere()
+    {
+        _authorizedKeys = "ssh-ed25519 SOMEBODY else";
+        var target = await CreateAsync("Box", password: Password);
+
+        Assert.True(target.GetProperty("lastTest").GetProperty("succeeded").GetBoolean());
+        Assert.Equal($"ssh-ed25519 SOMEBODY else\n{target.GetProperty("publicKey").GetString()}\n", _authorizedKeys);
+        var signIns = _commands.Calls.Where(call => call.Arguments.Contains("SSH_ASKPASS_REQUIRE=force")).ToList();
+        Assert.Equal(2, signIns.Count);
+        Assert.All(signIns, call =>
+        {
+            Assert.Contains("StrictHostKeyChecking=yes", call.Arguments);
+            Assert.Contains("BatchMode=no", call.Arguments);
+            Assert.DoesNotContain("-i", call.Arguments.Skip(call.Arguments.ToList().IndexOf("sftp")));
+        });
+        Assert.DoesNotContain(_commands.Calls, call => call.Arguments.Any(argument => argument.Contains(Password, StringComparison.Ordinal)) || call.StandardInput?.Contains(Password, StringComparison.Ordinal) == true);
+        Assert.Equal([Password, Password], _passwords);
+        Assert.Contains(("backup.target.authorized", "Box"), await AuditAsync());
+        await using (var connection = await _daemon.Services.GetRequiredService<SqliteConnectionFactory>().OpenAsync(Token))
+        {
+            Assert.DoesNotContain(await connection.QueryAsync<string>("SELECT coalesce(params, '') FROM audit_log"), details => details.Contains(Password, StringComparison.Ordinal));
+        }
+
+        // Once more changes nothing on the server.
+        var before = _authorizedKeys;
+        using var again = await _admin.PostAsync($"/api/backups/targets/{target.GetProperty("id").GetInt64()}/authorize", new { password = Password });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(before, _authorizedKeys);
+    }
+
+    [Fact]
+    public async Task AServersKeyMayOnlyReadAndAWrongPasswordSavesNothing()
+    {
+        _signIn = new CommandResult(255, "", "u1@pithyx-target: Permission denied (publickey,password).\nConnection closed\n", TimeSpan.Zero);
+        await RefusedAsync("wrong");
+        _signIn = new CommandResult(255, "", "u1@pithyx-target: Permission denied (publickey).\nConnection closed\n", TimeSpan.Zero);
+        await RefusedAsync("off");
+        using (var invalid = await _admin.PostAsync("/api/backups/targets", new { name = "Web", host = "web01.lan", user = "u1", hostKey = GitHubKey, password = "two\nlines" }))
+        {
+            Assert.Equal(ErrorCodes.BackupTargetInvalid, await invalid.ErrorCodeAsync());
+        }
+        Assert.Empty(JsonDocument.Parse(await _admin.GetStringAsync("/api/backups/targets", Token)).RootElement.GetProperty("targets").EnumerateArray());
+
+        _signIn = null;
+        using var created = await _admin.PostAsync("/api/backups/targets", new { name = "Web", host = "web01.lan", user = "u1", path = "/srv", hostKey = GitHubKey, purpose = "server", password = Password });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.StartsWith("restrict,command=\"rrsync -ro /srv\" ssh-ed25519 PUBLIC-", _authorizedKeys, StringComparison.Ordinal);
+
+        async Task RefusedAsync(string reason)
+        {
+            using var refused = await _admin.PostAsync("/api/backups/targets", new { name = "Web", host = "web01.lan", user = "u1", hostKey = GitHubKey, password = Password });
+            var problem = await refused.JsonAsync();
+            Assert.Equal((ErrorCodes.BackupTargetPasswordRefused, reason), (problem.GetProperty("code").GetString(), problem.GetProperty("params").GetProperty("reason").GetString()));
+        }
+    }
+
+    [Fact]
     public async Task MovingATargetNeedsTheNewServersKeyAndForgetsTheTest()
     {
         var id = (await CreateAsync("Box")).GetProperty("id").GetInt64();
@@ -176,9 +237,9 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
         Assert.Contains(("backup.target.deleted", "Box"), await AuditAsync());
     }
 
-    private async Task<JsonElement> CreateAsync(string name, string path = "")
+    private async Task<JsonElement> CreateAsync(string name, string path = "", string? password = null)
     {
-        using var response = await _admin.PostAsync("/api/backups/targets", new { name, host = "u1.example.de", user = "u1", path, hostKey = GitHubKey });
+        using var response = await _admin.PostAsync("/api/backups/targets", new { name, host = "u1.example.de", user = "u1", path, hostKey = GitHubKey, password });
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Token));
         return await response.JsonAsync();
     }
@@ -197,6 +258,42 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
         return [.. await connection.QueryAsync<(string, string)>("SELECT action, target FROM audit_log ORDER BY id")];
     }
 
+    /// <summary>sftp with a password: hands out and takes the server's authorized_keys as the batch asks.</summary>
+    private CommandResult SignIn(CommandRequest request)
+    {
+        var helper = request.Arguments.Single(argument => argument.StartsWith("SSH_ASKPASS=", StringComparison.Ordinal))[12..];
+        _passwords.Add(File.ReadAllText(Path.Combine(Path.GetDirectoryName(helper)!, "password")).TrimEnd('\n'));
+        if (_signIn is not null)
+        {
+            return _signIn;
+        }
+        var error = "";
+        foreach (var line in request.StandardInput!.Split('\n'))
+        {
+            var parts = line.Split('"');
+            if (line.StartsWith("-get", StringComparison.Ordinal))
+            {
+                if (_authorizedKeys is null)
+                {
+                    error = "File \"/home/u1/.ssh/authorized_keys\" not found.\n";
+                }
+                else
+                {
+                    File.WriteAllText(parts[3], _authorizedKeys);
+                }
+            }
+            else if (line.StartsWith("put -a", StringComparison.Ordinal))
+            {
+                _authorizedKeys += File.ReadAllText(parts[1])[_authorizedKeys!.Length..];
+            }
+            else if (line.StartsWith("put", StringComparison.Ordinal))
+            {
+                _authorizedKeys = File.ReadAllText(parts[1]);
+            }
+        }
+        return new CommandResult(0, "", error, TimeSpan.Zero);
+    }
+
     private CommandResult? Answer(CommandRequest request)
     {
         switch (request.FileName)
@@ -212,6 +309,8 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
                     ? ""
                     : File.ReadAllText(Path.Combine(RepositoryFiles.Root, "daemon", "tests", "fixtures", "backups", "keyscan-localhost.stdout"));
                 return new CommandResult(stdout.Length > 0 ? 0 : 1, stdout, "", TimeSpan.Zero);
+            case "env" when request.Arguments.Contains("SSH_ASKPASS_REQUIRE=force"):
+                return SignIn(request);
             case "env":
                 return _sftp;
             default:

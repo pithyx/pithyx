@@ -270,6 +270,7 @@ public sealed partial class EndpointMatrixTests : IDisposable
         ["UpdateBackupTarget"] = Need.Admin,
         ["SetBackupTargetHostKey"] = Need.Admin,
         ["TestBackupTarget"] = Need.Admin,
+        ["AuthorizeBackupTarget"] = Need.Admin,
         ["DeleteBackupTarget"] = Need.Admin,
         ["ListBackupSources"] = Need.Admin,
         ["ListBackupHistory"] = Need.Admin,

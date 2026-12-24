@@ -37,7 +37,7 @@ public static class BackupEndpoints
                 return TypedResults.Created($"/api/backups/targets/{target.Id}", target);
             })
             .WithName("CreateBackupTarget")
-            .WithDescription("Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys.");
+            .WithDescription("Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection.");
         targets.MapPut("/{id:long}", async Task<Ok<BackupTarget>> (long id, BackupTargetRequest request, BackupTargetService service, HttpContext context, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.UpdateAsync(context.User, id, request, cancellationToken)))
             .WithName("UpdateBackupTarget")
@@ -50,6 +50,10 @@ public static class BackupEndpoints
                 TypedResults.Ok(await service.TestAsync(id, cancellationToken)))
             .WithName("TestBackupTarget")
             .WithDescription("Administrators only. Signs in to the target with its key, creates its folder if missing, writes and removes a test file, and keeps the outcome in lastTest.");
+        targets.MapPost("/{id:long}/authorize", async Task<Ok<BackupTarget>> (long id, BackupTargetPassword request, BackupTargetService service, HttpContext context, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.AuthorizeAsync(context.User, id, request, cancellationToken)))
+            .WithName("AuthorizeBackupTarget")
+            .WithDescription("Administrators only. Signs in to the target once with the user's password over SFTP, adds the target's public key to authorized_keys if it is missing, and tests the connection. The password is not stored or logged. backup.target.password_refused says whether it was wrong or the server takes none.");
         targets.MapDelete("/{id:long}", async Task<NoContent> (long id, BackupTargetService service, HttpContext context, CancellationToken cancellationToken) =>
             {
                 await service.DeleteAsync(context.User, id, cancellationToken);

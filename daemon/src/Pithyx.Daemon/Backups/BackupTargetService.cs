@@ -12,7 +12,8 @@ namespace Pithyx.Daemon.Backups;
 /// <summary>
 /// The backup targets (#393, D414): servers the box reaches over SFTP, each with its own SSH key the box makes and the
 /// host key the administrator confirmed. A target is saved only with a host key; a later connection accepts no other,
-/// and a changed key is confirmed again by an administrator (<see cref="SetHostKeyAsync"/>). No password is ever stored.
+/// and a changed key is confirmed again by an administrator (<see cref="SetHostKeyAsync"/>). A password signs in once to
+/// add the box's key (<see cref="AuthorizeAsync"/>, D426) and is never stored.
 /// </summary>
 public sealed partial class BackupTargetService(
     SqliteConnectionFactory connections,
@@ -22,6 +23,7 @@ public sealed partial class BackupTargetService(
     ILogger<BackupTargetService> logger)
 {
     public const string TargetCreated = "backup.target.created";
+    public const string TargetAuthorized = "backup.target.authorized";
     public const string TargetDeleted = "backup.target.deleted";
     public const string HostKeyConfirmed = "backup.target.host_key_confirmed";
 
@@ -56,7 +58,10 @@ public sealed partial class BackupTargetService(
         return new BackupHostKeyScan(await ssh.ScanAsync(host, port, cancellationToken));
     }
 
-    /// <summary>Saves a new target with the confirmed host key and makes its SSH key.</summary>
+    /// <summary>
+    /// Saves a new target with the confirmed host key and makes its SSH key. With a password the box first adds the key on
+    /// the server, so a wrong password saves nothing, and then tests the connection.
+    /// </summary>
     public async Task<BackupTarget> CreateAsync(ClaimsPrincipal caller, BackupTargetRequest request, CancellationToken cancellationToken)
     {
         var target = BackupTargetRules.Check(request);
@@ -64,9 +69,15 @@ public sealed partial class BackupTargetService(
         {
             throw BackupTargetRules.Invalid("hostKey");
         }
+        var password = request.Password is null ? null : BackupTargetRules.CheckPassword(request.Password);
         await using var connection = await connections.OpenAsync(cancellationToken);
         await EnsureNameFreeAsync(connection, target.Name, null, cancellationToken);
         var (privateKey, publicKey) = await ssh.KeygenAsync($"pithyx-backup@{Environment.MachineName}", cancellationToken);
+        if (password is not null)
+        {
+            await ssh.AuthorizeAsync(
+                new SshEndpoint(target.Host, target.Port, target.User, target.HostKey.Key, privateKey), password, KeyLine(target.Purpose, target.Path, publicKey), cancellationToken);
+        }
         var now = SessionService.Format(time.GetUtcNow());
         long id;
         try
@@ -92,8 +103,35 @@ public sealed partial class BackupTargetService(
             ["purpose"] = Text(target.Purpose),
         }, cancellationToken);
         LogCreated(id, target.Host, target.Port, target.HostKey.Fingerprint);
+        if (password is not null)
+        {
+            await RecordAuthorizedAsync(caller, target.Name, target.Host, target.User, CancellationToken.None);
+            return await TestAsync(id, cancellationToken);
+        }
         return View(await RowAsync(connection, id, cancellationToken));
     }
+
+    /// <summary>Signs in to a target once with a password, adds the box's key there if it is missing, and tests the connection.</summary>
+    public async Task<BackupTarget> AuthorizeAsync(ClaimsPrincipal caller, long id, BackupTargetPassword request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var password = BackupTargetRules.CheckPassword(request.Password);
+        TargetRow row;
+        await using (var connection = await connections.OpenAsync(cancellationToken))
+        {
+            row = await RowAsync(connection, id, cancellationToken);
+        }
+        await ssh.AuthorizeAsync(Endpoint(row), password, KeyLine(Purpose(row), row.Path, row.PublicKey), cancellationToken);
+        await RecordAuthorizedAsync(caller, row.Name, row.Host, row.UserName, CancellationToken.None);
+        return await TestAsync(id, cancellationToken);
+    }
+
+    /// <summary>What the server's authorized_keys gets: the key, for a server limited to reading its folder.</summary>
+    private static string KeyLine(BackupTargetPurpose purpose, string path, string publicKey) =>
+        purpose == BackupTargetPurpose.Server ? BackupTargetRules.AuthorizedKeys(path, publicKey) : publicKey;
+
+    private async Task RecordAuthorizedAsync(ClaimsPrincipal caller, string name, string host, string user, CancellationToken cancellationToken) =>
+        await audit.RecordAsync(caller, TargetAuthorized, name, new Dictionary<string, string> { ["host"] = host, ["user"] = user }, cancellationToken);
 
     /// <summary>
     /// Changes a target. A new host or port needs the new server's confirmed host key; the target keeps its SSH key. A
