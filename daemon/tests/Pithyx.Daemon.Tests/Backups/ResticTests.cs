@@ -110,6 +110,9 @@ public sealed class ResticTests
     [InlineData(70, "", ErrorCodes.BackupSourceUnavailable)]
     [InlineData(1, "Fatal: create repository at sftp:pithyx-target:r failed: config file already exists", ErrorCodes.BackupRepositoryExists)]
     [InlineData(1, "Save(<data/7fdb0a665b>) returned error, retrying after 1.4s: Write r/data/7f/7fdb-restic-temp-f2: connection lost\nFatal: unable to save snapshot", ErrorCodes.BackupTargetUnreachable)]
+    [InlineData(1, "Load(<data/5a32dfdaff>, 16817137, 0) failed: ssh command exited: exit status 255\nciphertext verification failed", ErrorCodes.BackupTargetUnreachable)]
+    [InlineData(1, "Save(<data/d10a27c710>) failed: sftp: no space left on device", ErrorCodes.BackupTargetNotWritable)]
+    [InlineData(1, "subprocess ssh: backup@box: Permission denied ().\nFatal: unable to open repository", ErrorCodes.BackupTargetAuthFailed)]
     [InlineData(1, "Fatal: unexpected", ErrorCodes.BackupRunFailed)]
     public void ExitCodesMapToErrors(int exitCode, string standardError, string? code)
     {

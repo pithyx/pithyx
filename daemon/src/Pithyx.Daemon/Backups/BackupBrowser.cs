@@ -25,6 +25,9 @@ public sealed partial class BackupBrowser(
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(2);
 
+    /// <summary>A session that cannot be read this soon after it opened will not get better by opening it again.</summary>
+    public static readonly TimeSpan FreshFor = TimeSpan.FromSeconds(30);
+
     /// <summary>The open sessions; read and changed under its own lock.</summary>
     private readonly Dictionary<long, Session> _sessions = [];
 
@@ -102,7 +105,7 @@ public sealed partial class BackupBrowser(
             var timeout = Task.Delay(StartTimeout, time, wait.Token);
             var first = await Task.WhenAny(ready.Task, process, timeout);
             await wait.CancelAsync();
-            var session = new Session(process, stop, mountpoint) { LastUsed = time.GetUtcNow() };
+            var session = new Session(process, stop, mountpoint) { OpenedAt = time.GetUtcNow(), LastUsed = time.GetUtcNow() };
             if (first == ready.Task)
             {
                 lock (_sessions)
@@ -163,6 +166,25 @@ public sealed partial class BackupBrowser(
             // The mount lists the versions it found when it started; a newer one needs a new session.
             throw new PithyxException(ErrorCodes.BackupBrowseClosed);
         }
+    }
+
+    /// <summary>
+    /// Ends a session whose mount answers with an I/O error, as after a cut connection: restic goes on without one and
+    /// every read fails. Returns the error for the caller, <see cref="ErrorCodes.BackupBrowseClosed"/> unless the session
+    /// was only just opened.
+    /// </summary>
+    public async Task<PithyxException> BrokenAsync(long jobId)
+    {
+        bool fresh;
+        lock (_sessions)
+        {
+            fresh = _sessions.TryGetValue(jobId, out var session) && time.GetUtcNow() - session.OpenedAt < FreshFor;
+        }
+        LogBroken(jobId);
+        await CloseAsync(jobId);
+        return fresh
+            ? new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "mount" })
+            : new PithyxException(ErrorCodes.BackupBrowseClosed);
     }
 
     /// <summary>Ends the job's session, if one is open.</summary>
@@ -274,11 +296,15 @@ public sealed partial class BackupBrowser(
         public Task<CommandResult> Process { get; } = process;
         public CancellationTokenSource Stop { get; } = stop;
         public string Mountpoint { get; } = mountpoint;
+        public DateTimeOffset OpenedAt { get; init; }
         public DateTimeOffset LastUsed { get; set; }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Browse session of backup job {JobId} opened")]
     private partial void LogOpened(long jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Browse session of backup job {JobId} cannot be read any more; closing it")]
+    private partial void LogBroken(long jobId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Browse session of backup job {JobId} closed")]
     private partial void LogClosed(long jobId);

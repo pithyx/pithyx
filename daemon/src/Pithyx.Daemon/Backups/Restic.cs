@@ -444,6 +444,16 @@ public static partial class ResticOutput
     }
 
     /// <summary>
+    /// Whether the connection broke off while restic worked. restic does not connect again: everything it reads or writes
+    /// after that fails, which says nothing about the files.
+    /// </summary>
+    public static bool LostConnection(string standardError)
+    {
+        ArgumentNullException.ThrowIfNull(standardError);
+        return standardError.Contains(": connection lost", StringComparison.Ordinal) || standardError.Contains(": ssh command exited", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The error of a failed call, or null for exit 0 (and 3 of a backup, which is a warning). Connection failures are
     /// read from ssh's messages in stderr, as for a target's test.
     /// </summary>
@@ -466,9 +476,10 @@ public static partial class ResticOutput
             ResticCommands.MountFailed => new PithyxException(ErrorCodes.BackupSourceUnavailable, new Dictionary<string, object?> { ["reason"] = "snapshot", ["share"] = "" }),
             _ when standardError.Contains("config file already exists", StringComparison.Ordinal) =>
                 new PithyxException(ErrorCodes.BackupRepositoryExists, new Dictionary<string, object?> { ["path"] = remotePath }),
+            _ when LostConnection(standardError) => BackupSsh.Unreachable("lost"),
+            _ when standardError.Contains("sftp: no space left on device", StringComparison.Ordinal) =>
+                new PithyxException(ErrorCodes.BackupTargetNotWritable, new Dictionary<string, object?> { ["path"] = remotePath, ["reason"] = "full" }),
             _ when IsDamage(standardError) => new PithyxException(ErrorCodes.BackupRepositoryDamaged),
-            // restic went on without a connection until its retries ran out.
-            _ when standardError.Contains(": connection lost", StringComparison.Ordinal) => BackupSsh.Unreachable("lost"),
             _ => new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = exitCode }),
         };
     }

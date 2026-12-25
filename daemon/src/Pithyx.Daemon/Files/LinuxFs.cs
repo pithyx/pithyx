@@ -56,6 +56,7 @@ internal static unsafe partial class LinuxFs
 
     public const int ENOENT = 2;
     public const int EINTR = 4;
+    public const int EIO = 5;
     public const int EAGAIN = 11;
     public const int EACCES = 13;
     public const int EEXIST = 17;
@@ -71,6 +72,7 @@ internal static unsafe partial class LinuxFs
     public const int ENOTEMPTY = 39;
     public const int ELOOP = 40;
     public const int EOPNOTSUPP = 95;
+    public const int ENOTCONN = 107;
     public const int EDQUOT = 122;
     public const int EPERM = 1;
 

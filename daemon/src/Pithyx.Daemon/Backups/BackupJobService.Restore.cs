@@ -91,6 +91,23 @@ public sealed partial class BackupJobService
         }
     }
 
+    /// <summary>
+    /// Runs a read of versions. When the browse session answers with an I/O error, it is ended, so the client's next one
+    /// connects again (<see cref="BackupBrowser.BrokenAsync"/>).
+    /// </summary>
+    public async Task<T> ReadVersionsAsync<T>(long id, Func<Task<T>> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        try
+        {
+            return await read();
+        }
+        catch (Exception exception) when ((exception as FsError ?? exception.InnerException as FsError)?.Errno is LinuxFs.EIO or LinuxFs.ENOTCONN && browser.IsOpen(id))
+        {
+            throw await browser.BrokenAsync(id);
+        }
+    }
+
     /// <summary>A folder of a version, with what changed against the version before. A box backup needs a browse session.</summary>
     public async Task<BackupFileList> FilesAsync(long id, long versionId, string? path, CancellationToken cancellationToken)
     {
@@ -699,7 +716,7 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
         }
         // A connection that breaks off fails every file that is left; that is one error, not a damaged backup.
-        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null))
+        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null || ResticOutput.LostConnection(result.StandardError)))
         {
             LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
             var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)

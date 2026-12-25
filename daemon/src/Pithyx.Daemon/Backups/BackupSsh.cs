@@ -383,7 +383,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
             }
             return new PithyxException(ErrorCodes.BackupTargetHostKeyChanged, parameters);
         }
-        // ssh names the methods it tried ("Permission denied (publickey)"); rsync and sftp name an errno ("(13)").
+        // ssh names the methods it tried ("Permission denied (publickey)", none for a user who may not sign in at all); rsync and sftp name an errno ("(13)").
         if (SshDenied().IsMatch(standardError) || standardError.Contains("Too many authentication failures", StringComparison.Ordinal))
         {
             return new PithyxException(ErrorCodes.BackupTargetAuthFailed);
@@ -443,7 +443,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     [GeneratedRegex(@"key sent by the remote host is\s+(?<fingerprint>SHA256:[A-Za-z0-9+/]+)")]
     private static partial Regex OfferedFingerprint();
 
-    [GeneratedRegex(@"Permission denied \([a-z-]+[,)]")]
+    [GeneratedRegex(@"Permission denied \([a-z-]*[,)]")]
     private static partial Regex SshDenied();
 }
 

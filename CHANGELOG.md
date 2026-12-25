@@ -45,7 +45,8 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 - A version whose shared folder is gone can be browsed and restored again (#464); its folders were listed but answered `fs.entry.not_found`.
 - Files restored into another shared folder or home, or from another box, get the owner and the rights of the folder they go into (D434, #464). They kept the groups of the folder they came from, so the new folder's users could not open them.
-- A backup that loses its connection for minutes says so (`backup.target.unreachable`) instead of naming restic's exit code (#464).
+- Backups, checks, restore tests and restores say what went wrong on the target instead of naming restic's exit code (#464): the connection broke off (`backup.target.unreachable`), the target has no space left (`backup.target.not_writable`) or its user may not sign in any more (`backup.target.auth_failed`). A connection that breaks off no longer counts as damage.
+- After a cut connection, **Restore** connects again when you open a folder; until now every folder failed with an error for ten minutes (#464).
 - **Backup** to a second Pithyx box works with a user who may only use SFTP: Pithyx users can now sign in with a key over SFTP and SSH, which sshd refused because of the rights of home folders, and the box finds the user's home folder there (D433, #462).
 - **Restore** never puts a file with damaged data in the place of a good one: it goes beside it with **(damaged)** in its name, and the error names the files (D431, #457).
 - **Backup**: the integrity check no longer reads the box's own copy of the repository's index and folders, which hid that they were damaged on the target; a damaged backup warns on every run until it is repaired (D431, #458).
