@@ -17,12 +17,14 @@ import { ErrorNotice } from '../../errors/ErrorNotice';
 import { useFormatLocale } from '../../i18n';
 import {
   IconArchive,
+  IconCircleCheck,
   IconListDetails,
   IconPencil,
   IconPlayerPlay,
   IconPlus,
   IconRestore,
   IconShieldCheck,
+  IconTool,
   IconTrash,
   IconX,
 } from '../../ui/icons';
@@ -48,6 +50,9 @@ export { useBackupJobs } from './data';
 type JobState =
   | 'running'
   | 'checking'
+  | 'testing'
+  | 'repairing'
+  | 'damaged'
   | 'overdue'
   | 'never'
   | 'succeeded'
@@ -59,6 +64,9 @@ type JobState =
 export const JOB_TONES = {
   running: 'info',
   checking: 'info',
+  testing: 'info',
+  repairing: 'info',
+  damaged: 'danger',
   overdue: 'warning',
   never: 'neutral',
   succeeded: 'success',
@@ -77,13 +85,19 @@ export const RUN_TONES = {
   interrupted: 'warning',
 } as const satisfies Record<BackupRun['state'], StatusTone>;
 
-/** What a job's row says first: a run or check that runs, then overdue, then how its last run ended. */
+/** What a job's row says first: what runs, then known damage, then overdue, then how its last run ended. */
 export function jobState(job: BackupJob): JobState {
   if (job.lastRun?.state === 'running') {
-    return 'running';
+    return job.lastRun.kind === 'repair' ? 'repairing' : 'running';
   }
   if (job.lastCheck?.state === 'running') {
     return 'checking';
+  }
+  if (job.lastTest?.state === 'running') {
+    return 'testing';
+  }
+  if (job.damage?.onlyOlder === false) {
+    return 'damaged';
   }
   if (job.overdue) {
     return 'overdue';
@@ -91,9 +105,11 @@ export function jobState(job: BackupJob): JobState {
   return job.lastRun?.state ?? 'never';
 }
 
-/** The run or check that runs now, if any. */
+/** The run, check, restore test or repair that runs now, if any. */
 export function runningOf(job: BackupJob): BackupRun | undefined {
-  return [job.lastRun, job.lastCheck].find((run) => run?.state === 'running') ?? undefined;
+  return (
+    [job.lastRun, job.lastCheck, job.lastTest].find((run) => run?.state === 'running') ?? undefined
+  );
 }
 
 /** The names of a job's folders, for its route. */
@@ -287,6 +303,8 @@ export function RunsTable({ app, job }: { app: PithyxApp; job: BackupJob }) {
       job.lastRun?.state,
       job.lastCheck?.id,
       job.lastCheck?.state,
+      job.lastTest?.id,
+      job.lastTest?.state,
     ],
     queryFn: () => backupsCall(app, 'internal.admin.backups.runs', { id: job.id }),
     placeholderData: keepPreviousData,
@@ -348,7 +366,7 @@ export function RunProgress({ run, board }: { run: BackupRun; board: BoardJob | 
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
   const progress = board?.progress;
-  const label = t(run.kind === 'check' ? 'jobs.progressCheck' : 'jobs.progressBackup');
+  const label = t(`jobs.progress.${run.kind}`);
   if (progress === undefined || progress.bytesTotal <= 0) {
     return <ProgressBar label={label} isIndeterminate showValue={false} />;
   }
@@ -416,6 +434,8 @@ export function JobDetails({
       )}
       {job.lastRun?.state === 'failed' && <RunError run={job.lastRun} />}
       {lastCheck?.state === 'failed' && <RunError run={lastCheck} />}
+      {job.lastTest?.state === 'failed' && <RunError run={job.lastTest} />}
+      <DamageNotice app={app} job={job} />
       <dl className={styles.facts}>
         <dt>{t('jobs.schedule')}</dt>
         <dd>{scheduleText(job)}</dd>
@@ -443,6 +463,10 @@ export function JobDetails({
                     : job.nextCheckAt === null
                       ? t('jobs.noCheck')
                       : t('jobs.nextCheck', { time: when(job.nextCheckAt) })}
+                </dd>
+                <dt>{t('jobs.test')}</dt>
+                <dd>
+                  <TestResult job={job} />
                 </dd>
               </>
             ) : (
@@ -474,6 +498,69 @@ export function JobDetails({
         )}
       </dl>
       <RunsTable app={app} job={job} />
+    </div>
+  );
+}
+
+/** What the last restore test brought back, ticked off when everything came back as it was. */
+export function TestResult({ job }: { job: BackupJob }) {
+  const { t } = useTranslation('backup');
+  const when = useWhen();
+  const test = job.lastTest;
+  if (test?.finishedAt == null) {
+    return job.nextTestAt === null
+      ? t('jobs.noTest')
+      : t('jobs.nextTest', { time: when(job.nextTestAt) });
+  }
+  if (test.state !== 'succeeded') {
+    return t('jobs.lastTest', {
+      time: when(test.finishedAt),
+      state: t(`runs.states.${test.state}`),
+    });
+  }
+  return (
+    <span className={styles.tested}>
+      <IconCircleCheck size={16} stroke={1.75} aria-hidden />
+      <span>
+        {t('jobs.testPassed', {
+          time: when(test.finishedAt),
+          files: test.files ?? 0,
+          compared: test.compared ?? 0,
+        })}
+        {test.leftOut > 0 && ` ${t('jobs.testLeftOut', { count: test.leftOut })}`}
+      </span>
+    </span>
+  );
+}
+
+/** Known damage of the repository on the target, with the repair. */
+function DamageNotice({ app, job }: { app: PithyxApp; job: BackupJob }) {
+  const { t } = useTranslation('backup');
+  const when = useWhen();
+  const { start } = useRunCommands(app);
+  if (job.damage === null || runningOf(job) !== undefined) {
+    return null;
+  }
+  return (
+    <div className={styles.damage} role="status">
+      <p>
+        {t(job.damage.onlyOlder ? 'jobs.damagedOlder' : 'jobs.damaged', {
+          time: when(job.damage.since),
+        })}
+      </p>
+      {!job.damage.onlyOlder && (
+        <Button
+          size="sm"
+          isDisabled={start.isPending}
+          onPress={() => {
+            start.mutate({ job, kind: 'repair' });
+          }}
+        >
+          <IconTool size={16} stroke={1.75} aria-hidden />
+          {t('jobs.repair')}
+        </Button>
+      )}
+      {start.isError && <ErrorNotice error={describeProblem(start.error)} />}
     </div>
   );
 }
@@ -524,11 +611,11 @@ export function PullFacts({
   );
 }
 
-/** Starting a run or check and cancelling one, shared by the list and a backup's own page. */
+/** Starting a run, a check, a test or a repair and cancelling one, shared by the list and a backup's own page. */
 export function useRunCommands(app: PithyxApp) {
   const queryClient = useQueryClient();
   const start = useMutation({
-    mutationFn: ({ job, kind }: { job: BackupJob; kind: 'run' | 'check' }) =>
+    mutationFn: ({ job, kind }: { job: BackupJob; kind: 'run' | 'check' | 'test' | 'repair' }) =>
       backupsCall(app, 'internal.admin.backups.start', { id: job.id, kind }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobsKey }),
   });
@@ -539,7 +626,10 @@ export function useRunCommands(app: PithyxApp) {
   return { start, cancel };
 }
 
-/** Back up now, or Cancel while a run or check goes on, and with `withCheck` Check now; a server backup has no check. */
+/**
+ * Back up now, or Cancel while something goes on, and with `withCheck` Check now, which a server backup does not have, and
+ * Test restore, which only a versioned backup has.
+ */
 export function RunButtons({
   job,
   commands: { start, cancel },
@@ -580,10 +670,7 @@ export function RunButtons({
       )}
       {withCheck && job?.kind !== 'pull' && (
         <Button
-          // A mirror keeps no repository to check.
-          isDisabled={
-            job === undefined || job.kind === 'mirror' || running !== undefined || start.isPending
-          }
+          isDisabled={job === undefined || running !== undefined || start.isPending}
           onPress={() => {
             if (job !== undefined) {
               start.mutate({ job, kind: 'check' });
@@ -592,6 +679,17 @@ export function RunButtons({
         >
           <IconShieldCheck size={18} stroke={1.75} aria-hidden />
           {t('jobs.checkNow')}
+        </Button>
+      )}
+      {withCheck && job?.kind === 'versioned' && (
+        <Button
+          isDisabled={running !== undefined || start.isPending || job.lastSuccessAt === null}
+          onPress={() => {
+            start.mutate({ job, kind: 'test' });
+          }}
+        >
+          <IconCircleCheck size={18} stroke={1.75} aria-hidden />
+          {t('jobs.testNow')}
         </Button>
       )}
     </>

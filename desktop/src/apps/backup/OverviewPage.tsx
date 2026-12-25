@@ -11,7 +11,7 @@ import {
   cx,
   type AttentionItem,
 } from '@pithyx/ui';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../desktop/format';
@@ -30,13 +30,19 @@ import {
   IconShieldCheck,
   IconUpload,
 } from '../../ui/icons';
-import { backupsCall, type BackupDay, type BackupJob, type BackupTarget } from '../sdk/backups';
+import {
+  backupsCall,
+  jobsKey,
+  type BackupDay,
+  type BackupJob,
+  type BackupTarget,
+} from '../sdk/backups';
 import { describeProblem } from '../storage/shared';
 import { RunningPanel } from './ActivityPage';
 import { BytesChart } from './BytesChart';
 import { addDays, clock, isoDay, useDays, useHistory } from './data';
 import { EmptyCard } from './EmptyCard';
-import { RUN_TONES, useBackupJobs, useWhen } from './JobsPage';
+import { RUN_TONES, runningOf, useBackupJobs, useWhen } from './JobsPage';
 import styles from './Backup.module.css';
 
 const PERIODS = { week: 7, month: 30, quarter: 90 } as const;
@@ -107,17 +113,14 @@ export function OverviewPage({
       }
     },
   });
-  const check = useMutation({
-    mutationFn: (id: number) =>
-      backupsCall(app, 'internal.admin.backups.start', { id, kind: 'check' }),
+  const queryClient = useQueryClient();
+  const command = useMutation({
+    mutationFn: ({ id, kind }: { id: number; kind: 'check' | 'test' | 'repair' }) =>
+      backupsCall(app, 'internal.admin.backups.start', { id, kind }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: jobsKey }),
   });
   const list = jobs.data?.jobs ?? [];
-  const idle = list.filter(
-    (job) =>
-      job.settings.enabled &&
-      job.lastRun?.state !== 'running' &&
-      job.lastCheck?.state !== 'running',
-  );
+  const idle = list.filter((job) => job.settings.enabled && runningOf(job) === undefined);
 
   if (jobs.data !== undefined && list.length === 0) {
     return (
@@ -167,7 +170,7 @@ export function OverviewPage({
       </Toolbar>
       {jobs.isError && <ErrorNotice error={describeProblem(jobs.error)} />}
       {start.isError && <ErrorNotice error={describeProblem(start.error)} />}
-      {check.isError && <ErrorNotice error={describeProblem(check.error)} />}
+      {command.isError && <ErrorNotice error={describeProblem(command.error)} />}
       <Tiles jobs={list} targets={targets ?? []} days={days.data?.days} period={period} />
       <div className={styles.overviewGrid}>
         <Calendar
@@ -188,7 +191,13 @@ export function OverviewPage({
               start.mutate([job.id]);
             }}
             onCheck={(job) => {
-              check.mutate(job.id);
+              command.mutate({ id: job.id, kind: 'check' });
+            }}
+            onRepair={(job) => {
+              command.mutate({ id: job.id, kind: 'repair' });
+            }}
+            onTest={(job) => {
+              command.mutate({ id: job.id, kind: 'test' });
             }}
           />
         </div>
@@ -524,6 +533,8 @@ function Attention({
   onCheckHostKey,
   onRun,
   onCheck,
+  onRepair,
+  onTest,
 }: {
   jobs: readonly BackupJob[];
   targets: readonly BackupTarget[];
@@ -531,6 +542,8 @@ function Attention({
   onCheckHostKey: (target: BackupTarget) => void;
   onRun: (job: BackupJob) => void;
   onCheck: (job: BackupJob) => void;
+  onRepair: (job: BackupJob) => void;
+  onTest: (job: BackupJob) => void;
 }) {
   const { t } = useTranslation('backup');
   const { t: tAll } = useTranslation();
@@ -570,8 +583,7 @@ function Attention({
   }
   for (const job of jobs) {
     const run = job.lastRun;
-    const running = run?.state === 'running' || job.lastCheck?.state === 'running';
-    if (running) {
+    if (runningOf(job) !== undefined) {
       continue;
     }
     const runNow = {
@@ -580,6 +592,21 @@ function Attention({
         onRun(job);
       },
     };
+    const damaged = job.damage?.onlyOlder === false;
+    if (damaged) {
+      items.push({
+        id: `damage-${String(job.id)}`,
+        tone: 'danger',
+        title: job.settings.name,
+        description: t('overview.damaged'),
+        action: {
+          label: t('jobs.repair'),
+          onPress: () => {
+            onRepair(job);
+          },
+        },
+      });
+    }
     if (run !== null && (run.state === 'failed' || run.state === 'interrupted')) {
       items.push({
         id: `run-${String(job.id)}`,
@@ -605,12 +632,15 @@ function Attention({
             : t('overview.overdue', { time: when(job.lastSuccessAt) }),
         action: runNow,
       });
-    } else if (run?.state === 'warning') {
+    } else if (run?.state === 'warning' && !damaged) {
       items.push({
         id: `warning-${String(job.id)}`,
         tone: 'warning',
         title: job.settings.name,
-        description: t('overview.unreadable', { count: run.warnings }),
+        description:
+          run.errorCode === null
+            ? t('overview.unreadable', { count: run.warnings })
+            : message(run.errorCode, run.errorParams),
         action: {
           label: t('overview.show'),
           onPress: () => {
@@ -619,7 +649,24 @@ function Attention({
         },
       });
     }
-    if (job.lastCheck?.state === 'failed' || job.lastCheck?.state === 'interrupted') {
+    if (!damaged && (job.lastTest?.state === 'failed' || job.lastTest?.state === 'interrupted')) {
+      items.push({
+        id: `test-${String(job.id)}`,
+        tone: 'danger',
+        title: job.settings.name,
+        description:
+          job.lastTest.errorCode === null
+            ? t('overview.testFailed', { time: when(job.lastTest.startedAt) })
+            : message(job.lastTest.errorCode, job.lastTest.errorParams),
+        action: {
+          label: t('jobs.testNow'),
+          onPress: () => {
+            onTest(job);
+          },
+        },
+      });
+    }
+    if (!damaged && (job.lastCheck?.state === 'failed' || job.lastCheck?.state === 'interrupted')) {
       items.push({
         id: `check-${String(job.id)}`,
         tone: 'danger',

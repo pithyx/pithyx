@@ -18,6 +18,7 @@ import { ErrorNotice } from '../../errors/ErrorNotice';
 import { useFormatLocale } from '../../i18n';
 import {
   IconChevronRight,
+  IconCircleCheck,
   IconKey,
   IconLock,
   IconPencil,
@@ -223,7 +224,8 @@ function ScheduleFacts({ job }: { job: BackupJob }) {
   const when = useWhen();
   const scheduleText = useScheduleText();
   const cronText = useCronText();
-  const { retention, checkSchedule, checkReadPercent, overdueHours } = job.settings;
+  const { retention, checkSchedule, checkReadPercent, overdueHours, testSchedule, testLimitGib } =
+    job.settings;
   const kept = RETENTION_KEYS.filter((key) => retention[key] > 0).map((key) =>
     t('detail.keepCount', { count: retention[key], kind: t(`jobForm.keep.${key}`) }),
   );
@@ -255,12 +257,35 @@ function ScheduleFacts({ job }: { job: BackupJob }) {
                   percent: checkReadPercent,
                 })}
           </dd>
+          <dt>{t('jobs.test')}</dt>
+          <dd>
+            {testSchedule == null
+              ? t('jobs.noTest')
+              : testLimitGib === 0
+                ? t('detail.testAll', { schedule: cronText(testSchedule) })
+                : t('detail.testLimit', {
+                    schedule: cronText(testSchedule),
+                    limit: testLimitGib,
+                  })}
+          </dd>
+        </>
+      )}
+      {job.kind === 'mirror' && (
+        <>
+          <dt>{t('jobs.check')}</dt>
+          <dd>{checkSchedule == null ? t('jobs.noCheck') : cronText(checkSchedule)}</dd>
         </>
       )}
       {job.nextCheckAt !== null && (
         <>
           <dt>{t('detail.nextCheck')}</dt>
           <dd>{when(job.nextCheckAt)}</dd>
+        </>
+      )}
+      {job.nextTestAt !== null && (
+        <>
+          <dt>{t('detail.nextTest')}</dt>
+          <dd>{when(job.nextTestAt)}</dd>
         </>
       )}
       <dt>{t('detail.overdue')}</dt>
@@ -335,6 +360,12 @@ function KeepTags({ version }: { version: BackupVersion }) {
           {t('versions.protected')}
         </span>
       )}
+      {version.testedAt !== null && (
+        <span className={styles.tag} data-tone="success">
+          <IconCircleCheck size={12} stroke={2} aria-hidden />
+          {t('versions.tested')}
+        </span>
+      )}
       {reasons.map((reason) => (
         <span key={reason} className={styles.tag}>
           {t(`jobForm.keep.${reason}`)}
@@ -362,8 +393,14 @@ function VersionsPanel({
   const locale = useFormatLocale();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const versions = useQuery({
-    // A finished run stores new versions and may drop old ones.
-    queryKey: [...versionsKey(job.id), job.lastRun?.id, job.lastRun?.state],
+    // A finished run stores new versions and may drop old ones, a restore test ticks one off.
+    queryKey: [
+      ...versionsKey(job.id),
+      job.lastRun?.id,
+      job.lastRun?.state,
+      job.lastTest?.id,
+      job.lastTest?.state,
+    ],
     queryFn: () => backupsCall(app, 'internal.admin.backups.versions', { id: job.id }),
     placeholderData: keepPreviousData,
   });
@@ -517,6 +554,12 @@ function VersionDetails({
         <dd>{count(version.filesChanged)}</dd>
         <dt>{t('versions.removed')}</dt>
         <dd>{count(version.filesRemoved)}</dd>
+        {version.testedAt !== null && (
+          <>
+            <dt>{t('jobs.test')}</dt>
+            <dd>{t('versions.testedAt', { time: formatDate(version.testedAt, locale) })}</dd>
+          </>
+        )}
       </dl>
       {version.changes !== null && (
         <div className={styles.field}>

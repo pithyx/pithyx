@@ -13,6 +13,9 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
     /// <summary>The longest sleep, so a changed time zone or clock is seen within an hour.</summary>
     public static readonly TimeSpan MaxSleep = TimeSpan.FromHours(1);
 
+    /// <summary>How long a check or a restore test waits when the job runs already.</summary>
+    public static readonly TimeSpan BusyRetry = TimeSpan.FromMinutes(15);
+
     private readonly Dictionary<(long Id, BackupRunKind Kind), (string Cron, DateTimeOffset Next)> _next = [];
     private readonly Lock _wakeLock = new();
     private readonly SemaphoreSlim _ticking = new(1, 1);
@@ -83,9 +86,9 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
         {
             var schedules = await jobs.SchedulesAsync(cancellationToken);
             var seen = new HashSet<(long, BackupRunKind)>();
-            foreach (var (id, schedule, checkSchedule) in schedules)
+            foreach (var (id, schedule, checkSchedule, testSchedule) in schedules)
             {
-                foreach (var (kind, cron) in new[] { (BackupRunKind.Backup, schedule), (BackupRunKind.Check, checkSchedule) })
+                foreach (var (kind, cron) in new[] { (BackupRunKind.Backup, schedule), (BackupRunKind.Check, checkSchedule), (BackupRunKind.Test, testSchedule) })
                 {
                     if (cron is null)
                     {
@@ -99,8 +102,9 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
                     }
                     else if (entry.Next <= now)
                     {
-                        await StartAsync(id, kind, cancellationToken);
-                        entry = (cron, CronSchedule.Parse(cron).Next(now, TimeZoneInfo.Local) ?? DateTimeOffset.MaxValue);
+                        // A backup comes again soon; a check or test that meets a run would be gone for weeks, so it waits.
+                        var started = await StartAsync(id, kind, cancellationToken);
+                        entry = (cron, started || kind == BackupRunKind.Backup ? CronSchedule.Parse(cron).Next(now, TimeZoneInfo.Local) ?? DateTimeOffset.MaxValue : now + BusyRetry);
                     }
                     _next[key] = entry;
                     due = entry.Next < due ? entry.Next : due;
@@ -127,15 +131,17 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
         return due;
     }
 
-    private async Task StartAsync(long id, BackupRunKind kind, CancellationToken cancellationToken)
+    private async Task<bool> StartAsync(long id, BackupRunKind kind, CancellationToken cancellationToken)
     {
         try
         {
             await jobs.StartAsync(id, kind, BackupRunTrigger.Schedule, cancellationToken);
+            return true;
         }
         catch (PithyxException exception) when (exception.Code is ErrorCodes.BackupJobBusy or ErrorCodes.BackupJobNotFound)
         {
             LogSkipped(id, kind, exception.Code);
+            return exception.Code != ErrorCodes.BackupJobBusy;
         }
     }
 

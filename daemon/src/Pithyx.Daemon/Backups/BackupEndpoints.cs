@@ -146,7 +146,21 @@ public static class BackupEndpoints
                 return TypedResults.Accepted($"/api/jobs/{job.Id}", job);
             })
             .WithName("CheckBackupJob")
-            .WithDescription("Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data.");
+            .WithDescription("Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data. For a mirror it compares the copy with the originals by content and copies damaged files again, a warning with backup.mirror.repaired.");
+        jobs.MapPost("/{id:long}/test", async Task<Accepted<Jobs.Job>> (long id, BackupJobService service, CancellationToken cancellationToken) =>
+            {
+                var job = await service.StartAsync(id, BackupRunKind.Test, BackupRunTrigger.Manual, cancellationToken);
+                return TypedResults.Accepted($"/api/jobs/{job.Id}", job);
+            })
+            .WithName("TestBackupJob")
+            .WithDescription("Administrators only. Starts a restore test of a box backup now as a box job: restores the newest version from the target without the box's cache into a private folder of the pool, portion by portion, compares it with the originals that did not change since and removes it. At most the job's testLimitGib, going on where the last test stopped. Fails with backup.test.failed when a file does not come back as it was.");
+        jobs.MapPost("/{id:long}/repair", async Task<Accepted<Jobs.Job>> (long id, BackupJobService service, CancellationToken cancellationToken) =>
+            {
+                var job = await service.StartAsync(id, BackupRunKind.Repair, BackupRunTrigger.Manual, cancellationToken);
+                return TypedResults.Accepted($"/api/jobs/{job.Id}", job);
+            })
+            .WithName("RepairBackupJob")
+            .WithDescription("Administrators only. Repairs a damaged repository now as a box job: puts its config and key files back from the box's copy when needed, reads everything back once, removes damaged data and backs up again, which heals the older versions as far as the box still has their files. Ends as a warning with backup.repair.incomplete when places in older versions stay damaged.");
         jobs.MapGet("/{id:long}/versions", async Task<Ok<BackupVersionList>> (long id, BackupJobService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.VersionsAsync(id, cancellationToken)))
             .WithName("ListBackupVersions")

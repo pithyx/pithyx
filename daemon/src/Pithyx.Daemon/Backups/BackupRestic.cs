@@ -110,6 +110,10 @@ public sealed class BackupRestic(ICommandRunner commands)
             ?? throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "output" });
     }
 
+    /// <summary>The listing of the versions as restic gives it, for a repository that may be damaged.</summary>
+    public async Task<CommandResult> ListVersionsAsync(ResticRepository repository, CancellationToken cancellationToken) =>
+        await RunAsync(repository, ResticCommands.Snapshots, null, SetupTimeout, null, cancellationToken);
+
     /// <summary>What changed between two versions; null when restic could not tell.</summary>
     public async Task<ResticDiff?> DiffAsync(ResticRepository repository, string from, string to, CancellationToken cancellationToken)
     {
@@ -187,6 +191,28 @@ public sealed class BackupRestic(ICommandRunner commands)
             cancellationToken,
             report);
 
+    /// <summary>
+    /// Reads one file of a version and compares it with the open file at <paramref name="original"/>, without writing it
+    /// anywhere; without an original it is only read. The exit code is 1 for another content.
+    /// </summary>
+    public async Task<CommandResult> CompareAsync(ResticRepository repository, string snapshot, string path, string? original, CancellationToken cancellationToken) =>
+        await RunAsync(
+            repository,
+            global => ResticCommands.Dump(global, snapshot, path),
+            null,
+            RestoreTimeout,
+            null,
+            cancellationToken,
+            pipeTo: original is null ? new CommandRequest("wc", ["--bytes"]) : new CommandRequest("cmp", ["--silent", "--", "-", original]));
+
+    /// <summary>Builds the repository's index again.</summary>
+    public async Task<CommandResult> RepairIndexAsync(ResticRepository repository, CancellationToken cancellationToken) =>
+        await RunAsync(repository, ResticCommands.RepairIndex, null, CheckTimeout, null, cancellationToken);
+
+    /// <summary>Takes the intact parts out of damaged packs. restic leaves copies of them in its working folder, <paramref name="folder"/>.</summary>
+    public async Task<CommandResult> RepairPacksAsync(ResticRepository repository, IReadOnlyList<string> packs, string folder, CancellationToken cancellationToken) =>
+        await RunAsync(repository, global => ResticCommands.RepairPacks(global, packs), null, CheckTimeout, null, cancellationToken, workingFolder: folder);
+
     public async Task<CommandResult> CheckAsync(ResticRepository repository, int readPercent, ResticReport report, CancellationToken cancellationToken) =>
         await RunAsync(repository, global => ResticCommands.Check(global, readPercent), null, CheckTimeout, line => ResticOutput.Read(line, report), cancellationToken, report);
 
@@ -197,7 +223,9 @@ public sealed class BackupRestic(ICommandRunner commands)
         TimeSpan timeout,
         Action<string>? outputLine,
         CancellationToken cancellationToken,
-        ResticReport? report = null)
+        ResticReport? report = null,
+        CommandRequest? pipeTo = null,
+        string? workingFolder = null)
     {
         using var folder = new KeyFolder();
         var password = folder.Write("repository", repository.Key);
@@ -209,8 +237,12 @@ public sealed class BackupRestic(ICommandRunner commands)
             repository.DownloadLimitKib,
             repository.CacheDir);
         var env = ResticCommands.Env(command(global));
+        if (workingFolder is not null)
+        {
+            env = ["--chdir=" + workingFolder, .. env];
+        }
         var request = mounts is null
-            ? new CommandRequest("env", env, timeout, OutputLine: outputLine, Interruptible: true)
+            ? new CommandRequest("env", env, timeout, OutputLine: outputLine, Interruptible: true, PipeTo: pipeTo)
             : new CommandRequest("unshare", ResticCommands.InNamespace(mounts, ["env", .. env]), timeout, OutputLine: outputLine, Interruptible: true);
         var result = await commands.RunAsync(request, cancellationToken);
         if (result.ExitCode == ResticCommands.Locked)

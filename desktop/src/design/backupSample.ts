@@ -160,6 +160,8 @@ function run(
     errorParams: null,
     boardJobId: null,
     unreadable: [],
+    compared: null,
+    leftOut: 0,
     ...extra,
   };
 }
@@ -196,10 +198,22 @@ const settings = (name: string, sourceList: { shareId: number; path: string }[])
   retention,
   checkSchedule: '0 5 * * 0',
   checkReadPercent: 5,
+  testSchedule: '0 6 1 * *',
+  testLimitGib: 50,
   uploadLimitKib: 0,
   downloadLimitKib: 0,
   overdueHours: null,
   excludes: [],
+});
+
+/** A restore test everything came back from. */
+const sampleTest = run(119, 24 * 22, 34, {
+  jobId: 2,
+  kind: 'test',
+  files: 18_204,
+  bytes: 23_100_000_000,
+  addedBytes: null,
+  compared: 17_950,
 });
 
 export const sampleJobs: BackupJob[] = [
@@ -237,6 +251,9 @@ export const sampleJobs: BackupJob[] = [
     lastSuccessAt: at(12.4),
     nextRunAt: at(-11.5),
     nextCheckAt: at(-80),
+    nextTestAt: at(-24 * 6),
+    lastTest: sampleTest,
+    damage: null,
     overdue: false,
     protectedBytes: 431_000_000_000,
     repositoryBytes: 395_000_000_000,
@@ -256,6 +273,9 @@ export const sampleJobs: BackupJob[] = [
     lastSuccessAt: at(12.4),
     nextRunAt: at(-11.5),
     nextCheckAt: at(-80),
+    nextTestAt: at(-24 * 6),
+    lastTest: sampleTest,
+    damage: null,
     overdue: false,
     protectedBytes: 23_400_000_000,
     repositoryBytes: 19_800_000_000,
@@ -275,6 +295,8 @@ export const sampleJobs: BackupJob[] = [
       retention: { last: 0, hourly: 0, daily: 0, weekly: 0, monthly: 0, yearly: 0 },
       checkSchedule: null,
       checkReadPercent: 0,
+      testSchedule: null,
+      testLimitGib: 0,
     },
     lastRun: run(115, 101, 2, {
       jobId: 3,
@@ -290,6 +312,9 @@ export const sampleJobs: BackupJob[] = [
     lastSuccessAt: at(24 * 18),
     nextRunAt: at(-24 * 2.5),
     nextCheckAt: null,
+    nextTestAt: null,
+    lastTest: null,
+    damage: null,
     overdue: true,
     protectedBytes: 402_000_000_000,
     repositoryBytes: 360_000_000_000,
@@ -314,6 +339,8 @@ export const sampleJobs: BackupJob[] = [
       schedule: '0 1 * * *',
       checkSchedule: null,
       checkReadPercent: 0,
+      testSchedule: null,
+      testLimitGib: 0,
     },
     lastRun: run(116, 13, 3, {
       jobId: 4,
@@ -326,6 +353,9 @@ export const sampleJobs: BackupJob[] = [
     lastSuccessAt: at(12.95),
     nextRunAt: at(-11),
     nextCheckAt: null,
+    nextTestAt: null,
+    lastTest: null,
+    damage: null,
     overdue: false,
     protectedBytes: 6_800_000_000,
     repositoryBytes: 7_300_000_000,
@@ -391,6 +421,7 @@ const sampleVersions: BackupVersion[] = versionDays.map(([days, keep, added], in
   filesChanged: index === 0 ? 3 : null,
   filesRemoved: index === 0 ? 1 : null,
   protected: days === 55,
+  testedAt: index === 1 ? at(20) : null,
   keep: days === 55 ? [...keep, 'protected'] : keep,
   changes:
     index === 0

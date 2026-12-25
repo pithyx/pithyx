@@ -41,6 +41,7 @@ public sealed record BackupVersionChange(string Path, BackupChangeKind Change);
 /// <param name="Protected">The retention always keeps it.</param>
 /// <param name="Keep">Why the last retention kept it; empty when the job keeps every version or no retention ran since.</param>
 /// <param name="Changes">The first 100 files that changed against the version before; null when the box did not compare.</param>
+/// <param name="TestedAt">When a restore test last brought back the whole version without an error; null when none did.</param>
 public sealed record BackupVersion(
     long Id,
     string Snapshot,
@@ -53,7 +54,8 @@ public sealed record BackupVersion(
     long? FilesRemoved,
     bool Protected,
     IReadOnlyList<BackupKeepReason> Keep,
-    IReadOnlyList<BackupVersionChange>? Changes);
+    IReadOnlyList<BackupVersionChange>? Changes,
+    DateTimeOffset? TestedAt);
 
 /// <summary>A job's versions, newest first.</summary>
 public sealed record BackupVersionList(IReadOnlyList<BackupVersion> Versions);
@@ -93,6 +95,14 @@ public sealed record ResticSnapshot(
 /// <param name="Modified">Files changed.</param>
 /// <param name="Removed">Files removed.</param>
 public sealed record ResticDiff(IReadOnlyList<BackupVersionChange> Changes, long Added, long Modified, long Removed);
+
+/// <summary>An entry of a version with its size, from restic's listing.</summary>
+/// <param name="Path">Its path as restic stored it.</param>
+/// <param name="Folder">Whether it is a folder.</param>
+/// <param name="File">Whether it is a file, not a link or a device.</param>
+/// <param name="Size">A file's size in bytes.</param>
+/// <param name="Modified">Its modification time.</param>
+public sealed record ResticNode(string Path, bool Folder, bool File, long Size, DateTimeOffset Modified = default);
 
 /// <summary>A name in restic's listing of a version, or in the difference between two.</summary>
 /// <param name="Path">Its path as restic stored it.</param>
@@ -182,6 +192,23 @@ public static class ResticVersions
                 return new ResticName(path.TrimEnd('/'), path.EndsWith('/'), kind, modifier.Contains('T', StringComparison.Ordinal));
             }
             return String(root, "type") is { } type ? new ResticName(path, type == "dir", BackupChangeKind.Added) : null;
+        }
+    }
+
+    /// <summary>A file or folder of <c>ls --json</c>; null for any other line. Everything that is no folder counts as a file.</summary>
+    public static ResticNode? Node(string line)
+    {
+        if (Json(line, '{') is not { } document)
+        {
+            return null;
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            return String(root, "path") is { } path && String(root, "type") is { } type
+                ? new ResticNode(path, type == "dir", type == "file", root.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes) ? bytes : 0,
+                    root.TryGetProperty("mtime", out var time) && time.TryGetDateTimeOffset(out var modified) ? modified : default)
+                : null;
         }
     }
 

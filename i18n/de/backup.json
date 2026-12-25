@@ -101,6 +101,9 @@
     "status": {
       "running": "Sichert",
       "checking": "Prüft",
+      "testing": "Testet Wiederherstellung",
+      "repairing": "Repariert",
+      "damaged": "Beschädigt",
       "overdue": "Überfällig",
       "never": "Noch nie gelaufen",
       "succeeded": "Gesichert",
@@ -119,8 +122,21 @@
     "lastCheck": "Letzte Prüfung {time}: {state}",
     "nextCheck": "Noch nicht geprüft, nächste Prüfung {time}",
     "noCheck": "Keine Prüfung geplant",
-    "progressBackup": "Sichert",
-    "progressCheck": "Prüft das Repository",
+    "progress": {
+      "backup": "Sichert",
+      "check": "Prüft",
+      "test": "Stellt zum Test wieder her",
+      "repair": "Repariert"
+    },
+    "test": "Wiederherstellungstest",
+    "testNow": "Wiederherstellung testen",
+    "repair": "Reparieren",
+    "noTest": "Kein Wiederherstellungstest geplant",
+    "nextTest": "Noch nicht getestet, nächster Test {time}",
+    "lastTest": "Letzter Test {time}: {state}",
+    "testPassed": "{time}: {files, plural, one {# Datei kam} other {# Dateien kamen}} vom Ziel zurück, {compared, number} davon Byte für Byte mit den Originalen verglichen. Im Ernstfall lässt sich dieses Backup wiederherstellen.",
+    "damaged": "Dieses Backup ist auf dem Ziel beschädigt (gefunden {time}). Repariere es: Die Box schickt noch einmal, was fehlt, und auch ältere Versionen heilen, soweit ihre Dateien noch hier sind.",
+    "damagedOlder": "Die neueste Version ist in Ordnung. Einige Dateien älterer Versionen sind auf dem Ziel beschädigt und ließen sich nicht heilen, weil sie sich hier seitdem geändert haben. Diese Versionen verschwinden mit der Aufbewahrung.",
     "progressValue": "{done} von {total}",
     "runNow": "Jetzt sichern",
     "checkNow": "Jetzt prüfen",
@@ -139,7 +155,8 @@
     "lastBackup": "Letztes Backup",
     "check": "Integritätsprüfung",
     "open": "Öffnen",
-    "restore": "Wiederherstellen"
+    "restore": "Wiederherstellen",
+    "testLeftOut": "{count, plural, one {# Datei ist} other {# Dateien sind}} größer als die Grenze eines Tests und {count, plural, one {wurde} other {wurden}} ausgelassen."
   },
   "runs": {
     "title": "Letzte Läufe",
@@ -154,7 +171,9 @@
     "duration": "Dauer",
     "kinds": {
       "backup": "Sichern",
-      "check": "Prüfen"
+      "check": "Prüfen",
+      "test": "Wiederherstellungstest",
+      "repair": "Reparatur"
     },
     "states": {
       "running": "Läuft",
@@ -222,6 +241,12 @@
     "checkHint": "In der Zeitzone der Box. Eine fehlgeschlagene Prüfung wird den Administratoren gemeldet.",
     "checkReadPercent": "Zurückzulesende Daten in Prozent",
     "checkReadPercentHint": "0 prüft nur die Struktur; mehr liest jedes Mal diesen Anteil der Daten vom Ziel.",
+    "test": "Wiederherstellungstest",
+    "testOn": "Nach Zeitplan testen, ob sich das Backup wiederherstellen lässt",
+    "testSchedule": "Testet",
+    "testHint": "Die Box lädt das Backup herunter, stellt es zum Test wieder her, vergleicht es mit den Originalen und löscht es wieder. Kommt eine Datei nicht zurück, erfahren es die Administratoren.",
+    "testLimit": "Höchstens pro Test, in GB",
+    "testLimitHint": "Der nächste Test macht weiter, wo dieser aufgehört hat. 0 testet jedes Mal das ganze Backup.",
     "advanced": "Weitere Einstellungen",
     "upload": "Upload-Grenze in KiB/s",
     "download": "Download-Grenze in KiB/s",
@@ -284,7 +309,9 @@
     "waiting": "Wartet",
     "kinds": {
       "backup": "Sichern",
-      "check": "Prüfen"
+      "check": "Prüfen",
+      "test": "Wiederherstellungstest",
+      "repair": "Reparatur"
     },
     "progress": "Fortschritt",
     "files": "Dateien",
@@ -329,9 +356,13 @@
     "version": "Version",
     "throughput": "Durchsatz",
     "unreadableTitle": "{count, plural, one {# Datei nicht gesichert} other {# Dateien nicht gesichert}}",
+    "testTitle": "{count, plural, one {# Datei kam nicht so zurück, wie sie war} other {# Dateien kamen nicht so zurück, wie sie waren}}",
+    "checkTitle": "{count, plural, one {# beschädigte Datei, neu kopiert} other {# beschädigte Dateien, neu kopiert}}",
     "reasons": {
       "permission": "Keine Rechte",
       "missing": "Beim Lesen verschwunden",
+      "damaged": "Auf dem Ziel beschädigt",
+      "different": "Weicht vom Original ab",
       "other": "Nicht lesbar"
     },
     "unreadableMore": "{count, plural, one {und # weitere Datei} other {und # weitere Dateien}}",
@@ -391,6 +422,8 @@
     "overdue": "Überfällig, letztes Backup {time}",
     "overdueNever": "Überfällig, noch kein Backup",
     "checkFailed": "Integritätsprüfung fehlgeschlagen ({time})",
+    "damaged": "Das Backup ist auf dem Ziel beschädigt. Repariere es.",
+    "testFailed": "Wiederherstellungstest fehlgeschlagen ({time})",
     "attention": "Braucht Aufmerksamkeit",
     "allFine": "Nichts braucht Aufmerksamkeit",
     "chart": {
@@ -419,6 +452,9 @@
     "keepAll": "Jede Version",
     "checkValue": "{schedule}, liest {percent} % der Daten zurück",
     "nextCheck": "Nächste Prüfung",
+    "nextTest": "Nächster Wiederherstellungstest",
+    "testAll": "{schedule}, das ganze Backup",
+    "testLimit": "{schedule}, jedes Mal bis zu {limit, number} GB",
     "overdue": "Überfällig nach",
     "overdueDefault": "Dreimal dem Abstand, mindestens zwei Tagen",
     "overdueHours": "{count, plural, one {# Stunde} other {# Stunden}}",
@@ -439,6 +475,8 @@
     "files": "Dateien",
     "keep": "Behalten als",
     "protected": "Geschützt",
+    "tested": "Wiederherstellung getestet",
+    "testedAt": "Am {time} kam alles zurück",
     "unknown": "Nicht verglichen",
     "title": "Version vom {time}",
     "id": "ID {id}",
@@ -654,7 +692,9 @@
     "excludesHint": "Ein rsync-Muster pro Zeile, zum Beispiel *.tmp oder cache/.",
     "deletions": "Löschungen",
     "deleteOn": "Auch auf dem Ziel gelöscht",
-    "deleteOff": "Bleiben auf dem Ziel"
+    "deleteOff": "Bleiben auf dem Ziel",
+    "checkOn": "Die Kopie nach Zeitplan mit den Originalen vergleichen",
+    "checkHint": "Liest jede Datei auf beiden Seiten. Eine auf dem Ziel beschädigte Datei wird neu kopiert und gemeldet."
   },
   "deleteJobMirror": {
     "text": "Die Box vergisst den Spiegel und seine Läufe. Die Kopie bleibt auf dem Ziel."

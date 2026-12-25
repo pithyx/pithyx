@@ -132,6 +132,7 @@ function requestOf(
       retention: retention as unknown as BackupRetention,
       checkSchedule: null,
       checkReadPercent: 0,
+      testLimitGib: 0,
       uploadLimitKib: 0,
       downloadLimitKib,
       overdueHours,

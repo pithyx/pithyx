@@ -75,9 +75,9 @@ public sealed partial class BackupJobService
     /// <summary>
     /// Copies entries of a server backup's version into <paramref name="target"/>, the private folder their restore
     /// moves them from. The owners follow the backup: the server's ids and permissions, or the rights of
-    /// <paramref name="place"/>, the folder the entries end up in. Returns how many could not be copied.
+    /// <paramref name="place"/>, the folder the entries end up in. Returns what could not be copied.
     /// </summary>
-    private async Task<int> CopyVersionAsync(JobRow row, BrowseVersion version, List<string> paths, SafeFileHandle place, string target, bool outside, JobContext context)
+    private async Task<RestoreFailures> CopyVersionAsync(JobRow row, BrowseVersion version, List<string> paths, SafeFileHandle place, string target, bool outside, JobContext context)
     {
         var owners = PullSettings(row)!.Owners;
         if (owners == BackupPullOwners.Box && await CopyRightsAsync(HandlePath(place) + "/.", target, context.Cancellation) is { } refused)
@@ -111,7 +111,7 @@ public sealed partial class BackupJobService
         }
         if (result.ExitCode == 0)
         {
-            return 0;
+            return new RestoreFailures(0, []);
         }
         LogRsyncFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
         if (BackupRsync.IsFull(result.StandardError))
@@ -119,7 +119,7 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.FsVolumeFull);
         }
         BackupRsync.ReadErrors(result.StandardError, report);
-        return result.ExitCode == BackupRsync.Partial && report.UnreadableCount > 0 ? report.UnreadableCount : throw RestoreFailed(result.ExitCode);
+        return result.ExitCode == BackupRsync.Partial && report.UnreadableCount > 0 ? new RestoreFailures(report.UnreadableCount, []) : throw RestoreFailed(result.ExitCode);
     }
 
     /// <summary>Writes entries of a version back onto the server they came from, signed in with the password of <paramref name="server"/>'s user.</summary>

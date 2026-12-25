@@ -279,6 +279,11 @@
         "body": "Das Repository hat die Prüfung nicht bestanden. Die App Backup zeigt den Grund.",
         "action": "Backup öffnen"
       },
+      "testFailed": {
+        "title": "Wiederherstellungstest von {job} fehlgeschlagen",
+        "body": "{warnings, plural, =0 {Der Test konnte nicht zu Ende laufen.} one {# Datei kam nicht so zurück, wie sie war.} other {# Dateien kamen nicht so zurück, wie sie waren.}} Die App Backup zeigt den Grund und kann das Backup reparieren.",
+        "action": "Backup öffnen"
+      },
       "hostKeyChanged": {
         "title": "Ziel {target} hat einen neuen Host-Schlüssel",
         "body": "Die Box hat sich nicht verbunden, also kam kein Backup an. Frag die Person, die den Server betreut, bevor du den Schlüssel bestätigst.",

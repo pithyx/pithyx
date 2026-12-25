@@ -20,7 +20,7 @@ public sealed partial class BackupJobService
         """
         SELECT id AS Id, snapshot AS Snapshot, time AS Time, files AS Files, bytes AS Bytes, added_bytes AS AddedBytes,
             files_added AS FilesAdded, files_changed AS FilesChanged, files_removed AS FilesRemoved, protected AS Protected,
-            keep AS Keep, changes AS Changes, paths AS Paths
+            keep AS Keep, changes AS Changes, paths AS Paths, tested_at AS TestedAt
         FROM backup_versions
         """;
 
@@ -244,7 +244,8 @@ public sealed partial class BackupJobService
             ? null
             : [.. (JsonSerializer.Deserialize<StoredChange[]>(row.Changes, _json) ?? [])
                 .Select(change => Enum.TryParse<BackupChangeKind>(change.Change, ignoreCase: true, out var kind) ? new BackupVersionChange(change.Path, kind) : null)
-                .OfType<BackupVersionChange>()]);
+                .OfType<BackupVersionChange>()],
+        row.TestedAt is null ? null : SessionService.Parse(row.TestedAt));
 
     private sealed record StoredChange(string Path, string Change);
 
@@ -263,6 +264,7 @@ public sealed partial class BackupJobService
         public string Keep { get; init; } = "[]";
         public string? Changes { get; init; }
         public string? Paths { get; init; }
+        public string? TestedAt { get; init; }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Version {Snapshot} of backup job {JobId} protected: {Protected}")]

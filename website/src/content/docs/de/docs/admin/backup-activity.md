@@ -20,7 +20,7 @@ _Aktivität zeigt oben das laufende Backup und darunter den Verlauf; der ausgew�
 
 ## Verlauf
 
-**Verlauf** listet die Läufe und Prüfungen aller Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**) oder eine Prüfung (**Prüfen**) war, dem Zustand, den Dateien und den hinzugekommenen Daten.
+**Verlauf** listet die Läufe und Prüfungen aller Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**), eine Prüfung (**Prüfen**), ein [Wiederherstellungstest](/de/docs/admin/backup-jobs/#wiederherstellungstest) (**Wiederherstellungstest**) oder eine **Reparatur** war, dem Zustand, den Dateien und den hinzugekommenen Daten.
 
 - **Backup** zeigt nur die Läufe eines Backups.
 - **Zustand** zeigt nur Läufe, die erfolgreich waren, mit Warnungen endeten, fehlschlugen, abgebrochen oder unterbrochen wurden oder noch laufen.
@@ -38,4 +38,6 @@ Ein ausgewählter Lauf zeigt seine Zeit, den Fehler eines fehlgeschlagenen Laufs
 
 Ein Lauf mit **Warnungen** hat eine vollständige Version gespeichert, bis auf Dateien, die er nicht lesen konnte. Die Details listen sie mit ihrem Pfad im freigegebenen Ordner oder Home-Ordner und dem Grund: **Keine Rechte** (die Box darf die Datei nicht lesen), **Beim Lesen verschwunden** oder **Nicht lesbar**. Die Box behält die ersten 100 Dateien eines Laufs und zählt den Rest („und 20 weitere Dateien“).
 
-Damit sie beim nächsten Mal gesichert werden, gib der Box Leserechte auf sie, oder schließe sie in den Einstellungen des Backups mit **Bearbeiten** aus (**Weitere Einstellungen** > **Ausnahmen**).
+Ein Wiederherstellungstest listet die Dateien, die nicht so zurückkamen, wie sie waren, genauso (**Auf dem Ziel beschädigt**, **Weicht vom Original ab**), und die Prüfung eines Spiegels die beschädigten Dateien, die sie neu kopiert hat.
+
+Damit nicht lesbare Dateien beim nächsten Mal gesichert werden, gib der Box Leserechte auf sie, oder schließe sie in den Einstellungen des Backups mit **Bearbeiten** aus (**Weitere Einstellungen** > **Ausnahmen**).

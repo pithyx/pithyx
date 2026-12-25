@@ -84,6 +84,8 @@ public sealed record BackupRetention(int Last, int Hourly, int Daily, int Weekly
 /// <param name="UploadLimitKib">Upload limit in KiB/s; 0 or left out for none.</param>
 /// <param name="DownloadLimitKib">Download limit in KiB/s; 0 or left out for none.</param>
 /// <param name="OverdueHours">Hours without a successful run before administrators are told; null for three times the interval, at least two days.</param>
+/// <param name="TestSchedule">When the newest version is restored for a test (cron); null for never. Only for versioned backups.</param>
+/// <param name="TestLimitGib">How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.</param>
 public sealed record BackupJobSettings(
     string Name,
     IReadOnlyList<BackupSource> Sources,
@@ -95,7 +97,9 @@ public sealed record BackupJobSettings(
     int CheckReadPercent = 0,
     int UploadLimitKib = 0,
     int DownloadLimitKib = 0,
-    int? OverdueHours = null);
+    int? OverdueHours = null,
+    string? TestSchedule = null,
+    int TestLimitGib = 0);
 
 /// <summary>A new job.</summary>
 /// <param name="TargetId">Where it backs up to.</param>
@@ -129,7 +133,15 @@ public enum BackupRunState
 public enum BackupRunKind
 {
     Backup,
+
+    /// <summary>An integrity check of the repository; for a mirror, a comparison of the copy with the originals by content.</summary>
     Check,
+
+    /// <summary>A restore test: the newest version restored from the target for a test and compared with the originals.</summary>
+    Test,
+
+    /// <summary>A repair of a damaged repository, with a backup that adds again what was lost.</summary>
+    Repair,
 }
 
 /// <summary>Why a run started.</summary>
@@ -141,13 +153,17 @@ public enum BackupRunTrigger
 
 /// <summary>A file or folder a backup run could not read, so it is missing from that version.</summary>
 /// <param name="Path">The shared folder's or home's name and the path below it, with <c>/</c> between the parts.</param>
-/// <param name="Reason"><c>permission</c> (the box may not read it), <c>missing</c> (it went away while the run read it) or <c>other</c>.</param>
+/// <param name="Reason">
+/// <c>permission</c> (the box may not read it), <c>missing</c> (it went away while the run read it; in a restore test, it
+/// did not come back), <c>damaged</c> (its data on the target is damaged), <c>different</c> (it came back with another
+/// content than the original has) or <c>other</c>.
+/// </param>
 public sealed record BackupUnreadable(string Path, string Reason);
 
 /// <summary>One run or check of a job.</summary>
 /// <param name="Id">Stable id.</param>
 /// <param name="JobId">The job it belongs to.</param>
-/// <param name="Kind">A backup or an integrity check.</param>
+/// <param name="Kind">A backup, an integrity check, a restore test or a repair.</param>
 /// <param name="Trigger">The schedule or an administrator.</param>
 /// <param name="BoardJobId">Its job on the job board, for progress and cancel while it runs.</param>
 /// <param name="State">How it ended, or that it runs.</param>
@@ -162,6 +178,8 @@ public sealed record BackupUnreadable(string Path, string Reason);
 /// <param name="ErrorCode">Why it failed.</param>
 /// <param name="ErrorParams">The error's params.</param>
 /// <param name="Unreadable">The first 100 files and folders it could not read; empty when it read everything.</param>
+/// <param name="Compared">A restore test's files that were the same as the originals on the box; the others changed there since. Null for the other kinds.</param>
+/// <param name="LeftOut">A restore test's files that are larger than its limit, which it left out; 0 for the other kinds.</param>
 public sealed record BackupRun(
     long Id,
     long JobId,
@@ -179,7 +197,14 @@ public sealed record BackupRun(
     int Warnings,
     string? ErrorCode,
     JsonElement? ErrorParams,
-    IReadOnlyList<BackupUnreadable> Unreadable);
+    IReadOnlyList<BackupUnreadable> Unreadable,
+    long? Compared,
+    long LeftOut);
+
+/// <summary>Damage the box knows in a backup's repository.</summary>
+/// <param name="Since">When a check, a restore test, a restore or a run found it.</param>
+/// <param name="OnlyOlder">A repair healed the newest version; only files of older versions stay damaged.</param>
+public sealed record BackupDamage(DateTimeOffset Since, bool OnlyOlder);
 
 /// <summary>Runs and checks, newest first.</summary>
 public sealed record BackupRunList(IReadOnlyList<BackupRun> Runs);
@@ -193,7 +218,7 @@ public sealed record BackupRunList(IReadOnlyList<BackupRun> Runs);
 /// <param name="CreatedAt">UTC.</param>
 /// <param name="NextRunAt">When the schedule runs it next; null when it is disabled.</param>
 /// <param name="NextCheckAt">When it is checked next; null without a check schedule or when it is disabled.</param>
-/// <param name="LastRun">Its newest backup run, finished or running.</param>
+/// <param name="LastRun">Its newest backup run or repair, finished or running.</param>
 /// <param name="LastCheck">Its newest check.</param>
 /// <param name="LastSuccessAt">When its last backup run succeeded (or ended with warnings).</param>
 /// <param name="Overdue">It is enabled and had no successful run for longer than its limit.</param>
@@ -205,6 +230,9 @@ public sealed record BackupRunList(IReadOnlyList<BackupRun> Runs);
 /// <param name="Pull">What a server backup pulls and where to; null for the other kinds.</param>
 /// <param name="Dataset">The dataset that holds a server backup; null for the other kinds.</param>
 /// <param name="Mirror">How a mirror treats what is deleted on the box; null for the other kinds.</param>
+/// <param name="NextTestAt">When it is restored for a test next; null without a test schedule or when it is disabled.</param>
+/// <param name="LastTest">Its newest restore test.</param>
+/// <param name="Damage">Damage the box knows in its repository; null when it knows none.</param>
 public sealed record BackupJob(
     long Id,
     BackupJobKind Kind,
@@ -222,7 +250,10 @@ public sealed record BackupJob(
     long? RepositoryBytes,
     BackupPullSettings? Pull,
     string? Dataset,
-    BackupMirrorSettings? Mirror);
+    BackupMirrorSettings? Mirror,
+    DateTimeOffset? NextTestAt,
+    BackupRun? LastTest,
+    BackupDamage? Damage);
 
 /// <summary>Every backup job, by name.</summary>
 public sealed record BackupJobList(IReadOnlyList<BackupJob> Jobs);
@@ -241,7 +272,7 @@ public sealed record BackupSourceList(IReadOnlyList<BackupSourceOption> Sources)
 
 /// <summary>Which runs the history returns.</summary>
 /// <param name="JobId">Only this job's; null for every job.</param>
-/// <param name="Kind">Only backups or only checks; null for both.</param>
+/// <param name="Kind">Only runs of this kind; null for all.</param>
 /// <param name="State">Only runs that ended so, or run now; null for all.</param>
 /// <param name="Since">Only runs that started at or after this time.</param>
 /// <param name="Until">Only runs that started before this time.</param>

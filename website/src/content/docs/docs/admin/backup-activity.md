@@ -20,7 +20,7 @@ _Activity shows the running backup on top and the history below; the selected ru
 
 ## History
 
-**History** lists the runs and checks of every backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**) or a check (**Check**), the state, the files and the data added.
+**History** lists the runs and checks of every backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**), a check (**Check**), a [restore test](/docs/admin/backup-jobs/#restore-test) (**Restore test**) or a **Repair**, the state, the files and the data added.
 
 - **Backup** shows only the runs of one backup.
 - **State** shows only runs that succeeded, ended with warnings, failed, were cancelled or interrupted, or still run.
@@ -38,4 +38,6 @@ Selecting a run shows its time, the error of a failed run, its state, kind and h
 
 A run with **Warnings** saved a complete version except for files it could not read. The details list them with their path in the shared folder or home and the reason: **No permission** (the box may not read the file), **Gone while reading** or **Could not be read**. The box keeps the first 100 files of a run and counts the rest ("and 20 more files").
 
-To back them up next time, give the box read access to them, or exclude them in the backup's settings with **Edit** (**More settings** > **Excludes**).
+A restore test lists the files that did not come back as they were the same way (**Damaged on the target**, **Differs from the original**), and the check of a mirror the damaged files it copied again.
+
+To back up files that could not be read next time, give the box read access to them, or exclude them in the backup's settings with **Edit** (**More settings** > **Excludes**).

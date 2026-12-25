@@ -31,7 +31,7 @@ Eine ausgewählte Zeile öffnet rechts ihre Details: den Fortschritt eines laufe
 
 ## Die Seite eines Backups
 
-Die Seite eines Backups zeigt im Titel seinen Namen, die Markierung **Von der Box** und seinen Zustand, darunter den Weg zurück zu **Box-Backups** und seinen Weg von den Ordnern zum Ziel. Die Werkzeugleiste hat **Jetzt sichern** (oder **Abbrechen**), **Jetzt prüfen**, **Wiederherstellen**, **Bearbeiten**, **Löschen** und **Schlüssel**, und die Seite hat diese Reiter:
+Die Seite eines Backups zeigt im Titel seinen Namen, die Markierung **Von der Box** und seinen Zustand, darunter den Weg zurück zu **Box-Backups** und seinen Weg von den Ordnern zum Ziel. Die Werkzeugleiste hat **Jetzt sichern** (oder **Abbrechen**), **Jetzt prüfen**, **Wiederherstellung testen**, **Wiederherstellen**, **Bearbeiten**, **Löschen** und **Schlüssel**, und die Seite hat diese Reiter:
 
 - **Übersicht**: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, Zeitplan, nächsten Lauf, letztes Backup, Integritätsprüfung, Repository, Ordner und die letzten Läufe.
 - **Versionen**: jede Version im Repository (siehe unten).
@@ -48,7 +48,7 @@ _Der Reiter Versionen: was jede Version hinzugefügt hat und wie groß sie ist, 
 
 ### Versionen
 
-**Versionen** listet jede Version im Repository des Backups, die neueste zuerst, mit Zeit, Dateien, Größe, den Daten, die sie dem Repository hinzugefügt hat, und **Behalten als**: warum die Aufbewahrung sie behält (**Neueste**, **Stündlich**, **Täglich**, **Wöchentlich**, **Monatlich**, **Jährlich**) und **Geschützt**. Das Diagramm darüber zeigt die hinzugefügten Daten jeder Version als Balken und ihre Größe als Linie. Eine ausgewählte Version zeigt rechts ihre Zahlen; die neueste auch, wie viele Dateien gegenüber der Version davor neu, geändert und gelöscht sind, mit bis zu 100 von ihnen.
+**Versionen** listet jede Version im Repository des Backups, die neueste zuerst, mit Zeit, Dateien, Größe, den Daten, die sie dem Repository hinzugefügt hat, und **Behalten als**: warum die Aufbewahrung sie behält (**Neueste**, **Stündlich**, **Täglich**, **Wöchentlich**, **Monatlich**, **Jährlich**), **Geschützt** und **Wiederherstellung getestet**, sobald ein [Wiederherstellungstest](#wiederherstellungstest) die ganze Version zurückgeholt hat. Das Diagramm darüber zeigt die hinzugefügten Daten jeder Version als Balken und ihre Größe als Linie. Eine ausgewählte Version zeigt rechts ihre Zahlen; die neueste auch, wie viele Dateien gegenüber der Version davor neu, geändert und gelöscht sind, mit bis zu 100 von ihnen.
 
 Die Box speichert die Versionen nach jedem Lauf und nach jeder Änderung einer Version, die Liste zeigt das Repository also so, wie die Box es zuletzt gesehen hat, und das Lesen fragt nie beim Ziel nach. Eine außerhalb der Box gelöschte Version verschwindet nach dem nächsten Lauf.
 
@@ -70,7 +70,7 @@ Die Box legt an dem Ort ein verschlüsseltes Repository an, startet das erste Ba
 
 **Weitere Einstellungen** im letzten Schritt öffnet den vollen Dialog mit deinen Antworten, für alles andere: einen Ordner in einem freigegebenen Ordner, einen [Spiegel](/de/docs/admin/backup-mirrors/) statt Versionen, die **Aufzubewahrenden Versionen** und die Einstellungen weiter unten.
 
-Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchentliche und 12 monatliche Versionen und prüft das Repository jeden Sonntag um 05:00, wobei es 5 Prozent der Daten liest.
+Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchentliche und 12 monatliche Versionen, prüft das Repository jeden Sonntag um 05:00, wobei es 5 Prozent der Daten liest, und testet am Ersten jedes Monats um 06:00 mit bis zu 50 GB, [ob es sich wiederherstellen lässt](#wiederherstellungstest).
 
 Sichern lassen sich nur Ordner auf einem Pool, denn jeder Lauf beginnt mit einem Snapshot ([`backup.source.unsupported`](/de/docs/reference/errors/#backup.source.unsupported)). Ein Ordner, dessen Pool fehlt oder gesperrt ist, lässt den Lauf mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehlschlagen.
 
@@ -97,7 +97,7 @@ Läufe und Prüfungen sind Aufgaben der Box: Sie zeigen ihren Fortschritt in den
 Der Zustand eines Laufs:
 
 - **Erfolgreich**: Jede Datei wurde gesichert.
-- **Warnungen**: Eine neue Version wurde gesichert, aber einige Dateien ließen sich nicht lesen (restic-Exit-Code 3), oder das Entfernen alter Versionen schlug fehl. Die Details des Laufs unter [Aktivität](/de/docs/admin/backup-activity/#nicht-gesicherte-dateien) nennen die Dateien.
+- **Warnungen**: Eine neue Version wurde gesichert, aber einige Dateien ließen sich nicht lesen (restic-Exit-Code 3), das Entfernen alter Versionen schlug fehl, oder das Backup ist [auf dem Ziel beschädigt](#schäden-und-reparatur). Die Details des Laufs unter [Aktivität](/de/docs/admin/backup-activity/#nicht-gesicherte-dateien) nennen die Dateien.
 - **Fehlgeschlagen**: Es wurde keine neue Version gesichert. Die Details nennen den Grund, zum Beispiel [`backup.target.unreachable`](/de/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/de/docs/reference/errors/#backup.repository.locked) oder [`backup.run.failed`](/de/docs/reference/errors/#backup.run.failed). Eine Sperre, die ein unterbrochener Lauf im Repository hinterlassen hat, entfernt die Box selbst; `backup.repository.locked` heißt, dass ein anderes Programm das Repository gerade benutzt.
 - **Abgebrochen**: Ein Administrator hat ihn abgebrochen.
 - **Unterbrochen**: Die Box wurde während des Laufs neu gestartet.
@@ -108,14 +108,37 @@ Der Zustand eines Laufs:
 
 Nach jedem erfolgreichen Backup wendet die Box die Aufbewahrung an: Sie behält die neuesten Versionen, dann je eine Version pro Stunde, Tag, Woche, Monat und Jahr, so viele, wie du jeweils einträgst, und entfernt die anderen aus dem Repository, um ihren Platz freizugeben (`restic forget --prune`). Alle Werte auf 0 behalten jede Version. Eine geschützte Version bleibt immer (siehe [Versionen](#versionen)). In einem Repository, das es schon gab, zählen nur die Versionen, die diese App angelegt hat; Versionen eines anderen Computers oder Programms bleiben, bis du sie dort entfernst.
 
+## Wiederherstellungstest
+
+Ein Backup ist nur etwas wert, wenn es sich wiederherstellen lässt. **Wiederherstellung testen** auf der Seite eines Backups beweist es, und neue Backups tun das auch nach Zeitplan: Die Box lädt die neueste Version vom Ziel herunter, stellt sie in einem privaten Ordner auf dem Pool wieder her, vergleicht sie Byte für Byte mit den Originalen und löscht sie wieder. Sie beginnt nur mit dem Schlüssel und dem Ziel, wie du es nach dem Verlust der Box tätest, und verlässt sich nie auf das, was die Box vom Backup noch weiß.
+
+Danach sagt die Seite des Backups, wie viele Dateien zurückkamen und wie viele davon gleich wie die Originale waren; die anderen haben sich auf der Box seit dem Backup geändert und werden deshalb nur wiederhergestellt. Kam die ganze Version zurück, trägt sie unter **Versionen** das Zeichen **Wiederherstellung getestet**. Kommt eine Datei nicht so zurück, wie sie war, schlägt der Test mit [`backup.test.failed`](/de/docs/reference/errors/#backup.test.failed) fehl, nennt die Dateien unter **Läufe** und in der [Aktivität](/de/docs/admin/backup-activity/), und die Administratoren bekommen das Ereignis **Wiederherstellungstest fehlgeschlagen**.
+
+- **Höchstens pro Test, in GB** begrenzt, was ein Test herunterlädt. Der nächste macht weiter, wo er aufgehört hat, ein großes Backup wird also Stück für Stück getestet. Eine einzelne Datei über der Grenze wird ausgelassen, und das Ergebnis sagt es; 0 testet jedes Mal das ganze Backup.
+- Der Test braucht etwas freien Platz auf dem Pool des ersten Ordners des Backups. Er stellt in Portionen von höchstens einem Viertel des freien Platzes wieder her; eine einzelne größere Datei wird gelesen und verglichen, ohne sie zu speichern.
+- Deine Dateien werden nur gelesen. Der Ordner des Tests liegt auf dem Dataset `<pool>/pithyx/backup-test` und ist danach weg.
+
 ## Prüfung
 
-**Repository nach Zeitplan prüfen** führt `restic check` nach einem eigenen Zeitplan aus. **Zurückzulesende Daten in Prozent** liest jedes Mal diesen Anteil der Daten vom Ziel, bei jeder Prüfung einen anderen Teil; 0 prüft nur die Struktur des Repositorys. Eine fehlgeschlagene Prüfung ist ein eigenes Ereignis ([`backup.check.failed`](/de/docs/reference/errors/#backup.check.failed)): Starte eine weitere Prüfung, und wenn auch sie fehlschlägt, lege für das Backup ein neues Repository an.
+**Repository nach Zeitplan prüfen** führt `restic check` nach einem eigenen Zeitplan aus. Das geht schneller als ein Wiederherstellungstest, weil nichts wiederhergestellt wird. **Zurückzulesende Daten in Prozent** liest jedes Mal diesen Anteil der Daten vom Ziel, bei jeder Prüfung einen anderen Teil; 0 prüft nur die Struktur des Repositorys. Eine fehlgeschlagene Prüfung ist ein eigenes Ereignis ([`backup.check.failed`](/de/docs/reference/errors/#backup.check.failed)).
+
+## Schäden und Reparatur
+
+Auch auf der anderen Seite kann Speicher kaputtgehen: Ein Bit kippt, eine Datei wird abgeschnitten oder gelöscht. Die Box merkt es, wenn eine Prüfung, ein Wiederherstellungstest, eine Wiederherstellung oder ein Backup darauf trifft. Das Backup ist dann **Beschädigt**, die [Übersicht](/de/docs/admin/backup-overview/) nennt es unter **Braucht Aufmerksamkeit**, und jedes weitere Backup endet mit der Warnung [`backup.repository.damaged`](/de/docs/reference/errors/#backup.repository.damaged), denn neue Versionen bauen auf den Daten der alten auf.
+
+**Reparieren** heilt es, soweit das geht:
+
+1. Ist die Konfigurations- oder Schlüsseldatei des Repositorys beschädigt oder weg, legt die Box sie zurück. Nach dem ersten Backup behält sie eine Kopie von beiden; ohne sie könnte niemand das Repository öffnen, auch nicht mit dem Schlüssel.
+2. Sie liest das ganze Backup einmal vom Ziel, was bei einem großen dauert, und entfernt, was beschädigt ist.
+3. Sie sichert noch einmal. Die Box schickt die fehlenden Daten aus den Originalen, und das heilt auch die älteren Versionen, weil sich Versionen die Daten unveränderter Dateien teilen.
+
+Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lässt sich in den älteren Versionen nicht heilen. Die Reparatur endet dann mit der Warnung [`backup.repair.incomplete`](/de/docs/reference/errors/#backup.repair.incomplete): Die neueste Version ist in Ordnung, und die beschädigten älteren verschwinden mit der Aufbewahrung.
 
 ## Weitere Einstellungen
 
 - **Ordner des Repositorys**, bei einem neuen Backup: der Ordner unterhalb des Ordners des Ziels, der das Repository dieses Backups enthält; er folgt dem Namen, bis du ihn änderst. **Vorhandenes Repository verwenden** verbindet das Backup mit einem, das schon dort liegt.
 - **Prüfung**: wann das Repository geprüft wird und wie viel der Daten dabei zurückgelesen wird (siehe oben).
+- **Wiederherstellungstest**: wann das Backup zum Test wiederhergestellt wird und höchstens wie viel davon jedes Mal (siehe oben).
 - **Upload-Grenze in KiB/s** und **Download-Grenze in KiB/s**: begrenzen die Bandbreite, die restic zum Ziel nutzt; 0 für keine Grenze.
 - **Als überfällig melden nach Stunden**: wie lange das Backup ohne erfolgreichen Lauf bleiben darf, bevor es gemeldet wird. Leer heißt das Dreifache der Zeit zwischen zwei geplanten Läufen, mindestens zwei Tage.
 - **Ausnahmen**: ein restic-Muster pro Zeile, zum Beispiel `*.tmp` oder `**/cache`, bis zu 100.
@@ -130,6 +153,7 @@ Diese meldet die Box ihren Administratoren, auf dem Desktop und über die Kanäl
 - **Backup hat Dateien ausgelassen**: Ein Lauf endete mit Warnungen.
 - **Backup überfällig**: Kein erfolgreiches Backup innerhalb der Zeit bis überfällig.
 - **Prüfung eines Backups fehlgeschlagen**: Eine Prüfung ist fehlgeschlagen.
+- **Wiederherstellungstest fehlgeschlagen**: Eine Datei kam nicht so zurück, wie sie war, oder der Test konnte nicht zu Ende laufen.
 - **Host-Schlüssel eines Backup-Ziels geändert**: Der Server des Ziels hat mit einem anderen Host-Schlüssel geantwortet ([Backup-Ziele](/de/docs/admin/backup-targets/#wenn-sich-der-host-schlüssel-ändert)).
 
 ## Ein Box-Backup löschen

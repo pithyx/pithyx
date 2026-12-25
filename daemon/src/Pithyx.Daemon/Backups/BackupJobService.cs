@@ -45,6 +45,8 @@ public sealed partial class BackupJobService(
 {
     public const string RunKind = "backup.run";
     public const string CheckKind = "backup.check";
+    public const string TestKind = "backup.test";
+    public const string RepairKind = "backup.repair";
 
     public const string JobCreated = "backup.job.created";
     public const string JobDeleted = "backup.job.deleted";
@@ -52,6 +54,7 @@ public sealed partial class BackupJobService(
     public const string RunFailedCode = "backup.alert.runFailed";
     public const string RunWarningCode = "backup.alert.runWarning";
     public const string CheckFailedCode = "backup.alert.checkFailed";
+    public const string TestFailedCode = "backup.alert.testFailed";
     public const string OverdueCode = "backup.alert.overdue";
     public const string HostKeyChangedCode = "backup.alert.hostKeyChanged";
 
@@ -70,7 +73,9 @@ public sealed partial class BackupJobService(
             check_read_percent AS CheckReadPercent, upload_limit_kib AS UploadLimitKib, download_limit_kib AS DownloadLimitKib,
             overdue_hours AS OverdueHours, overdue_notified_at AS OverdueNotifiedAt, created_at AS CreatedAt,
             kind AS Kind, destination_share_id AS DestinationShareId, destination_folder AS DestinationFolder,
-            destination_dataset AS DestinationDataset, remote_paths AS RemotePaths, delete_removed AS DeleteRemoved, pull_owners AS PullOwners
+            destination_dataset AS DestinationDataset, remote_paths AS RemotePaths, delete_removed AS DeleteRemoved, pull_owners AS PullOwners,
+            test_schedule AS TestSchedule, test_limit_gib AS TestLimitGib, test_position AS TestPosition, damage AS Damage,
+            repository_files AS RepositoryFiles
         FROM backup_jobs
         """;
 
@@ -79,7 +84,7 @@ public sealed partial class BackupJobService(
         SELECT id AS Id, job_id AS JobId, kind AS Kind, trigger AS Trigger, board_job_id AS BoardJobId, state AS State,
             started_at AS StartedAt, finished_at AS FinishedAt, files AS Files, bytes AS Bytes, added_bytes AS AddedBytes,
             repository_bytes AS RepositoryBytes, snapshot AS Snapshot, warnings AS Warnings, error_code AS ErrorCode, error_params AS ErrorParams,
-            unreadable AS Unreadable
+            unreadable AS Unreadable, compared AS Compared, left_out AS LeftOut
         FROM backup_runs
         """;
 
@@ -192,10 +197,10 @@ public sealed partial class BackupJobService(
                     """
                     INSERT INTO backup_jobs (name, kind, target_id, repository, repository_key, sources, excludes, schedule, enabled,
                         keep_last, keep_hourly, keep_daily, keep_weekly, keep_monthly, keep_yearly, check_schedule, check_read_percent,
-                        upload_limit_kib, download_limit_kib, overdue_hours, created_at, updated_at)
+                        upload_limit_kib, download_limit_kib, overdue_hours, created_at, updated_at, test_schedule, test_limit_gib)
                     VALUES (@Name, 'versioned', @targetId, @repository, @key, @sources, @excludes, @Schedule, @Enabled,
                         @keepLast, @keepHourly, @keepDaily, @keepWeekly, @keepMonthly, @keepYearly, @CheckSchedule, @CheckReadPercent,
-                        @UploadLimitKib, @DownloadLimitKib, @OverdueHours, @now, @now)
+                        @UploadLimitKib, @DownloadLimitKib, @OverdueHours, @now, @now, @TestSchedule, @TestLimitGib)
                     RETURNING id
                     """,
                     Parameters(settings, new { targetId = request.TargetId, repository, key, now }),
@@ -236,7 +241,7 @@ public sealed partial class BackupJobService(
                     keep_last = @keepLast, keep_hourly = @keepHourly, keep_daily = @keepDaily, keep_weekly = @keepWeekly,
                     keep_monthly = @keepMonthly, keep_yearly = @keepYearly, check_schedule = @CheckSchedule,
                     check_read_percent = @CheckReadPercent, upload_limit_kib = @UploadLimitKib, download_limit_kib = @DownloadLimitKib,
-                    overdue_hours = @OverdueHours, updated_at = @now
+                    overdue_hours = @OverdueHours, test_schedule = @TestSchedule, test_limit_gib = @TestLimitGib, updated_at = @now
                 WHERE id = @id
                 """,
                 Parameters(settings, new { id, now = SessionService.Format(time.GetUtcNow()) }),
@@ -385,9 +390,9 @@ public sealed partial class BackupJobService(
         {
             row = await RowAsync(connection, id, cancellationToken);
         }
-        if (kind == BackupRunKind.Check && row.Kind != VersionedKind)
+        if (kind != BackupRunKind.Backup && row.Kind != VersionedKind && !(kind == BackupRunKind.Check && row.Kind == MirrorKind))
         {
-            throw Unsupported(row.Kind == MirrorKind ? "mirror" : "check");
+            throw Unsupported(row.Kind == MirrorKind ? "mirror" : Text(kind));
         }
         if (!_active.TryAdd(id, 0))
         {
@@ -403,7 +408,13 @@ public sealed partial class BackupJobService(
             await browser.CloseAsync(id);
             return await jobs.StartAsync(
                 JobService.Box,
-                kind == BackupRunKind.Backup ? RunKind : CheckKind,
+                kind switch
+                {
+                    BackupRunKind.Backup => RunKind,
+                    BackupRunKind.Check => CheckKind,
+                    BackupRunKind.Test => TestKind,
+                    _ => RepairKind,
+                },
                 new { jobId = id, name = row.Name },
                 context => WorkAsync(id, kind, trigger, context),
                 cancellationToken,
@@ -431,12 +442,12 @@ public sealed partial class BackupJobService(
         await SweepCachesAsync(connection, cancellationToken);
     }
 
-    /// <summary>The enabled jobs' schedules, for the scheduler; server backups have no check schedule.</summary>
-    public async Task<IReadOnlyList<(long Id, string Schedule, string? CheckSchedule)>> SchedulesAsync(CancellationToken cancellationToken)
+    /// <summary>The enabled jobs' schedules, for the scheduler; server backups have no check schedule, only versioned ones a test.</summary>
+    public async Task<IReadOnlyList<(long Id, string Schedule, string? CheckSchedule, string? TestSchedule)>> SchedulesAsync(CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
-        return [.. await connection.QueryAsync<(long, string, string?)>(new CommandDefinition(
-            "SELECT id, schedule, check_schedule FROM backup_jobs WHERE enabled = 1", cancellationToken: cancellationToken))];
+        return [.. await connection.QueryAsync<(long, string, string?, string?)>(new CommandDefinition(
+            "SELECT id, schedule, check_schedule, test_schedule FROM backup_jobs WHERE enabled = 1", cancellationToken: cancellationToken))];
     }
 
     /// <summary>
@@ -514,10 +525,15 @@ public sealed partial class BackupJobService(
         PithyxException? error = null;
         try
         {
-            (state, error) = kind != BackupRunKind.Backup ? await CheckAsync(row, report, context.Cancellation)
-                : row.Kind == PullKind ? await PullAsync(row, report, context)
-                : row.Kind == MirrorKind ? await MirrorAsync(row, report, context)
-                : await BackupAsync(row, report, context);
+            (state, error) = kind switch
+            {
+                BackupRunKind.Test => await TestAsync(row, report, context),
+                BackupRunKind.Repair => await RepairAsync(row, report, context),
+                _ when row.Kind == MirrorKind => await MirrorAsync(row, report, context, byContent: kind == BackupRunKind.Check),
+                BackupRunKind.Check => await CheckAsync(row, report, context.Cancellation),
+                _ when row.Kind == PullKind => await PullAsync(row, report, context),
+                _ => await BackupAsync(row, report, context),
+            };
         }
         catch (OperationCanceledException) when (context.Cancellation.IsCancellationRequested)
         {
@@ -547,7 +563,7 @@ public sealed partial class BackupJobService(
         context.SetResult(new { runId, state = Text(state) });
     }
 
-    private async Task<(BackupRunState State, PithyxException? Error)> BackupAsync(JobRow row, ResticReport report, JobContext context)
+    private async Task<(BackupRunState State, PithyxException? Error)> BackupAsync(JobRow row, ResticReport report, JobContext context, bool repairing = false)
     {
         var settings = Settings(row);
         var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
@@ -582,8 +598,14 @@ public sealed partial class BackupJobService(
             {
                 LogUnreadable(row.Id, report.Warnings, string.Join(", ", report.WarningItems.Take(20).Select(item => item.Item)));
             }
-            var state = result.ExitCode == ResticCommands.Incomplete ? BackupRunState.Warning : BackupRunState.Succeeded;
+            // restic ends as incomplete also for files it only had to send again.
+            var state = result.ExitCode == ResticCommands.Incomplete && (report.Healed == 0 || report.Warnings > 0) ? BackupRunState.Warning : BackupRunState.Succeeded;
             PithyxException? warning = null;
+            if (!repairing && Damage(row) is { OnlyOlder: false })
+            {
+                // The new version uses blocks of the ones before, so it is damaged as well.
+                (state, warning) = (BackupRunState.Warning, new PithyxException(ErrorCodes.BackupRepositoryDamaged));
+            }
             IReadOnlyDictionary<string, IReadOnlyList<BackupKeepReason>>? keep = new Dictionary<string, IReadOnlyList<BackupKeepReason>>();
             if (await restic.ForgetAsync(location, settings.Retention, context.Cancellation) is { } forget)
             {
@@ -597,6 +619,7 @@ public sealed partial class BackupJobService(
             report.RepositoryBytes = await restic.StatsAsync(location, context.Cancellation);
             await SyncVersionsAsync(row, location, keep, report.Snapshot, sources, context.Cancellation);
             await IndexNamesAsync(row, location, context.Cancellation);
+            await KeepRepositoryFilesAsync(row, location, context.Cancellation);
             await targets.MeasureSpaceAsync(row.TargetId, context.Cancellation);
             return (state, warning);
         }
@@ -623,11 +646,15 @@ public sealed partial class BackupJobService(
         if (result.ExitCode == 0)
         {
             await targets.RecordConnectionAsync(row.TargetId, CancellationToken.None);
+            if (row.CheckReadPercent == 100)
+            {
+                await ClearDamageAsync(row.Id);
+            }
             return (BackupRunState.Succeeded, null);
         }
         LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
         var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath);
-        return (BackupRunState.Failed, failure is null || failure.Code == ErrorCodes.BackupRunFailed ? new PithyxException(ErrorCodes.BackupCheckFailed) : failure);
+        return (BackupRunState.Failed, failure is null || failure.Code is ErrorCodes.BackupRunFailed or ErrorCodes.BackupRepositoryDamaged ? new PithyxException(ErrorCodes.BackupCheckFailed) : failure);
     }
 
     private async Task FinishAsync(JobRow row, long runId, BackupRunKind kind, BackupRunState state, PithyxException? error, ResticReport report)
@@ -637,7 +664,7 @@ public sealed partial class BackupJobService(
             await connection.ExecuteAsync(
                 """
                 UPDATE backup_runs SET state = @state, finished_at = @now, files = @Files, bytes = @Bytes, added_bytes = @AddedBytes,
-                    repository_bytes = @RepositoryBytes, snapshot = @Snapshot, warnings = @Warnings, error_code = @code, error_params = @parameters, unreadable = @unreadable
+                    repository_bytes = @RepositoryBytes, snapshot = @Snapshot, warnings = @Warnings, error_code = @code, error_params = @parameters, unreadable = @unreadable, compared = @Compared, left_out = @LeftOut
                 WHERE id = @runId
                 """,
                 new
@@ -653,9 +680,12 @@ public sealed partial class BackupJobService(
                     report.Warnings,
                     code = error?.Code,
                     parameters = error is null ? null : BackupSsh.Params(error),
-                    unreadable = report.WarningItems.Count == 0
+                    report.Compared,
+                    report.LeftOut,
+                    // What a check found has no file; its error says it.
+                    unreadable = report.WarningItems.All(item => item.Item.Length == 0)
                         ? null
-                        : JsonSerializer.Serialize(report.WarningItems.Select(item => new BackupUnreadable(item.Item, item.Reason)), _json),
+                        : JsonSerializer.Serialize(report.WarningItems.Where(item => item.Item.Length > 0).Select(item => new BackupUnreadable(item.Item, item.Reason)), _json),
                 });
         }
         LogRunFinished(row.Id, runId, state, error?.Code);
@@ -663,9 +693,18 @@ public sealed partial class BackupJobService(
         {
             await NoteConnectionFailureAsync(row.TargetId, error, CancellationToken.None);
         }
+        if (state == BackupRunState.Failed && error?.Code is ErrorCodes.BackupRepositoryDamaged or ErrorCodes.BackupCheckFailed)
+        {
+            await NoteDamageAsync(row.Id);
+        }
         var code = state switch
         {
-            BackupRunState.Failed => kind == BackupRunKind.Backup ? RunFailedCode : CheckFailedCode,
+            BackupRunState.Failed => kind switch
+            {
+                BackupRunKind.Check => CheckFailedCode,
+                BackupRunKind.Test => TestFailedCode,
+                _ => RunFailedCode,
+            },
             BackupRunState.Warning => RunWarningCode,
             _ => null,
         };
@@ -961,7 +1000,7 @@ public sealed partial class BackupJobService(
     private static async Task<DateTimeOffset?> LastSuccessAsync(SqliteConnection connection, long id, CancellationToken cancellationToken)
     {
         var at = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
-            "SELECT max(finished_at) FROM backup_runs WHERE job_id = @id AND kind = 'backup' AND state IN ('succeeded', 'warning')",
+            "SELECT max(finished_at) FROM backup_runs WHERE job_id = @id AND kind IN ('backup', 'repair') AND state IN ('succeeded', 'warning')",
             new { id },
             cancellationToken: cancellationToken));
         return at is null ? null : SessionService.Parse(at);
@@ -972,14 +1011,21 @@ public sealed partial class BackupJobService(
         var now = time.GetUtcNow();
         var settings = Settings(row);
         var lastRun = await connection.QuerySingleOrDefaultAsync<RunRow>(new CommandDefinition(
-            SelectRun + " WHERE job_id = @id AND kind = 'backup' ORDER BY id DESC LIMIT 1", new { id = row.Id }, cancellationToken: cancellationToken));
+            SelectRun + " WHERE job_id = @id AND kind IN ('backup', 'repair') ORDER BY id DESC LIMIT 1", new { id = row.Id }, cancellationToken: cancellationToken));
+        // What a check or test found before a repair healed it is no longer so.
+        var repaired = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+            "SELECT coalesce(max(id), 0) FROM backup_runs WHERE job_id = @id AND kind = 'repair' AND state = 'succeeded'",
+            new { id = row.Id },
+            cancellationToken: cancellationToken));
         var lastCheck = await connection.QuerySingleOrDefaultAsync<RunRow>(new CommandDefinition(
-            SelectRun + " WHERE job_id = @id AND kind = 'check' ORDER BY id DESC LIMIT 1", new { id = row.Id }, cancellationToken: cancellationToken));
+            SelectRun + " WHERE job_id = @id AND kind = 'check' AND id > @repaired ORDER BY id DESC LIMIT 1", new { id = row.Id, repaired }, cancellationToken: cancellationToken));
+        var lastTest = await connection.QuerySingleOrDefaultAsync<RunRow>(new CommandDefinition(
+            SelectRun + " WHERE job_id = @id AND kind = 'test' AND id > @repaired ORDER BY id DESC LIMIT 1", new { id = row.Id, repaired }, cancellationToken: cancellationToken));
         var lastSuccess = await LastSuccessAsync(connection, row.Id, cancellationToken);
         var since = lastSuccess ?? SessionService.Parse(row.CreatedAt);
         var overdue = settings.Enabled && now - since > BackupJobRules.OverdueLimit(settings.Schedule, settings.OverdueHours, now, TimeZoneInfo.Local);
         var protectedBytes = await connection.ExecuteScalarAsync<long?>(new CommandDefinition(
-            "SELECT bytes FROM backup_runs WHERE job_id = @id AND kind = 'backup' AND state IN ('succeeded', 'warning') ORDER BY id DESC LIMIT 1",
+            "SELECT bytes FROM backup_runs WHERE job_id = @id AND kind IN ('backup', 'repair') AND state IN ('succeeded', 'warning') ORDER BY id DESC LIMIT 1",
             new { id = row.Id },
             cancellationToken: cancellationToken));
         var repositoryBytes = await connection.ExecuteScalarAsync<long?>(new CommandDefinition(
@@ -1003,8 +1049,13 @@ public sealed partial class BackupJobService(
             repositoryBytes,
             PullSettings(row),
             row.DestinationDataset,
-            MirrorSettings(row));
+            MirrorSettings(row),
+            settings.Enabled && settings.TestSchedule is not null ? CronSchedule.Parse(settings.TestSchedule).Next(now, TimeZoneInfo.Local) : null,
+            lastTest is null ? null : View(lastTest),
+            Damage(row));
     }
+
+    private static BackupDamage? Damage(JobRow row) => row.Damage is null ? null : JsonSerializer.Deserialize<BackupDamage>(row.Damage, _json);
 
     private static BackupJobSettings Settings(JobRow row) => new(
         row.Name,
@@ -1017,7 +1068,9 @@ public sealed partial class BackupJobService(
         (int)row.CheckReadPercent,
         (int)row.UploadLimitKib,
         (int)row.DownloadLimitKib,
-        (int?)row.OverdueHours);
+        (int?)row.OverdueHours,
+        row.TestSchedule,
+        (int)row.TestLimitGib);
 
     private static DynamicParameters Parameters(BackupJobSettings settings, object extra)
     {
@@ -1040,6 +1093,8 @@ public sealed partial class BackupJobService(
             settings.UploadLimitKib,
             settings.DownloadLimitKib,
             settings.OverdueHours,
+            settings.TestSchedule,
+            settings.TestLimitGib,
         });
         return parameters;
     }
@@ -1061,7 +1116,9 @@ public sealed partial class BackupJobService(
         (int)row.Warnings,
         row.ErrorCode,
         row.ErrorParams is null ? null : JsonSerializer.Deserialize<JsonElement>(row.ErrorParams),
-        row.Unreadable is null ? [] : JsonSerializer.Deserialize<List<BackupUnreadable>>(row.Unreadable, _json) ?? []);
+        row.Unreadable is null ? [] : JsonSerializer.Deserialize<List<BackupUnreadable>>(row.Unreadable, _json) ?? [],
+        row.Compared,
+        row.LeftOut);
 
     private static string Text<T>(T value) where T : struct, Enum => value.ToString().ToLowerInvariant();
 
@@ -1096,6 +1153,11 @@ public sealed partial class BackupJobService(
         public string? RemotePaths { get; init; }
         public long? DeleteRemoved { get; init; }
         public string? PullOwners { get; init; }
+        public string? TestSchedule { get; init; }
+        public long TestLimitGib { get; init; }
+        public string? TestPosition { get; init; }
+        public string? Damage { get; init; }
+        public string? RepositoryFiles { get; init; }
     }
 
     private sealed class DayRow
@@ -1127,6 +1189,8 @@ public sealed partial class BackupJobService(
         public string? ErrorCode { get; init; }
         public string? ErrorParams { get; init; }
         public string? Unreadable { get; init; }
+        public long? Compared { get; init; }
+        public long LeftOut { get; init; }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Backup job {JobId} added with repository {Repository} (existing: {Existing})")]

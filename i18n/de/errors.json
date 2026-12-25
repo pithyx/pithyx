@@ -169,23 +169,24 @@
       "closed": "Das Durchsuchen dieses Backups wurde beendet. Öffne die Version erneut."
     },
     "check": {
-      "failed": "Die Prüfung hat Fehler im Repository gefunden. Starte eine weitere Prüfung; schlägt auch sie fehl, leg für dieses Backup ein neues Repository an."
+      "failed": "Die Prüfung hat Schäden im Backup auf dem Ziel gefunden. Repariere das Backup."
     },
     "job": {
       "busy": "Das Backup {name} läuft gerade. Warte, bis es fertig ist, oder brich es ab.",
-      "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
+      "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} testSchedule {Wiederherstellungstest} testLimitGib {Grenze eines Wiederherstellungstests} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
       "name_taken": "Ein anderes Backup heißt schon {name}.",
       "not_found": "Dieses Backup gibt es nicht mehr.",
-      "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keine Prüfung.} other {Diese Art von Backup hat das nicht.}}"
+      "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keinen Wiederherstellungstest.} other {Diese Art von Backup hat das nicht.}}"
     },
     "repository": {
       "exists": "In {path} liegt schon ein Repository. Um es zu nutzen, verbinde es mit seinem Schlüssel, statt ein neues anzulegen.",
       "locked": "Ein anderes Programm nutzt das Repository gerade. Versuch es später noch einmal.",
       "not_found": "In {path} gibt es kein Repository.",
-      "wrong_key": "Der Schlüssel öffnet dieses Repository nicht."
+      "wrong_key": "Der Schlüssel öffnet dieses Repository nicht.",
+      "damaged": "Das Backup ist auf dem Ziel beschädigt, beim Wiederherstellen könnten Dateien fehlen. Repariere es in der App Backup."
     },
     "restore": {
-      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
+      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} damaged {{count, plural, one {# Datei ist} other {# Dateien sind}} im Backup beschädigt: {files}. Was lesbar war, liegt mit (damaged) im Namen neben den anderen, keine heile Datei wurde ersetzt; der Rest ist an seinem Platz. Repariere das Backup oder nimm eine ältere Version} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
     },
     "run": {
       "failed": "Das Backup ist fehlgeschlagen ({reason, select, timeout {es hat zu lange gedauert} output {die Antwort von restic war nicht lesbar} mount {es ließ sich nicht zum Durchsuchen öffnen} rsync {rsync endete mit Code {exitCode}} other {restic endete mit Code {exitCode}}}). Details stehen im Log Center."
@@ -204,6 +205,15 @@
     "server": {
       "rsync_missing": "Auf dem Server fehlt rsync oder rrsync für die Zeile in seiner authorized_keys. Installiere dort das Paket rsync.",
       "refused": "Die Box hat sich angemeldet, aber der Server gibt {path} nicht heraus: Der Ordner fehlt, liegt außerhalb des Ordners, den der Schlüssel lesen darf, oder darf nicht gelesen werden. Die Meldung des Servers steht im Log Center."
+    },
+    "test": {
+      "failed": "{count, plural, one {# Datei kam nicht so aus dem Backup zurück, wie sie war} other {# Dateien kamen nicht so aus dem Backup zurück, wie sie waren}}: {files}{count, plural, =1 {} =2 {} =3 {} other { und weitere}}."
+    },
+    "repair": {
+      "incomplete": "Die neueste Version ist wieder in Ordnung. {count, plural, one {# Stelle} other {# Stellen}} in älteren Versionen ließen sich nicht heilen, weil sich ihre Dateien auf der Box seitdem geändert haben."
+    },
+    "mirror": {
+      "repaired": "{count, plural, one {# Datei war} other {# Dateien waren}} auf dem Ziel beschädigt. Die Box hat sie neu kopiert, die Kopie ist jetzt in Ordnung. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt."
     }
   },
   "desktop": {

@@ -43,6 +43,8 @@ Selecting a day shows below the calendar how many backups ran and how many runs 
 - A backup whose last run failed or was interrupted, with its error and **Back up now**.
 - A backup that is overdue, with when it last succeeded and **Back up now**.
 - A backup whose last run had warnings, with the number of files it could not read and **Show**, which opens Activity.
+- A backup that is damaged on its target, with **Repair** ([Damage and repair](/docs/admin/backup-jobs/#damage-and-repair)).
+- A backup whose last restore test failed, with **Test restore**.
 - A backup whose last integrity check failed, with **Check now**.
 
 When nothing needs attention, the panel says so.

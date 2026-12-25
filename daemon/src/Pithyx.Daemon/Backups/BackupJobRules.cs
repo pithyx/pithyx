@@ -14,6 +14,7 @@ public static class BackupJobRules
     public const int MaxKeep = 10_000;
     public const int MaxLimitKib = 100_000_000;
     public const int MaxOverdueHours = 24 * 366;
+    public const int MaxTestLimitGib = 1_000_000;
     public const int MaxRepositoryLength = 200;
     public const int MaxKeyLength = 1024;
 
@@ -35,6 +36,7 @@ public static class BackupJobRules
         {
             throw Invalid("checkSchedule");
         }
+        CheckNoTest(settings);
         if (settings.UploadLimitKib != 0)
         {
             throw Invalid("uploadLimitKib");
@@ -42,7 +44,7 @@ public static class BackupJobRules
         return Check(settings, pull: true);
     }
 
-    /// <summary>The settings of a mirror: as a versioned backup's, without retention (it keeps no versions), check schedule and download limit.</summary>
+    /// <summary>The settings of a mirror: as a versioned backup's, without retention (it keeps no versions), a share to read back, restore tests and a download limit.</summary>
     public static BackupJobSettings CheckMirror(BackupJobSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -50,15 +52,25 @@ public static class BackupJobRules
         {
             throw Invalid("retention");
         }
-        if (!string.IsNullOrWhiteSpace(settings.CheckSchedule) || settings.CheckReadPercent != 0)
+        if (settings.CheckReadPercent != 0)
         {
-            throw Invalid("checkSchedule");
+            throw Invalid("checkReadPercent");
         }
+        CheckNoTest(settings);
         if (settings.DownloadLimitKib != 0)
         {
             throw Invalid("downloadLimitKib");
         }
         return Check(settings, pull: false);
+    }
+
+    /// <summary>Only a versioned backup has restore tests: the files of the others are plain files.</summary>
+    private static void CheckNoTest(BackupJobSettings settings)
+    {
+        if (!string.IsNullOrWhiteSpace(settings.TestSchedule) || settings.TestLimitGib != 0)
+        {
+            throw Invalid("testSchedule");
+        }
     }
 
     /// <summary>
@@ -134,6 +146,11 @@ public static class BackupJobRules
         {
             throw Invalid("checkReadPercent");
         }
+        var testSchedule = string.IsNullOrWhiteSpace(settings.TestSchedule) ? null : CheckCron(settings.TestSchedule, "testSchedule");
+        if (settings.TestLimitGib is < 0 or > MaxTestLimitGib)
+        {
+            throw Invalid("testLimitGib");
+        }
         if (settings.UploadLimitKib is < 0 or > MaxLimitKib)
         {
             throw Invalid("uploadLimitKib");
@@ -153,6 +170,7 @@ public static class BackupJobRules
             Schedule = schedule,
             Excludes = excludes,
             CheckSchedule = checkSchedule,
+            TestSchedule = testSchedule,
         };
     }
 

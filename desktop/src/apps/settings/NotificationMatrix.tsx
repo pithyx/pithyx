@@ -51,6 +51,7 @@ export const EVENT_CODES = [
   'backup.alert.runWarning',
   'backup.alert.overdue',
   'backup.alert.checkFailed',
+  'backup.alert.testFailed',
   'backup.alert.hostKeyChanged',
   'jobs.job.succeeded',
   'jobs.job.failed',

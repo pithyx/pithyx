@@ -733,6 +733,29 @@
   margin: 0;
 }
 
+.tested {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.tested svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-success);
+}
+
+.damage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-surface);
+}
+
 .allFine {
   display: flex;
   align-items: center;

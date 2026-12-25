@@ -30,6 +30,9 @@ public sealed partial class BackupSsh(ICommandRunner commands)
 
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(60);
 
+    private const int MaxRepositoryFiles = 20;
+    private const int MaxRepositoryFileSize = 64 * 1024;
+
     /// <summary>Makes an Ed25519 key; returns the private key in OpenSSH format and the public line.</summary>
     public async Task<(string PrivateKey, string PublicKey)> KeygenAsync(string comment, CancellationToken cancellationToken)
     {
@@ -129,6 +132,76 @@ public sealed partial class BackupSsh(ICommandRunner commands)
                 new CommandRequest("env", [.. CleanEnvironment(), "sftp", .. Options(folder, endpoint), "-b", "-", Alias], ProbeTimeout, StandardInput: script),
                 cancellationToken);
             return result.ExitCode == 0 ? ParseSpace(result.StandardOutput) : null;
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The config and key files of a restic repository by their path in it; empty when they cannot be read.</summary>
+    public async Task<IReadOnlyDictionary<string, byte[]>> GetRepositoryFilesAsync(SshEndpoint endpoint, string repository, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        using var folder = new KeyFolder();
+        var local = Path.Combine(folder.Path, "files");
+        Directory.CreateDirectory(Path.Combine(local, "keys"));
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        if (await BatchAsync(folder, endpoint, $"get \"{repository}/config\" \"{local}/config\"\nget \"{repository}/keys/*\" \"{local}/keys/\"\n", cancellationToken) is not { ExitCode: 0 })
+        {
+            return files;
+        }
+        foreach (var path in Directory.EnumerateFiles(local, "*", SearchOption.AllDirectories).Take(MaxRepositoryFiles))
+        {
+            if (new FileInfo(path).Length <= MaxRepositoryFileSize)
+            {
+                files[Path.GetRelativePath(local, path)] = await File.ReadAllBytesAsync(path, cancellationToken);
+            }
+        }
+        return files;
+    }
+
+    /// <summary>Writes files into a folder on the server, over what is there. Throws the connection's error or <see cref="ErrorCodes.BackupTargetNotWritable"/>.</summary>
+    public async Task PutFilesAsync(SshEndpoint endpoint, string path, IReadOnlyDictionary<string, byte[]> files, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(files);
+        using var folder = new KeyFolder();
+        var script = new System.Text.StringBuilder();
+        var number = 0;
+        foreach (var (name, content) in files)
+        {
+            var local = Path.Combine(folder.Path, "put" + (number++).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            await File.WriteAllBytesAsync(local, content, cancellationToken);
+            // restic makes its files read-only, and a folder may be gone with them.
+            script.Append(System.Globalization.CultureInfo.InvariantCulture, $"-mkdir \"{path}/{Path.GetDirectoryName(name)}\"\n-chmod 600 \"{path}/{name}\"\nput \"{local}\" \"{path}/{name}\"\n");
+        }
+        var result = await BatchAsync(folder, endpoint, script.ToString(), cancellationToken) ?? throw Unreachable("timeout");
+        if (result.ExitCode != 0)
+        {
+            throw ConnectionFailure(result.StandardError) ?? new PithyxException(ErrorCodes.BackupTargetNotWritable, new Dictionary<string, object?> { ["path"] = path, ["reason"] = "write" });
+        }
+    }
+
+    /// <summary>Moves the file of a version whose id starts with <paramref name="id"/> to <c>damaged-&lt;id&gt;</c> beside restic's folders; false when that failed.</summary>
+    public async Task<bool> MoveVersionAwayAsync(SshEndpoint endpoint, string repository, string id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        using var folder = new KeyFolder();
+        var listing = await BatchAsync(folder, endpoint, $"ls -1 \"{repository}/snapshots\"\n", cancellationToken);
+        var name = listing?.StandardOutput.Split('\n').Select(line => line.Trim()).Where(line => !line.StartsWith("sftp>", StringComparison.Ordinal))
+            .Select(line => line[(line.LastIndexOf('/') + 1)..]).FirstOrDefault(line => line.StartsWith(id, StringComparison.Ordinal) && line.All(char.IsAsciiHexDigit));
+        return name is not null
+            && await BatchAsync(folder, endpoint, $"rename \"{repository}/snapshots/{name}\" \"{repository}/damaged-{name}\"\n", cancellationToken) is { ExitCode: 0 };
+    }
+
+    private async Task<CommandResult?> BatchAsync(KeyFolder folder, SshEndpoint endpoint, string script, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await commands.RunAsync(
+                new CommandRequest("env", [.. CleanEnvironment(), "sftp", .. Options(folder, endpoint), "-b", "-", Alias], ProbeTimeout, StandardInput: script),
+                cancellationToken);
         }
         catch (TimeoutException)
         {

@@ -185,15 +185,35 @@ public static partial class ZfsPlans
     /// </summary>
     public static CommandRequest CreateBackupCacheDataset(string pool)
     {
-        if (!DatasetName().IsMatch(pool))
-        {
-            throw new ArgumentException($"Not a pool name: {pool}.", nameof(pool));
-        }
+        RequirePoolName(pool);
         return new("zfs",
         [
             "create", "-p", "-o", $"mountpoint=/{pool}/.pithyx/backup-cache", "-o", "compression=off", "-o", "atime=off",
             "-o", "com.sun:auto-snapshot=false", $"{pool}/pithyx/backup-cache",
         ]);
+    }
+
+    /// <summary>
+    /// Where restore tests (D432) put the portion they compare, mounted at <c>/&lt;pool&gt;/.pithyx/backup-test</c>:
+    /// compressed, so a file with holes takes only its data, with ACLs like a shared folder, never snapshotted.
+    /// </summary>
+    public static CommandRequest CreateBackupTestDataset(string pool)
+    {
+        RequirePoolName(pool);
+        return new("zfs",
+        [
+            "create", "-p", "-o", $"mountpoint=/{pool}/.pithyx/backup-test", "-o", "compression=lz4", "-o", "atime=off",
+            "-o", "acltype=posixacl", "-o", "xattr=sa", "-o", "setuid=off", "-o", "devices=off", "-o", "exec=off",
+            "-o", "com.sun:auto-snapshot=false", $"{pool}/pithyx/backup-test",
+        ]);
+    }
+
+    private static void RequirePoolName(string pool)
+    {
+        if (!DatasetName().IsMatch(pool))
+        {
+            throw new ArgumentException($"Not a pool name: {pool}.", nameof(pool));
+        }
     }
 
     /// <summary>The cache dataset for a pool set up before it existed (<see cref="Files.Thumbnails.ThumbnailCacheProvisioner"/>).</summary>

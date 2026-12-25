@@ -61,9 +61,9 @@ public sealed partial class BackupJobService
                 id = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
                     """
                     INSERT INTO backup_jobs (name, kind, target_id, repository, repository_key, sources, excludes, schedule, enabled,
-                        upload_limit_kib, overdue_hours, created_at, updated_at, delete_removed)
+                        upload_limit_kib, overdue_hours, created_at, updated_at, delete_removed, check_schedule)
                     VALUES (@Name, 'mirror', @targetId, @folder, '', @sources, @excludes, @Schedule, @Enabled,
-                        @UploadLimitKib, @OverdueHours, @now, @now, @delete)
+                        @UploadLimitKib, @OverdueHours, @now, @now, @delete, @CheckSchedule)
                     RETURNING id
                     """,
                     Parameters(settings, new { targetId = request.TargetId, folder, now, delete = mirror.Delete ? 1 : 0 }),
@@ -103,7 +103,7 @@ public sealed partial class BackupJobService
             await connection.ExecuteAsync(new CommandDefinition(
                 """
                 UPDATE backup_jobs SET name = @Name, sources = @sources, excludes = @excludes, schedule = @Schedule, enabled = @Enabled,
-                    upload_limit_kib = @UploadLimitKib, overdue_hours = @OverdueHours, delete_removed = @delete, updated_at = @now
+                    upload_limit_kib = @UploadLimitKib, overdue_hours = @OverdueHours, delete_removed = @delete, check_schedule = @CheckSchedule, updated_at = @now
                 WHERE id = @id
                 """,
                 Parameters(settings, new { id, now = SessionService.Format(time.GetUtcNow()), delete = mirror.Delete ? 1 : 0 }),
@@ -148,8 +148,8 @@ public sealed partial class BackupJobService
             : new PithyxException(ErrorCodes.BackupTargetRsyncMissing);
     }
 
-    /// <summary>One mirror run: snapshots of the sources, each shared folder bound at its name, rsync to the target.</summary>
-    private async Task<(BackupRunState State, PithyxException? Error)> MirrorAsync(JobRow row, ResticReport report, JobContext context)
+    /// <summary>One mirror run: snapshots of the sources, each shared folder bound at its name, rsync to the target. A check compares by content instead of size and time, so it finds a copy that was damaged there and sends it again.</summary>
+    private async Task<(BackupRunState State, PithyxException? Error)> MirrorAsync(JobRow row, ResticReport report, JobContext context, bool byContent)
     {
         var settings = Settings(row);
         var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
@@ -170,7 +170,7 @@ public sealed partial class BackupJobService
                     view.AddRange([root, name]);
                 }
                 view.AddRange(["--", "env"]);
-                view.AddRange(BackupRsync.MirrorArguments(BackupRsync.Shell(folder, endpoint), items, remote, row.DeleteRemoved == 1, settings.Excludes ?? [], settings.UploadLimitKib));
+                view.AddRange(BackupRsync.MirrorArguments(BackupRsync.Shell(folder, endpoint), items, remote, row.DeleteRemoved == 1, settings.Excludes ?? [], settings.UploadLimitKib, byContent));
                 result = await commands.RunAsync(
                     new CommandRequest("unshare", ResticCommands.InNamespace(mounts, view), BackupRestic.BackupTimeout, OutputLine: line =>
                     {
@@ -206,6 +206,13 @@ public sealed partial class BackupJobService
             report.AddedBytes = rsync.Transferred;
             report.RepositoryBytes = rsync.Bytes;
             await targets.MeasureSpaceAsync(row.TargetId, context.Cancellation);
+            if (rsync.DamagedCount > 0)
+            {
+                LogMirrorRepaired(row.Id, rsync.DamagedCount, string.Join(", ", rsync.Damaged.Take(20)));
+                report.Warnings += rsync.DamagedCount;
+                report.WarningItems.AddRange(rsync.Damaged.Select(item => new ResticUnreadable(BackupRsync.MirrorItem(item), "repaired") { Damaged = true }));
+                return (BackupRunState.Warning, new PithyxException(ErrorCodes.BackupMirrorRepaired, new Dictionary<string, object?> { ["count"] = rsync.DamagedCount }));
+            }
             var state = result.ExitCode is BackupRsync.Partial or BackupRsync.Vanished || rsync.UnreadableCount > 0 ? BackupRunState.Warning : BackupRunState.Succeeded;
             return (state, null);
         }
@@ -226,6 +233,9 @@ public sealed partial class BackupJobService
         MirrorKind => BackupJobKind.Mirror,
         _ => BackupJobKind.Versioned,
     };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Check of mirror {JobId}: {Count} files were damaged on the target and were copied again: {Items}")]
+    private partial void LogMirrorRepaired(long jobId, int count, string items);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Mirror {JobId} added into {Folder}")]
     private partial void LogMirrorCreated(long jobId, string folder);

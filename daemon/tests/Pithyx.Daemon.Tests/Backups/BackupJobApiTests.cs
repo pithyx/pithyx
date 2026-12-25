@@ -39,6 +39,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string _versions = "[]";
     private string _forget = "";
     private int _locked;
+    private string _restoreErrors = "";
+    private readonly Queue<CommandResult> _checks = [];
     private string _list = "";
     private string _diff = "";
     private string _tag = "";
@@ -48,11 +50,13 @@ public sealed class BackupJobApiTests : IAsyncLifetime
 
     private string SharePath => Path.Combine(_root, "media");
     private string CacheRoot => Path.Combine(_root, "cache");
+    private string TestRoot => Path.Combine(_root, "test");
 
     public async ValueTask InitializeAsync()
     {
         Directory.CreateDirectory(Path.Combine(SharePath, "Photos"));
         Directory.CreateDirectory(CacheRoot);
+        Directory.CreateDirectory(TestRoot);
         _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
         _commands.Handler = Answer;
         _commands.Running = Serve;
@@ -446,6 +450,159 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.NotEqual(JsonValueKind.Null, run.GetProperty("finishedAt").ValueKind);
     }
 
+    /// <summary>A job on Media/Photos with one version that holds a.txt and sub/b.txt; on the box b.txt changed since.</summary>
+    private async Task<long> CreateTestedJobAsync(int limitGib = 0)
+    {
+        var photos = Path.Combine(SharePath, "Photos");
+        var id = await CreateJobAsync("Media", sources: new[] { new { shareId = _shareId, path = "Photos" } }, testLimitGib: limitGib);
+        _stored[Made] = new() { ["a.txt"] = "first", ["sub/b.txt"] = "old b" };
+        _versions = Versions((Made, Made, "2026-11-23T03:00:00Z", false));
+        // restic lists every folder above the backed up one as well.
+        var above = photos.Split('/')[1..].Aggregate(new List<string>(), (list, part) => [.. list, list.LastOrDefault() + "/" + part]);
+        _list = string.Join('\n', (string[])[
+            .. above.Select(folder => Node(folder, "dir", 0)),
+            Node(photos + "/a.txt", "file", 5),
+            Node(photos + "/sub", "dir", 0),
+            Node(photos + "/sub/b.txt", "file", 5),
+        ]) + "\n";
+        Directory.CreateDirectory(Path.Combine(photos, "sub"));
+        File.WriteAllText(Path.Combine(photos, "a.txt"), "first");
+        File.SetLastWriteTimeUtc(Path.Combine(photos, "a.txt"), StoredTime);
+        File.WriteAllText(Path.Combine(photos, "sub", "b.txt"), "new b");
+        await RunAsync(id);
+        _commands.ClearCalls();
+        return id;
+    }
+
+    private static string Node(string path, string type, long size) =>
+        JsonSerializer.Serialize(new { name = Path.GetFileName(path), type, path, size, mtime = StoredTime, message_type = "node" });
+
+    private async Task<JsonElement> StartAsync(long id, string kind, JobState state)
+    {
+        using var started = await _admin.PostAsync($"/api/backups/jobs/{id}/{kind}", new { });
+        Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        var boardId = (await started.JsonAsync()).GetProperty("id").GetInt64();
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync(boardId, state);
+        return (await RunsAsync(id))[0];
+    }
+
+    [Fact]
+    public async Task ARestoreTestBringsTheVersionBackWithoutTheBoxesCacheAndTicksItOff()
+    {
+        var id = await CreateTestedJobAsync();
+
+        var run = await StartAsync(id, "test", JobState.Succeeded);
+
+        Assert.Equal("test", run.GetProperty("kind").GetString());
+        Assert.Equal((2, 10, 1), (run.GetProperty("files").GetInt64(), run.GetProperty("bytes").GetInt64(), run.GetProperty("compared").GetInt64()));
+        var restore = Assert.Single(_commands.Calls, call => call.Arguments.Contains("restore")).Arguments.ToList();
+        Assert.Equal(Path.Combine(TestRoot, $"{id}", "cache"), restore[restore.IndexOf("--cache-dir") + 1]);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(TestRoot));
+        Assert.Equal("new b", File.ReadAllText(Path.Combine(SharePath, "Photos", "sub", "b.txt")));
+        Assert.NotEqual(JsonValueKind.Null, (await VersionsAsync(id))[0].GetProperty("testedAt").ValueKind);
+        var job = await JobAsync(id);
+        Assert.Equal("succeeded", job.GetProperty("lastTest").GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
+    public async Task DamageOnTheTargetIsNamedWarnsEveryBackupAndHealsWithARepair()
+    {
+        var id = await CreateTestedJobAsync();
+        var file = Path.Combine(SharePath, "Photos", "a.txt");
+        _restoreErrors = $$"""{"message_type":"error","error":{"message":"decrypting blob <data/cbb774c4> from 62252fbb failed: ciphertext verification failed"},"during":"restore","item":"{{file}}"}""" + "\n";
+
+        var failed = await StartAsync(id, "test", JobState.Failed);
+
+        Assert.Equal(ErrorCodes.BackupTestFailed, failed.GetProperty("errorCode").GetString());
+        Assert.Equal("Media/Photos/a.txt", failed.GetProperty("errorParams").GetProperty("files").GetString());
+        Assert.Equal(("Media/Photos/a.txt", "damaged"), (failed.GetProperty("unreadable")[0].GetProperty("path").GetString(), failed.GetProperty("unreadable")[0].GetProperty("reason").GetString()));
+        Assert.Equal(1, await NotificationsAsync(BackupJobService.TestFailedCode));
+        Assert.Equal(JsonValueKind.Null, (await VersionsAsync(id))[0].GetProperty("testedAt").ValueKind);
+        Assert.False((await JobAsync(id)).GetProperty("damage").GetProperty("onlyOlder").GetBoolean());
+
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        var backup = await RunAsync(id);
+        Assert.Equal(("warning", ErrorCodes.BackupRepositoryDamaged), (backup.GetProperty("state").GetString(), backup.GetProperty("errorCode").GetString()));
+
+        // restic sends the file again and says so with an error and its exit code for incomplete backups.
+        _backup = new CommandResult(3, Fixture("restic-backup-warning.stdout"), $$"""{"message_type":"error","error":{"message":"parts of {{file}} not found in the repository index; storing the file again"},"during":"archival","item":"{{file}}"}""" + "\n", TimeSpan.Zero);
+        _checks.Enqueue(new CommandResult(1, """{"message_type":"summary","num_errors":1,"broken_packs":["62252fbb"]}""" + "\n", "", TimeSpan.Zero));
+        _checks.Enqueue(Ok);
+        _commands.ClearCalls();
+        var repair = await StartAsync(id, "repair", JobState.Succeeded);
+
+        Assert.Equal(("repair", "succeeded"), (repair.GetProperty("kind").GetString(), repair.GetProperty("state").GetString()));
+        Assert.Contains(_commands.Calls, call => call.Arguments.TakeLast(4).SequenceEqual(["repair", "packs", "--", "62252fbb"]));
+        Assert.Contains(_commands.Calls, call => call.Arguments.TakeLast(2).SequenceEqual(["repair", "index"]));
+        var job = await JobAsync(id);
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("damage").ValueKind);
+        Assert.Equal("repair", job.GetProperty("lastRun").GetProperty("kind").GetString());
+        // The failed test is history: the page no longer shows its error.
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("lastTest").ValueKind);
+    }
+
+    [Fact]
+    public async Task ARepairThatCannotHealOlderVersionsSaysSoAndLaterBackupsAreFineAgain()
+    {
+        var id = await CreateTestedJobAsync();
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        _checks.Enqueue(Ok);
+        _checks.Enqueue(new CommandResult(1, """{"message_type":"summary","num_errors":2}""" + "\n", "Fatal: repository contains errors", TimeSpan.Zero));
+
+        var repair = await StartAsync(id, "repair", JobState.Succeeded);
+
+        Assert.Equal(("warning", ErrorCodes.BackupRepairIncomplete), (repair.GetProperty("state").GetString(), repair.GetProperty("errorCode").GetString()));
+        Assert.Equal(2, repair.GetProperty("errorParams").GetProperty("count").GetInt32());
+        Assert.True((await JobAsync(id)).GetProperty("damage").GetProperty("onlyOlder").GetBoolean());
+        Assert.Equal("succeeded", (await RunAsync(id)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task ADamagedFileNeverTakesThePlaceOfTheGoodOneInARestore()
+    {
+        var id = await CreateTestedJobAsync();
+        var file = Path.Combine(SharePath, "Photos", "a.txt");
+        _stored[Made]["a.txt"] = "fi\0st";
+        _restoreErrors = $$"""{"message_type":"error","error":{"message":"ciphertext verification failed"},"during":"restore","item":"{{file}}"}""" + "\n";
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+
+        using var started = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredTestFiles, conflict = "overwrite" }, Token);
+        var boardId = (await started.JsonAsync()).GetProperty("id").GetInt64();
+        var job = await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync(boardId, JobState.Failed);
+
+        Assert.Equal(ErrorCodes.BackupRestoreFailed, job.ErrorCode);
+        Assert.Equal(("damaged", "Media/Photos/a.txt"), (job.ErrorParams!["reason"]?.ToString(), job.ErrorParams["files"]?.ToString()));
+        Assert.Equal("first", File.ReadAllText(file));
+        Assert.Equal("fi\0st", File.ReadAllText(Path.Combine(SharePath, "Photos", "a (damaged) (version 2026-11-23 03.00 UTC).txt")));
+        Assert.Equal("old b", File.ReadAllText(Path.Combine(SharePath, "Photos", "sub", "b.txt")));
+        Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
+    public async Task ACheckWaitsForARunInsteadOfBeingLost()
+    {
+        var id = await CreateJobAsync("Media", schedule: "0 0 1 1 *", checkSchedule: "*/5 * * * *");
+        var scheduler = _daemon.Services.GetRequiredService<BackupScheduler>();
+        await scheduler.TickAsync(Token);
+        _commands.Hanging.Add("unshare --mount");
+        using var started = await _admin.PostAsync($"/api/backups/jobs/{id}/run", new { });
+        var boardId = (await started.JsonAsync()).GetProperty("id").GetInt64();
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync(boardId, JobState.Running);
+
+        _factory.Time.Advance(TimeSpan.FromMinutes(6));
+        Assert.Equal(_factory.Time.GetUtcNow() + BackupScheduler.BusyRetry, await scheduler.TickAsync(Token));
+        using var cancel = await _admin.PostAsync($"/api/jobs/{boardId}/cancel", new { });
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync(boardId, JobState.Cancelled);
+        _factory.Time.Advance(BackupScheduler.BusyRetry);
+        await scheduler.TickAsync(Token);
+
+        await JobTestSupport.WaitUntilAsync(async () => (await JobAsync(id)).GetProperty("lastCheck").ValueKind != JsonValueKind.Null, "the check");
+    }
+
     private object Request(
         string name,
         string? repository = null,
@@ -453,7 +610,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         string schedule = "0 3 * * *",
         object? sources = null,
         string? checkSchedule = null,
-        int checkReadPercent = 0) => new
+        int checkReadPercent = 0,
+        int testLimitGib = 0) => new
         {
             targetId = _targetId,
             repository = repository ?? "backups-" + name.ToLowerInvariant(),
@@ -468,19 +626,20 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 excludes = new[] { "*.tmp" },
                 checkSchedule,
                 checkReadPercent,
+                testLimitGib,
             },
         };
 
-    private async Task<JsonElement> CreateAsync(string name, string schedule = "0 3 * * *", object? sources = null, string? checkSchedule = null, int checkReadPercent = 0)
+    private async Task<JsonElement> CreateAsync(string name, string schedule = "0 3 * * *", object? sources = null, string? checkSchedule = null, int checkReadPercent = 0, int testLimitGib = 0)
     {
-        using var response = await _admin.PostAsync("/api/backups/jobs", Request(name, schedule: schedule, sources: sources, checkSchedule: checkSchedule, checkReadPercent: checkReadPercent));
+        using var response = await _admin.PostAsync("/api/backups/jobs", Request(name, schedule: schedule, sources: sources, checkSchedule: checkSchedule, checkReadPercent: checkReadPercent, testLimitGib: testLimitGib));
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Token));
         return await response.JsonAsync();
     }
 
-    private async Task<long> CreateJobAsync(string name, string schedule = "0 3 * * *", object? sources = null, string? checkSchedule = null, int checkReadPercent = 0)
+    private async Task<long> CreateJobAsync(string name, string schedule = "0 3 * * *", object? sources = null, string? checkSchedule = null, int checkReadPercent = 0, int testLimitGib = 0)
     {
-        var id = (await CreateAsync(name, schedule, sources, checkSchedule, checkReadPercent)).GetProperty("job").GetProperty("id").GetInt64();
+        var id = (await CreateAsync(name, schedule, sources, checkSchedule, checkReadPercent, testLimitGib)).GetProperty("job").GetProperty("id").GetInt64();
         _commands.ClearCalls();
         return id;
     }
@@ -852,6 +1011,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private static readonly DateTime StoredTime = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
 
     private static readonly string[] RestoredTogether = ["Media/Photos/a.txt", "Media/Photos/new"];
+    private static readonly string[] RestoredTestFiles = ["Media/Photos/a.txt", "Media/Photos/sub/b.txt"];
     private static readonly string[] RestoredAlone = ["Media/Photos/a.txt"];
 
     private static readonly string[] ProtectedTags = ["pithyx-protected"];
@@ -925,7 +1085,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 File.WriteAllText(key + ".pub", "ssh-ed25519 PUBLIC pithyx-backup@test\n");
                 return Ok;
             case "zfs" when arguments is ["get", ..]:
-                return new CommandResult(0, "yes\n" + (arguments[^1].EndsWith("/backup-cache", StringComparison.Ordinal) ? CacheRoot : SharePath) + "\n", "", TimeSpan.Zero);
+                var mounted = arguments[^1].EndsWith("/backup-cache", StringComparison.Ordinal) ? CacheRoot : arguments[^1].EndsWith("/backup-test", StringComparison.Ordinal) ? TestRoot : SharePath;
+                return new CommandResult(0, "yes\n" + mounted + "\n", "", TimeSpan.Zero);
             case "zfs" when arguments is ["list", .., "filesystem"]:
                 return new CommandResult(0, $"pithyxtestm\tyes\t/pithyxtestm\npithyxtestm/pithyx/backup-cache\tyes\t{CacheRoot}\n", "", TimeSpan.Zero);
             case "zfs" when arguments is ["list", ..]:
@@ -954,7 +1115,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 var list = arguments.ToList();
                 var includes = list.Select((argument, index) => (argument, index)).Where(pair => pair.argument == "--include").Select(pair => list[pair.index + 1]).ToList();
                 WriteVersion(list[list.IndexOf("--target") + 1], list[^1], includes);
-                return Ok;
+                return new CommandResult(_restoreErrors.Length > 0 ? 1 : 0, "", _restoreErrors, TimeSpan.Zero);
             case "fusermount3":
                 foreach (var entry in Directory.EnumerateFileSystemEntries(arguments[^1]))
                 {
@@ -964,8 +1125,10 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                     }
                 }
                 return Ok;
+            case "env" when arguments.Contains("repair"):
+                return Ok;
             case "env" when arguments.Contains("check"):
-                return _check;
+                return _checks.TryDequeue(out var next) ? next : _check;
             case "env" when arguments.Contains("stats"):
                 return new CommandResult(0, Fixture("restic-stats.stdout"), "", TimeSpan.Zero);
             case "env" when arguments.Contains("sftp"):

@@ -58,8 +58,8 @@ public sealed class ResticTests
         Assert.Equal(
             ["forget", "--prune", "--tag", "pithyx", "--group-by", "", "--keep-tag", "pithyx-protected", "--keep-last", "2", "--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12"],
             ResticCommands.Forget([], new BackupRetention(2, 0, 7, 4, 12, 0)));
-        Assert.Equal(["check", "--with-cache", "--read-data-subset=5%"], ResticCommands.Check([], 5));
-        Assert.Equal(["check", "--with-cache"], ResticCommands.Check([], 0));
+        Assert.Equal(["check", "--read-data-subset=5%"], ResticCommands.Check([], 5));
+        Assert.Equal(["check"], ResticCommands.Check([], 0));
     }
 
     [Fact]
@@ -163,4 +163,29 @@ public sealed class ResticTests
 
     private static string Fixture(string name) =>
         File.ReadAllText(Path.Combine(RepositoryFiles.Root, "daemon", "tests", "fixtures", "backups", name));
+
+    [Theory]
+    [InlineData("pack 62252fbb: unexpected file size: got 8000000, expected 18733332", true)]
+    [InlineData("pack 62252fbb: does not exist", true)]
+    [InlineData("ReadFull(<data/4902c40d65>): file is too short: unexpected EOF", true)]
+    [InlineData("decrypting blob <data/cbb774c4> from 62252fbb failed: ciphertext verification failed", true)]
+    [InlineData("error loading index 3ce032cc: LoadRaw(<index/3ce032cc8d>): invalid data returned", true)]
+    [InlineData("Fatal: config or key 14003d77 is damaged: ciphertext verification failed", true)]
+    [InlineData("tree 0ead4881: file \"foto.raw\" blob cbb774c4 not found in index", true)]
+    [InlineData("subprocess ssh: Connection closed by remote host", false)]
+    [InlineData("open /tank/media/a.txt: permission denied", false)]
+    public void DamageOnTheTargetIsToldFromATargetThatDoesNotAnswer(string message, bool damage) =>
+        Assert.Equal(damage, ResticOutput.IsDamage(message));
+
+    [Fact]
+    public void ACheckNamesTheDamagedPacksAndAnUnreadableVersion()
+    {
+        var report = new ResticReport();
+        ResticOutput.Read("""{"message_type":"summary","num_errors":1,"broken_packs":["62252fbb","4d716813"],"suggest_repair_index":false}""", report);
+        ResticOutput.Read("""{"message_type":"summary","num_errors":0,"broken_packs":null}""", report);
+
+        Assert.Equal(["62252fbb", "4d716813"], report.BrokenPacks);
+        Assert.Equal("85d2cda44a", ResticOutput.DamagedSnapshot("Error loading snapshot 85d2cda4: failed to load snapshot 85d2cda4: LoadRaw(<snapshot/85d2cda44a>): invalid data returned"));
+        Assert.Null(ResticOutput.DamagedSnapshot("LoadRaw(<index/3ce032cc8d>): invalid data returned"));
+    }
 }
