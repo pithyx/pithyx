@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-24
+## [1.4.0] - 2026-12-25
 
 Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets the **Backup** app: box backups send shared folders and homes to rented storage, a second box or your own server, encrypted and with versions, or as a plain mirror; server backups pull Linux servers onto the box; and **Restore** finds, previews and brings back files from any version. The box proves every month that a backup can be restored, and repairs one that was damaged on its target. A guide of three questions sets up a backup with the password of the place, asked once and not stored. Also new are the file search in the Pithyx menu and in Files, recently used files, the special folder **Apps**, quotas per user and previous versions per shared folder, and support bundles. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.0. It includes everything planned for 1.3.0, which was not released on its own. Like the releases before it is marked beta on the stable channel. A box on 1.0.0, 1.1.0 or 1.2.0 updates to it with one file.
 
