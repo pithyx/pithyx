@@ -235,20 +235,28 @@ const isTarget = (value: unknown): value is BackupTargetRequest =>
   optionalString(value.path) &&
   optionalString(value.hostKey) &&
   optionalString(value.password) &&
+  optionalString(value.share) &&
+  (value.kind === undefined || value.kind === 'sftp' || value.kind === 'smb') &&
   (value.purpose === undefined || value.purpose === 'target' || value.purpose === 'server');
 
-// The request without the id, and without fields left out, so the daemon sees what the administrator entered.
-function body(params: BackupTargetRequest): BackupTargetRequest {
-  return {
+/** Every field of a request, so one the contract gains later cannot be forgotten here. */
+type Every<T> = { [K in keyof Required<T>]: T[K] | undefined };
+
+/** The request without anything else the caller passed along; JSON leaves out the fields that are undefined. */
+function targetBody(params: BackupTargetRequest): BackupTargetRequest {
+  const fields: Every<BackupTargetRequest> = {
     name: params.name,
     host: params.host,
     user: params.user,
-    ...(params.port === undefined ? {} : { port: params.port }),
-    ...(params.path === undefined ? {} : { path: params.path }),
-    ...(params.hostKey === undefined ? {} : { hostKey: params.hostKey }),
-    ...(params.purpose === undefined ? {} : { purpose: params.purpose }),
-    ...(params.password === undefined ? {} : { password: params.password }),
+    port: params.port,
+    path: params.path,
+    hostKey: params.hostKey,
+    purpose: params.purpose,
+    password: params.password,
+    kind: params.kind,
+    share: params.share,
   };
+  return fields as BackupTargetRequest;
 }
 
 const isStringArray = (value: unknown) =>
@@ -286,10 +294,11 @@ const isSettings = (value: unknown): value is BackupJobSettings =>
     value.testSchedule === null ||
     typeof value.testSchedule === 'string') &&
   Number.isSafeInteger(value.testLimitGib) &&
-  isStringArray(value.excludes);
+  isStringArray(value.excludes) &&
+  isStringArray(value.apps);
 
 /** The settings as the daemon takes them, without anything else the caller passed along. */
-function settingsBody(settings: BackupJobSettings): BackupJobSettings {
+function settingsBody(settings: BackupJobSettings): Required<BackupJobSettings> {
   const { last, hourly, daily, weekly, monthly, yearly } = settings.retention;
   return {
     name: settings.name,
@@ -305,6 +314,7 @@ function settingsBody(settings: BackupJobSettings): BackupJobSettings {
     testSchedule: settings.testSchedule ?? null,
     testLimitGib: settings.testLimitGib,
     excludes: settings.excludes ?? [],
+    apps: settings.apps ?? [],
   };
 }
 
@@ -413,7 +423,9 @@ export function backupsHost(): HostExtensions {
       handle: (params) =>
         daemon(async () =>
           unwrap(
-            await api.POST('/api/backups/targets', { body: body(params as BackupTargetRequest) }),
+            await api.POST('/api/backups/targets', {
+              body: targetBody(params as BackupTargetRequest),
+            }),
           ),
         ),
     },
@@ -425,7 +437,7 @@ export function backupsHost(): HostExtensions {
           return unwrap(
             await api.PUT('/api/backups/targets/{id}', {
               params: { path: { id: target.id } },
-              body: body(target),
+              body: targetBody(target),
             }),
           );
         }),
