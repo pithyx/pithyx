@@ -45,6 +45,7 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 ### Fixed
 
+- Who may use an app of the official catalog, such as the Editor, can be managed again, and a user or group that has one can be saved (#471).
 - After losing the box and its disks, a restored configuration backup and a new pool of the same name are enough: **Restore** makes the shared folders and homes the pool does not have again, with their rights, when they go back where they were (D435, #464). It failed with an internal error, and a folder whose pool is locked or not mounted is now refused instead of being written to the system disk.
 - **Restore** opens versions again after restic or the daemon died while one was open; every try failed until the box was restarted (#464).
 - **Restore**: the search field stands in line with the fields beside it.
