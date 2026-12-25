@@ -68,6 +68,16 @@ The restore dialog offers three places:
 
 The page then shows its versions, and you restore as usual. Folders this box does not know appear with their path on the old box, such as `tank/photos`, and can only go **into another folder**; when a shared folder is at the same path again, **Where it was** works too. Opening a backup changes nothing in its versions, and it never runs by itself: under **Box backups** it says **Opened to restore from it**. To go on backing up into it, for example on the box you installed again, add folders to it under **Edit** and switch it on.
 
+### With the configuration backup
+
+If you also have a [configuration backup](/docs/admin/backup/) of the old box, you need no key:
+
+1. Install Pithyx, and make a pool **with the same name** as before.
+2. Restore the configuration backup. Users, rights, shared folders and the box's backups with their keys are back, but the folders say that their pool is not connected, because the new pool does not have them.
+3. Under **Restore**, open the newest version, tick every folder and restore it **Where it was**. The box makes the missing folders on the new pool again, with their rights, and fills them.
+
+Until a folder is restored, the runs of its backup fail with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable), and its old versions stay. With a pool of another name, restore into a new shared folder instead ([`fs.share.unavailable`](/docs/reference/errors/#fs.share.unavailable) otherwise).
+
 Mirrors hold plain files, so they need no opening: read them on the target.
 
 ## Without the box

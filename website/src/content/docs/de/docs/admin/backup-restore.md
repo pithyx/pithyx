@@ -68,6 +68,16 @@ Der Dialog bietet drei Orte an:
 
 Die Seite zeigt dann seine Versionen, und du stellst wie gewohnt wieder her. Ordner, die diese Box nicht kennt, erscheinen mit ihrem Pfad auf der alten Box, etwa `tank/photos`, und können nur **in einen anderen Ordner**; liegt wieder ein freigegebener Ordner am selben Pfad, geht auch **An den ursprünglichen Ort**. Das Öffnen ändert nichts an den Versionen des Backups, und es läuft nie von selbst: Unter **Box-Backups** steht dabei **Zum Wiederherstellen geöffnet**. Willst du darin weitersichern, zum Beispiel auf der neu installierten Box, füge unter **Bearbeiten** Ordner hinzu und schalte es ein.
 
+### Mit dem Konfigurations-Backup
+
+Hast du auch ein [Konfigurations-Backup](/de/docs/admin/backup/) der alten Box, brauchst du keinen Schlüssel:
+
+1. Installiere Pithyx und lege einen Pool **mit demselben Namen** wie vorher an.
+2. Stelle das Konfigurations-Backup wieder her. Benutzer, Rechte, freigegebene Ordner und die Backups der Box mit ihren Schlüsseln sind wieder da, aber bei den Ordnern steht, dass ihr Pool nicht verbunden ist, weil der neue Pool sie nicht hat.
+3. Öffne unter **Wiederherstellen** die neueste Version, hake alle Ordner an und stelle sie **An den ursprünglichen Ort** wieder her. Die Box legt die fehlenden Ordner mit ihren Rechten auf dem neuen Pool wieder an und füllt sie.
+
+Bis ein Ordner wiederhergestellt ist, schlagen die Läufe seines Backups mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehl, und seine alten Versionen bleiben. Heißt der Pool anders, stelle stattdessen in einen neuen freigegebenen Ordner wieder her (sonst kommt [`fs.share.unavailable`](/de/docs/reference/errors/#fs.share.unavailable)).
+
 Spiegel bestehen aus gewöhnlichen Dateien und müssen nicht geöffnet werden: Lies sie direkt auf dem Ziel.
 
 ## Ohne die Box

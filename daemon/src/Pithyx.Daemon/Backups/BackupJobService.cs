@@ -33,6 +33,7 @@ public sealed partial class BackupJobService(
     BackupRestic restic,
     BackupBrowser browser,
     ShareService shares,
+    LostShares lost,
     PoolInventory pools,
     ICommandRunner commands,
     JobService jobs,

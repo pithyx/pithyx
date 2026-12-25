@@ -362,6 +362,14 @@ public sealed partial class BackupJobService
             using var root = LinuxFs.OpenRoot(share.Path);
             using var _ = FileService.Open(root, into.Folder, LinuxFs.ReadOnly | LinuxFs.Directory);
         }
+        else if (version.Mount is null)
+        {
+            var roots = await ShareRootsAsync(cancellationToken);
+            foreach (var root in stored.Select(path => LivePlace(version, path, roots)?.Root).OfType<string>().Distinct())
+            {
+                await lost.EnsureAsync(root, make: false, cancellationToken);
+            }
+        }
         var userId = CurrentUser.Id(caller);
         _restoring.AddOrUpdate(id, 1, (_, count) => count + 1);
         try
@@ -425,6 +433,10 @@ public sealed partial class BackupJobService
             var failures = new RestoreFailures(0, []);
             foreach (var (shareRoot, items) in groups)
             {
+                if (into is null && version.Mount is null)
+                {
+                    await lost.EnsureAsync(shareRoot, make: true, context.Cancellation);
+                }
                 var failed = await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
                 failures = new RestoreFailures(failures.Count + failed.Count, [.. failures.Damaged, .. failed.Damaged]);
             }
