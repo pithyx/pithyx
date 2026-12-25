@@ -586,6 +586,11 @@ public sealed partial class BackupJobService(
             LogRunCrashed(exception, id, runId);
             (state, error) = (BackupRunState.Failed, new PithyxException(ErrorCodes.SystemInternalUnexpected));
         }
+        if (error?.Code == ErrorCodes.BackupRepositoryWrongKey && row.RepositoryFiles is not null)
+        {
+            // The box's own key opened it before: a key file on the target is gone or damaged, and a repair puts it back.
+            error = new PithyxException(ErrorCodes.BackupRepositoryDamaged);
+        }
         await FinishAsync(row, runId, kind, state, error, report);
         if (state == BackupRunState.Failed && error is not null)
         {

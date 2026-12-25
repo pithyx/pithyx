@@ -608,6 +608,20 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AKeyTheRepositoryNoLongerTakesIsDamageOnceTheBoxHasOpenedIt()
+    {
+        var id = await CreateTestedJobAsync();
+        _backup = new CommandResult(12, "", "Fatal: wrong password or no key found\n", TimeSpan.Zero);
+        Assert.Equal(ErrorCodes.BackupRepositoryWrongKey, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
+        Assert.Equal(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+
+        await _factory.ScalarAsync<long>("UPDATE backup_jobs SET repository_files = '{}' WHERE id = @id RETURNING id", new { id });
+
+        Assert.Equal(ErrorCodes.BackupRepositoryDamaged, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
+        Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
     public async Task ADamagedFileNeverTakesThePlaceOfTheGoodOneInARestore()
     {
         var id = await CreateTestedJobAsync();
