@@ -37,7 +37,8 @@ public sealed partial class BackupJobService
             using var folder = new KeyFolder();
             Require(row, location, await restic.RepairPacksAsync(location, found.BrokenPacks, folder.Path, context.Cancellation));
         }
-        var (state, error) = await BackupAsync(row, report, context, repairing: true);
+        // A backup of another box has no originals here: only what is intact stays.
+        var (state, error) = Settings(row).Sources.Count == 0 ? (BackupRunState.Succeeded, null) : await BackupAsync(row, report, context, repairing: true);
         if (state == BackupRunState.Failed)
         {
             return (state, error);

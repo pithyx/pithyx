@@ -8347,6 +8347,48 @@
         }
       }
     },
+    "/api/backups/targets/{id}/repositories": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off.",
+        "operationId": "ListBackupRepositories",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRepositoryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backups/targets/{id}/test": {
       "post": {
         "tags": [
@@ -15026,7 +15068,7 @@
             "items": {
               "$ref": "#/components/schemas/BackupSource"
             },
-            "description": "1 to 32 folders of shared folders or homes on a pool."
+            "description": "1 to 32 folders of shared folders or homes on a pool; none for a backup of another box that was only opened to restore from it, which stays switched off."
           },
           "schedule": {
             "type": "string",
@@ -15328,6 +15370,49 @@
           }
         },
         "description": "The changes to a server backup; its server and destination stay."
+      },
+      "BackupRepositoryFound": {
+        "required": [
+          "repository",
+          "versions",
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "Its folder below the target's path, for a new job with the backup's key."
+          },
+          "versions": {
+            "type": "integer",
+            "description": "How many versions it holds.",
+            "format": "int32"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The job of this box that uses it; null when none does.",
+            "format": "int64"
+          }
+        },
+        "description": "A backup the box found on a target."
+      },
+      "BackupRepositoryList": {
+        "required": [
+          "repositories"
+        ],
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRepositoryFound"
+            }
+          }
+        },
+        "description": "The backups on a target, by folder."
       },
       "BackupRestoreConflict": {
         "enum": [

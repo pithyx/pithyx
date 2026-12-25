@@ -29,7 +29,8 @@ public sealed partial class BackupJobService
     {
         var settings = Settings(row);
         var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
-        var root = await TestRootAsync(sources[0].Dataset.Split('/')[0], context.Cancellation);
+        var pool = sources.Count > 0 ? sources[0].Dataset.Split('/')[0] : FirstPool() ?? throw SourceUnavailable("", "unavailable", "");
+        var root = await TestRootAsync(pool, context.Cancellation);
         var folder = Path.Combine(root, row.Id.ToString(CultureInfo.InvariantCulture));
         RemoveTestFolder(folder);
         try

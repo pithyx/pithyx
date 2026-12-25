@@ -14,6 +14,7 @@ public static class ShareEndpoints
     {
         services.AddSingleton<ShareService>();
         services.AddSingleton<ShareChanges>();
+        services.AddSingleton<LostShares>();
         services.AddSingleton(provider => provider.GetRequiredService<ShareChanges>().Definition());
         services.AddSingleton<SharePlanner>();
         services.AddHostedService<ShareChangePublisher>();

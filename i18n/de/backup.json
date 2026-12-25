@@ -156,7 +156,8 @@
     "check": "Integritätsprüfung",
     "open": "Öffnen",
     "restore": "Wiederherstellen",
-    "testLeftOut": "{count, plural, one {# Datei ist} other {# Dateien sind}} größer als die Grenze eines Tests und {count, plural, one {wurde} other {wurden}} ausgelassen."
+    "testLeftOut": "{count, plural, one {# Datei ist} other {# Dateien sind}} größer als die Grenze eines Tests und {count, plural, one {wurde} other {wurden}} ausgelassen.",
+    "openedOnly": "Zum Wiederherstellen geöffnet"
   },
   "runs": {
     "title": "Letzte Läufe",
@@ -588,7 +589,8 @@
     },
     "serverUser": "Benutzer auf {name}",
     "serverUserHint": "Ein Benutzer, der dort schreiben darf. Die Box selbst kann auf dem Server nur lesen.",
-    "serverPasswordHint": "Nur für diese Wiederherstellung. Die Box speichert es nicht."
+    "serverPasswordHint": "Nur für diese Wiederherstellung. Die Box speichert es nicht.",
+    "openExisting": "Vorhandenes Backup öffnen"
   },
   "pulls": {
     "title": "Server-Backups",
@@ -763,6 +765,22 @@
     },
     "versions": "Frühere Stände",
     "versionsValue": "Du kannst bis zu 12 Monate zurück.",
-    "keyNote": "Dein Backup ist verschlüsselt. Als Nächstes zeigt die Box seinen Schlüssel: Heb ihn außerhalb der Box auf, denn ohne ihn kann niemand das Backup lesen."
+    "keyNote": "Dein Backup ist verschlüsselt. Als Nächstes zeigt die Box seinen Schlüssel: Heb ihn außerhalb der Box auf, denn ohne ihn kann niemand das Backup lesen.",
+    "which": {
+      "step": "Welches Backup?",
+      "title": "Welches Backup möchtest du öffnen?",
+      "text": "Die Box hat an diesem Ort nach Backups gesucht. Jedes Backup braucht seinen eigenen Schlüssel.",
+      "whereTitle": "Wo liegt das Backup?",
+      "whereText": "Zum Beispiel die Backups einer Box, die kaputtging, oder deiner anderen Box. Das Öffnen ändert nichts daran.",
+      "searching": "Suche nach Backups…",
+      "none": "An diesem Ort liegt kein Backup. Prüf den Ordner des Ziels.",
+      "allOpen": "Diese Box hat schon jedes Backup an diesem Ort.",
+      "found": "Backups auf {target}",
+      "entry": "{name} ({count, plural, one {# Version} other {# Versionen}})",
+      "keyHint": "Der Schlüssel, den die Box beim Anlegen des Backups gezeigt hat, zum Beispiel aus der Textdatei, die du aufbewahrt hast.",
+      "opening": "Öffne das Backup und lese seine Versionen…",
+      "whereStep": "Wo?"
+    },
+    "open": "Backup öffnen"
   }
 }

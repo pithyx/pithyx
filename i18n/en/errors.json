@@ -161,7 +161,7 @@
       "name_taken": "Another target is already named {name}.",
       "not_found": "This backup target no longer exists.",
       "not_writable": "The box signed in but cannot use the folder {path} on the server ({reason, select, path {it does not exist and could not be made} full {it has no space left} other {no file can be written there}}).",
-      "unreachable": "The box could not reach the server ({reason, select, dns {the name is unknown} refused {the port is closed} timeout {no answer} network {no route to it} other {the connection failed}}).",
+      "unreachable": "The box could not reach the server ({reason, select, dns {the name is unknown} refused {the port is closed} timeout {no answer} network {no route to it} lost {the connection broke off} other {the connection failed}}).",
       "in_use": "These backups still use this target: {jobs}. Delete them first.",
       "rsync_missing": "A mirror needs rsync over SSH on the target, but the target has no rsync or lets the box in for SFTP only. On another box, use a user who may sign in over SSH."
     },

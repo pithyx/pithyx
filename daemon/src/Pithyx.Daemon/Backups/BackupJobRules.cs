@@ -41,7 +41,7 @@ public static class BackupJobRules
         {
             throw Invalid("uploadLimitKib");
         }
-        return Check(settings, pull: true);
+        return CheckAll(settings, withoutSources: true);
     }
 
     /// <summary>The settings of a mirror: as a versioned backup's, without retention (it keeps no versions), a share to read back, restore tests and a download limit.</summary>
@@ -61,7 +61,7 @@ public static class BackupJobRules
         {
             throw Invalid("downloadLimitKib");
         }
-        return Check(settings, pull: false);
+        return CheckAll(settings, withoutSources: false);
     }
 
     /// <summary>Only a versioned backup has restore tests: the files of the others are plain files.</summary>
@@ -118,9 +118,14 @@ public static class BackupJobRules
         return Storage.Zfs.ZfsPlans.IsDatasetName(folder) && folder is not ("." or "..") ? folder : throw Invalid("folder");
     }
 
-    public static BackupJobSettings Check(BackupJobSettings settings) => Check(settings, pull: false);
+    /// <summary>
+    /// The settings of a versioned backup. With <paramref name="opened"/> it is one of another box, opened to restore from
+    /// it: without folders it only never runs by itself.
+    /// </summary>
+    public static BackupJobSettings Check(BackupJobSettings settings, bool opened = false) =>
+        CheckAll(settings, withoutSources: opened && settings is { Sources: null or { Count: 0 }, Enabled: false });
 
-    private static BackupJobSettings Check(BackupJobSettings settings, bool pull)
+    private static BackupJobSettings CheckAll(BackupJobSettings settings, bool withoutSources)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var name = (settings.Name ?? "").Trim();
@@ -128,7 +133,7 @@ public static class BackupJobRules
         {
             throw Invalid("name");
         }
-        var sources = pull ? [] : CheckSources(settings.Sources);
+        var sources = withoutSources ? [] : CheckSources(settings.Sources);
         var schedule = CheckCron(settings.Schedule, "schedule");
         var retention = settings.Retention ?? throw Invalid("retention");
         int[] keeps = [retention.Last, retention.Hourly, retention.Daily, retention.Weekly, retention.Monthly, retention.Yearly];

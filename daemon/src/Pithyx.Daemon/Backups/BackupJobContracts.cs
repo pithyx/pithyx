@@ -74,7 +74,7 @@ public sealed record BackupRetention(int Last, int Hourly, int Daily, int Weekly
 
 /// <summary>What an administrator sets on a job.</summary>
 /// <param name="Name">1 to 64 characters, unique on the box.</param>
-/// <param name="Sources">1 to 32 folders of shared folders or homes on a pool.</param>
+/// <param name="Sources">1 to 32 folders of shared folders or homes on a pool; none for a backup of another box that was only opened to restore from it, which stays switched off.</param>
 /// <param name="Schedule">When it runs: five cron fields in the box's time zone, as app schedules.</param>
 /// <param name="Enabled">Whether the schedule runs it; a disabled job still runs by hand.</param>
 /// <param name="Retention">How many versions it keeps.</param>

@@ -46,6 +46,10 @@ public static class BackupEndpoints
                 TypedResults.Ok(await service.SetHostKeyAsync(context.User, id, request, cancellationToken)))
             .WithName("SetBackupTargetHostKey")
             .WithDescription("Administrators only. Pins a new host key after the administrator compared its fingerprint, for example after the server was reinstalled.");
+        targets.MapGet("/{id:long}/repositories", async Task<Ok<BackupRepositoryList>> (long id, BackupJobService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.RepositoriesAsync(id, cancellationToken)))
+            .WithName("ListBackupRepositories")
+            .WithDescription("Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off.");
         targets.MapPost("/{id:long}/test", async Task<Ok<BackupTarget>> (long id, BackupTargetService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.TestAsync(id, cancellationToken)))
             .WithName("TestBackupTarget")
@@ -177,11 +181,11 @@ public static class BackupEndpoints
             .WithName("BrowseBackupJob")
             .WithDescription("Administrators only. A server backup needs no session and this only checks that its folder is there. Opens a box backup's repository for browsing, or keeps an open session for another ten minutes: reads its versions again and mounts it read-only on the box. A session ends ten minutes after its last request and before a run, a check or a change of a version; reading then answers backup.browse.closed. Refused with backup.job.busy while a run or check goes on.");
         jobs.MapGet("/{id:long}/versions/{versionId:long}/files", async Task<Ok<BackupFileList>> (long id, long versionId, string? path, BackupJobService service, CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.FilesAsync(id, versionId, path, cancellationToken)))
+                TypedResults.Ok(await service.ReadVersionsAsync(id, () => service.FilesAsync(id, versionId, path, cancellationToken))))
             .WithName("ListBackupVersionFiles")
             .WithDescription("Administrators only. A folder of a version (path as the shared folder's or home's name and the path below it; empty for the folders the version holds), each entry marked added or modified against the version before. A box backup needs a browse session.");
         jobs.MapGet("/{id:long}/history", async Task<Ok<BackupFileHistory>> (long id, string path, BackupJobService service, CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.HistoryAsync(id, path, cancellationToken)))
+                TypedResults.Ok(await service.ReadVersionsAsync(id, () => service.HistoryAsync(id, path, cancellationToken))))
             .WithName("GetBackupFileHistory")
             .WithDescription("Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. A box backup needs a browse session.");
         jobs.MapGet("/{id:long}/names", async Task<Ok<BackupNameResults>> (long id, string q, BackupJobService service, CancellationToken cancellationToken) =>
@@ -225,7 +229,7 @@ public static class BackupEndpoints
 
     private static async Task<IResult> DownloadAsync(long id, long versionId, string path, bool? inline, BackupJobService service, HttpContext context, CancellationToken cancellationToken)
     {
-        var (handle, stat, name) = await service.OpenVersionEntryAsync(context.User, id, versionId, path, inline == true, cancellationToken);
+        var (handle, stat, name) = await service.ReadVersionsAsync(id, () => service.OpenVersionEntryAsync(context.User, id, versionId, path, inline == true, cancellationToken));
         var headers = context.Response.Headers;
         // A file from a backup must never run with the desktop's origin.
         headers[HeaderNames.ContentSecurityPolicy] = "sandbox; default-src 'none'";

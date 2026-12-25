@@ -184,7 +184,8 @@ export function settingsOf(draft: Draft): BackupJobSettings | undefined {
   );
   if (
     draft.name.trim() === '' ||
-    sources.length === 0 ||
+    // A backup that was opened to restore from stays without folders until it gets some, and never runs until then.
+    (sources.length === 0 && (draft.sources.length > 0 || draft.enabled)) ||
     schedule === undefined ||
     checkSchedule === undefined ||
     RETENTION_KEYS.some((key) => retention[key] === undefined) ||

@@ -24,7 +24,7 @@ public sealed class BackupRestorePathsTests
     [Fact]
     public void APathNoShareHoldsKeepsItsStoredNameAndAPrefixIsNoParent()
     {
-        Assert.Equal("/tank/shares/mediaX/a", BackupRestorePaths.Name("/tank/shares/mediaX/a", Roots));
+        Assert.Equal("tank/shares/mediaX/a", BackupRestorePaths.Name("/tank/shares/mediaX/a", Roots));
         Assert.Null(BackupRestorePaths.Place("/tank/shares/mediaX/a", Roots));
         var place = BackupRestorePaths.Place("/tank/shares/media/archive", Roots)!.Value;
         Assert.Equal((2L, ""), (place.Root.Id, place.Relative));

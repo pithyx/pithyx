@@ -91,6 +91,23 @@ public sealed partial class BackupJobService
         }
     }
 
+    /// <summary>
+    /// Runs a read of versions. When the browse session answers with an I/O error, it is ended, so the client's next one
+    /// connects again (<see cref="BackupBrowser.BrokenAsync"/>).
+    /// </summary>
+    public async Task<T> ReadVersionsAsync<T>(long id, Func<Task<T>> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        try
+        {
+            return await read();
+        }
+        catch (Exception exception) when ((exception as FsError ?? exception.InnerException as FsError)?.Errno is LinuxFs.EIO or LinuxFs.ENOTCONN && browser.IsOpen(id))
+        {
+            throw await browser.BrokenAsync(id);
+        }
+    }
+
     /// <summary>A folder of a version, with what changed against the version before. A box backup needs a browse session.</summary>
     public async Task<BackupFileList> FilesAsync(long id, long versionId, string? path, CancellationToken cancellationToken)
     {
@@ -345,6 +362,14 @@ public sealed partial class BackupJobService
             using var root = LinuxFs.OpenRoot(share.Path);
             using var _ = FileService.Open(root, into.Folder, LinuxFs.ReadOnly | LinuxFs.Directory);
         }
+        else if (version.Mount is null)
+        {
+            var roots = await ShareRootsAsync(cancellationToken);
+            foreach (var root in stored.Select(path => LivePlace(version, path, roots)?.Root).OfType<string>().Distinct())
+            {
+                await lost.EnsureAsync(root, make: false, cancellationToken);
+            }
+        }
         var userId = CurrentUser.Id(caller);
         _restoring.AddOrUpdate(id, 1, (_, count) => count + 1);
         try
@@ -408,6 +433,10 @@ public sealed partial class BackupJobService
             var failures = new RestoreFailures(0, []);
             foreach (var (shareRoot, items) in groups)
             {
+                if (into is null && version.Mount is null)
+                {
+                    await lost.EnsureAsync(shareRoot, make: true, context.Cancellation);
+                }
                 var failed = await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
                 failures = new RestoreFailures(failures.Count + failed.Count, [.. failures.Damaged, .. failed.Damaged]);
             }
@@ -469,6 +498,10 @@ public sealed partial class BackupJobService
             var failures = await fill(root, [.. items.Select(item => item.Path)], HandlePath(staging) + "/r");
             using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
             var renamed = MarkDamaged(restored, failures.Damaged, version.Time);
+            if (version.Mount is null)
+            {
+                await AdoptAsync(restored, root, shareRoot, version.Sources, [.. items.Select(item => item.Path)], context.Cancellation);
+            }
             try
             {
                 if (into is null)
@@ -523,6 +556,70 @@ public sealed partial class BackupJobService
                 place.Dispose();
             }
             RemoveStaging(root, stagingName, staging);
+        }
+    }
+
+    /// <summary>
+    /// Gives staged entries the rights of the shared folder or home they end up in when they carry those of another one:
+    /// from another share, another box or this one before it was installed again, the groups in their ACL are nobody's or
+    /// somebody else's here (D434). They then belong to the owner of the folder they go into. Entries with the share's own
+    /// groups keep owner and ACL as stored.
+    /// </summary>
+    private async Task AdoptAsync(SafeFileHandle restored, SafeFileHandle place, string shareRoot, IReadOnlyList<BackupVersionSource> sources, List<string> paths, CancellationToken cancellationToken)
+    {
+        (long? Read, long? Write) groups;
+        await using (var connection = await connections.OpenAsync(cancellationToken))
+        {
+            groups = await connection.QuerySingleOrDefaultAsync<(long?, long?)>(new CommandDefinition(
+                "SELECT read_gid, write_gid FROM shares WHERE path = @shareRoot AND dataset IS NOT NULL", new { shareRoot }, cancellationToken: cancellationToken));
+        }
+        if (groups is not ({ } read, { } write))
+        {
+            return;
+        }
+        // Everything of one share carries the same groups, so one entry of each folder of the version tells.
+        foreach (var source in sources.Where(source => !sources.Any(other => other != source && source.Path.StartsWith(other.Path + "/", StringComparison.Ordinal))))
+        {
+            var held = paths.Where(path => path == source.Path || path.StartsWith(source.Path + "/", StringComparison.Ordinal)).ToList();
+            string? sample = null;
+            foreach (var path in held)
+            {
+                var slash = path.LastIndexOf('/');
+                using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
+                if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..])?.Kind is FsKind.File or FsKind.Folder)
+                {
+                    sample = path;
+                    break;
+                }
+            }
+            if (sample is null)
+            {
+                continue;
+            }
+            var acl = await commands.RunAsync(new Commands.CommandRequest("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", HandlePath(restored) + sample]), cancellationToken);
+            if (acl.ExitCode != 0 || Users.ShareAcls.ParseGetfacl(acl.StandardOutput).Any(entry =>
+                entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{read}:"), StringComparison.Ordinal)
+                || entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{write}:"), StringComparison.Ordinal)))
+            {
+                continue;
+            }
+            var top = HandlePath(restored) + source.Path;
+            // The owner first: changing it takes setuid bits away.
+            Commands.CommandRequest[] steps =
+            [
+                new("chown", ["-R", "-h", "-P", "--reference=" + HandlePath(place) + "/.", "--", top], Users.ShareAcls.WalkTimeout),
+                .. Users.ShareAcls.Commands(top, Users.ShareAcls.Entries(read, write)),
+            ];
+            foreach (var step in steps)
+            {
+                var result = await commands.RunAsync(step, cancellationToken);
+                if (result.ExitCode != 0)
+                {
+                    LogCopyAcrossFailed(result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
+                    throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
+                }
+            }
+            LogAdopted(source.Path, shareRoot);
         }
     }
 
@@ -631,7 +728,7 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
         }
         // A connection that breaks off fails every file that is left; that is one error, not a damaged backup.
-        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null))
+        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null || ResticOutput.LostConnection(result.StandardError)))
         {
             LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
             var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)
@@ -687,14 +784,19 @@ public sealed partial class BackupJobService
 
     private bool Restoring(long id) => _restoring.ContainsKey(id);
 
-    /// <summary>The cache of the job on the pool of its first source that is a dataset; null without one.</summary>
+    /// <summary>The cache of the job on the pool of its first source that is a dataset, or of a backup without folders on the first pool; null without one.</summary>
     private async Task<string?> CacheDirOfAsync(JobRow row, CancellationToken cancellationToken)
     {
         var roots = await shares.ListIndexRootsAsync(cancellationToken);
         return Settings(row).Sources.Select(source => roots.FirstOrDefault(root => root.Id == source.ShareId)?.Dataset).FirstOrDefault(dataset => dataset is not null) is { } dataset
             ? await CacheDirAsync(dataset.Split('/')[0], row.Id, cancellationToken)
+            : FirstPool() is { } pool ? await CacheDirAsync(pool, row.Id, cancellationToken)
             : null;
     }
+
+    /// <summary>A pool the box set up and that is there, for a backup of another box, which has no folder on this one.</summary>
+    private string? FirstPool() =>
+        pools.Current.Datasets.Where(dataset => dataset.Mounted && dataset.Name.EndsWith("/pithyx/system", StringComparison.Ordinal)).Select(dataset => dataset.Pool).Order(StringComparer.Ordinal).FirstOrDefault();
 
     private async Task<JobRow> JobRowAsync(long id)
     {
@@ -890,4 +992,7 @@ public sealed partial class BackupJobService
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A restore could not copy into a folder on a dataset of its own, exit code {ExitCode}: {StandardError}")]
     private partial void LogCopyAcrossFailed(int exitCode, string standardError);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Restored entries of {Source} got the owner and the rights of {Share}")]
+    private partial void LogAdopted(string source, string share);
 }

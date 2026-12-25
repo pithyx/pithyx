@@ -43,7 +43,7 @@ Tick files and folders (the selection stays while you switch versions, for entri
 
 A file whose data is damaged in the backup never takes the place of a good one: what could be read of it goes beside the others as `<name> (damaged) (version ...)<extension>`, whatever you chose above, and the restore ends with [`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) and the names of the files. The rest is restored. [Repair](/docs/admin/backup-jobs/#damage-and-repair) the backup, or take the file from an older version.
 
-Files come back with their owner, group, permissions, ACLs and times. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
+Files come back with their owner, group, permissions, ACLs and times. When they go into another shared folder or home than the one they came from, or come from another box, they get the owner and the rights of the folder they go into instead, so its users can open them. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
 
 The box restores into a hidden folder `.pithyx-restore-<number>` in the folder the entries go to (back where they were: in the shared folder) and moves them from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
 
@@ -58,6 +58,27 @@ The restore dialog offers three places:
 - **Back onto the server** puts each entry where it came from. Enter a user who may write there and the password; the box uses it for this restore only and does not store it, since its own key can only read on the server. A file that is replaced stays beside the restored one with `.before-restore-<time>` behind its name, folders are merged and nothing is deleted. A file the user may not write is left as it is, and the page says how many there were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed)). System files such as those in `/etc` need `root`, which many servers do not let in with a password; restore those into another folder and copy them there yourself.
 - **Into the backup's folder on this box** puts the entries back where the backup keeps them. The next run then brings back the server's version of a file that differs and, if the backup removes what the server removed, removes files the server does not have.
 - **Into another folder** keeps restored files on this box for good. There, setuid and setgid bits and file capabilities a server set are left out, so nothing from the server runs with more rights on the box.
+
+## Backups of another box
+
+**Open an existing backup** opens a box backup that is on a target already: of a box that broke, of this one before you installed it again, or of your other box.
+
+1. **Where?** Pick a target the box has, or set the place up with its user and password, as for a [new box backup](/docs/admin/backup-jobs/).
+2. **Which backup?** The box looks through the target's folder, two folders deep, and lists the backups it finds with their number of versions. Pick one and enter its key, the one the old box showed when it made the backup.
+
+The page then shows its versions, and you restore as usual. Folders this box does not know appear with their path on the old box, such as `tank/photos`, and can only go **into another folder**; when a shared folder is at the same path again, **Where it was** works too. Opening a backup changes nothing in its versions, and it never runs by itself: under **Box backups** it says **Opened to restore from it**. To go on backing up into it, for example on the box you installed again, add folders to it under **Edit** and switch it on.
+
+### With the configuration backup
+
+If you also have a [configuration backup](/docs/admin/backup/) of the old box, you need no key:
+
+1. Install Pithyx, and make a pool **with the same name** as before.
+2. Restore the configuration backup. Users, rights, shared folders and the box's backups with their keys are back, but the folders say that their pool is not connected, because the new pool does not have them.
+3. Under **Restore**, open the newest version, tick every folder and restore it **Where it was**. The box makes the missing folders on the new pool again, with their rights, and fills them.
+
+Until a folder is restored, the runs of its backup fail with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable), and its old versions stay. With a pool of another name, restore into a new shared folder instead ([`fs.share.unavailable`](/docs/reference/errors/#fs.share.unavailable) otherwise).
+
+Mirrors hold plain files, so they need no opening: read them on the target.
 
 ## Without the box
 

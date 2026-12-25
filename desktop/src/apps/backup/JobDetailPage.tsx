@@ -50,6 +50,7 @@ import {
   useScheduleText,
   useSourceNames,
   useWhen,
+  SourceList,
 } from './JobsPage';
 import styles from './Backup.module.css';
 
@@ -177,13 +178,7 @@ export function JobDetailPage({
               <>
                 <dt>{t('jobs.sources')}</dt>
                 <dd>
-                  <ul className={styles.plainList}>
-                    {job.settings.sources.map((source) => (
-                      <li key={`${String(source.shareId)}/${source.path}`} className={styles.mono}>
-                        {sourcePath(source)}
-                      </li>
-                    ))}
-                  </ul>
+                  <SourceList job={job} sourcePath={sourcePath} />
                 </dd>
               </>
             ) : (

@@ -8,11 +8,14 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
+using Pithyx.Daemon.Permissions;
 using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Tests.Jobs;
 using Pithyx.Daemon.Tests.Support;
+using Pithyx.Daemon.Users;
 using static Pithyx.Daemon.Tests.Auth.AuthApi;
 
 namespace Pithyx.Daemon.Tests.Backups;
@@ -32,6 +35,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private long _shareId;
 
     private CommandResult _init = Ok;
+    private Func<string, string>? _sftp;
+    private string? _acl;
     private CommandResult _verify = Ok;
     private CommandResult _check = Ok;
     private CommandResult _backup = Ok;
@@ -129,6 +134,47 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, (await connected.JsonAsync()).GetProperty("key").ValueKind);
         Assert.DoesNotContain(_commands.Calls, call => call.Arguments.Contains("init"));
         Assert.Contains(_commands.Calls, call => call.FileName == "env" && call.Arguments.Contains("cat"));
+    }
+
+    [Fact]
+    public async Task ABackupOfAnotherBoxIsFoundOnTheTargetAndOpenedWithoutFolders()
+    {
+        _sftp = script => string.Join('\n', script.Split('\n', StringSplitOptions.RemoveEmptyEntries).SelectMany(line => (string[])["sftp> " + line, .. Listing(line)])) + "\n";
+        using var found = await _admin.GetAsync(new Uri($"/api/backups/targets/{_targetId}/repositories", UriKind.Relative), Token);
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        var repository = Assert.Single((await found.JsonAsync()).GetProperty("repositories").EnumerateArray().ToList());
+        Assert.Equal("old box/photos", repository.GetProperty("repository").GetString());
+        Assert.Equal(2, repository.GetProperty("versions").GetInt32());
+        Assert.Equal(JsonValueKind.Null, repository.GetProperty("jobId").ValueKind);
+
+        // Only an existing backup that never runs by itself may be without folders.
+        using (var enabled = await _admin.PostAsync("/api/backups/jobs", Request("Old", "old box/photos", "the old key", sources: Array.Empty<object>())))
+        {
+            Assert.Equal("sources", (await enabled.JsonAsync()).GetProperty("params").GetProperty("field").GetString());
+        }
+        using (var made = await _admin.PostAsync("/api/backups/jobs", Request("Old", "new", sources: Array.Empty<object>(), enabled: false)))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, made.StatusCode);
+        }
+        _versions = Versions((Made, Made, "2026-12-01T03:00:00Z", false), (Older, Older, "2026-11-01T03:00:00Z", false));
+        using var opened = await _admin.PostAsync("/api/backups/jobs", Request("Old", "old box/photos", "the old key", sources: Array.Empty<object>(), enabled: false));
+        Assert.True(opened.StatusCode == HttpStatusCode.Created, await opened.Content.ReadAsStringAsync(Token));
+        var id = (await opened.JsonAsync()).GetProperty("job").GetProperty("id").GetInt64();
+
+        Assert.Equal(2, await _factory.ScalarAsync<long>("SELECT count(*) FROM backup_versions"));
+        using var run = await _admin.PostAsync($"/api/backups/jobs/{id}/run", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, run.StatusCode);
+        using var again = await _admin.GetAsync(new Uri($"/api/backups/targets/{_targetId}/repositories", UriKind.Relative), Token);
+        Assert.Equal(id, (await again.JsonAsync()).GetProperty("repositories")[0].GetProperty("jobId").GetInt64());
+
+        static string[] Listing(string command) => command switch
+        {
+            "-ls -1 \"backups/\"" => ["backups/notes.txt", "backups/old box", "backups/odd\"name"],
+            "-ls -1 \"backups/old box/\"" => ["backups/old box/photos"],
+            "-ls -1 \"backups/old box/photos/\"" => ["config", "data", "index", "keys", "locks", "snapshots"],
+            "-ls -1 \"backups/old box/photos/snapshots/\"" => ["9f9e", "a0b1"],
+            _ => [],
+        };
     }
 
     [Fact]
@@ -562,6 +608,20 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AKeyTheRepositoryNoLongerTakesIsDamageOnceTheBoxHasOpenedIt()
+    {
+        var id = await CreateTestedJobAsync();
+        _backup = new CommandResult(12, "", "Fatal: wrong password or no key found\n", TimeSpan.Zero);
+        Assert.Equal(ErrorCodes.BackupRepositoryWrongKey, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
+        Assert.Equal(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+
+        await _factory.ScalarAsync<long>("UPDATE backup_jobs SET repository_files = '{}' WHERE id = @id RETURNING id", new { id });
+
+        Assert.Equal(ErrorCodes.BackupRepositoryDamaged, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
+        Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
     public async Task ADamagedFileNeverTakesThePlaceOfTheGoodOneInARestore()
     {
         var id = await CreateTestedJobAsync();
@@ -583,6 +643,29 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal("fi\0st", File.ReadAllText(Path.Combine(SharePath, "Photos", "a (damaged) (version 2026-11-23 03.00 UTC).txt")));
         Assert.Equal("old b", File.ReadAllText(Path.Combine(SharePath, "Photos", "sub", "b.txt")));
         Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestoredFilesWithTheGroupsOfAnotherShareGetTheRightsOfTheFolderTheyGoInto(bool adopted)
+    {
+        var id = await CreateTestedJobAsync();
+        await ShareGroups.AllocateAsync(_daemon.Services.GetRequiredService<SqliteConnectionFactory>(), _factory.Time, Token);
+        var read = await _factory.ScalarAsync<long>("SELECT read_gid FROM shares WHERE id = @id", new { id = _shareId });
+        var write = await _factory.ScalarAsync<long>("SELECT write_gid FROM shares WHERE id = @id", new { id = _shareId });
+        _acl = adopted ? "user::rwx\ngroup:39990:r-x\ngroup:39991:rwx\n" : $"user::rwx\ngroup:{read}:r-x\t#effective:r--\ngroup:{write}:rwx\n";
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        _commands.ClearCalls();
+
+        using var started = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredTestFiles, conflict = "overwrite" }, Token);
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Succeeded);
+
+        Assert.Equal(adopted ? 1 : 0, _commands.Calls.Count(call => call.FileName == "chown" && call.Arguments.Contains("-h")));
+        Assert.Equal(adopted ? 2 : 0, _commands.Calls.Count(call => call.FileName == "setfacl" && call.Arguments.Contains(ShareAcls.Entries(read, write))));
     }
 
     [Fact]
@@ -614,7 +697,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         object? sources = null,
         string? checkSchedule = null,
         int checkReadPercent = 0,
-        int testLimitGib = 0) => new
+        int testLimitGib = 0,
+        bool enabled = true) => new
         {
             targetId = _targetId,
             repository = repository ?? "backups-" + name.ToLowerInvariant(),
@@ -624,7 +708,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 name,
                 sources = sources ?? new[] { new { shareId = _shareId, path = "" } },
                 schedule,
-                enabled = true,
+                enabled,
                 retention = new { last = 0, hourly = 0, daily = 7, weekly = 4, monthly = 12, yearly = 0 },
                 excludes = new[] { "*.tmp" },
                 checkSchedule,
@@ -1134,6 +1218,12 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 return _checks.TryDequeue(out var next) ? next : _check;
             case "env" when arguments.Contains("stats"):
                 return new CommandResult(0, Fixture("restic-stats.stdout"), "", TimeSpan.Zero);
+            case "getfacl" when _acl is not null:
+                return new CommandResult(0, _acl, "", TimeSpan.Zero);
+            case "chown" or "setfacl":
+                return Ok;
+            case "env" when arguments.Contains("sftp") && _sftp is not null && request.StandardInput?.StartsWith("-ls", StringComparison.Ordinal) == true:
+                return new CommandResult(0, _sftp(request.StandardInput), "", TimeSpan.Zero);
             case "env" when arguments.Contains("sftp"):
                 return new CommandResult(0, Fixture("sftp-ok.stdout"), "", TimeSpan.Zero);
             case "unshare" when !_commands.Hanging.Contains("unshare --mount"):

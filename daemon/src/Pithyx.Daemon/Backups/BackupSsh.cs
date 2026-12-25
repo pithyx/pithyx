@@ -31,6 +31,8 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(60);
 
     private const int MaxRepositoryFiles = 20;
+    private const int SearchDepth = 2;
+    private const int MaxSearchedFolders = 200;
     private const int MaxRepositoryFileSize = 64 * 1024;
 
     /// <summary>Makes an Ed25519 key; returns the private key in OpenSSH format and the public line.</summary>
@@ -137,6 +139,76 @@ public sealed partial class BackupSsh(ICommandRunner commands)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The restic repositories below a folder of the target, at most two folders deep, with how many versions each has.
+    /// Throws the connection's error.
+    /// </summary>
+    public async Task<IReadOnlyList<(string Path, int Versions)>> FindRepositoriesAsync(SshEndpoint endpoint, string path, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(path);
+        var found = new List<(string, int)>();
+        var folders = new List<string> { "" };
+        for (var depth = 0; depth <= SearchDepth && folders.Count > 0; depth++)
+        {
+            var listings = await ListAsync(endpoint, path, folders, cancellationToken);
+            var next = new List<string>();
+            foreach (var (folder, names) in listings)
+            {
+                if (names.Contains("config") && names.Contains("keys") && names.Contains("snapshots"))
+                {
+                    found.Add((folder, 0));
+                }
+                else
+                {
+                    // Names BackupJobRules.CheckRepository would refuse cannot be connected anyway.
+                    next.AddRange(names.Where(name => !name.StartsWith('.') && !name.Any(character => character is '"' or '\\' or ':' or '*' or '?' or '[')).Select(name => folder.Length == 0 ? name : folder + "/" + name));
+                }
+            }
+            folders = [.. next.Take(MaxSearchedFolders)];
+        }
+        var versions = await ListAsync(endpoint, path, [.. found.Select(entry => (entry.Item1.Length == 0 ? "" : entry.Item1 + "/") + "snapshots")], cancellationToken);
+        return [.. found.Select((entry, index) => (entry.Item1, index < versions.Count ? versions[index].Names.Count : 0)).OrderBy(entry => entry.Item1, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The names in each folder below <paramref name="path"/>; none for one that is no folder.</summary>
+    private async Task<List<(string Folder, IReadOnlySet<string> Names)>> ListAsync(SshEndpoint endpoint, string path, List<string> folders, CancellationToken cancellationToken)
+    {
+        if (folders.Count == 0)
+        {
+            return [];
+        }
+        using var keys = new KeyFolder();
+        var script = new System.Text.StringBuilder();
+        foreach (var folder in folders)
+        {
+            var full = folder.Length == 0 ? path : path.Length == 0 ? folder : path.TrimEnd('/') + "/" + folder;
+            // The slash makes sftp list a folder's content and refuse a file.
+            script.Append(System.Globalization.CultureInfo.InvariantCulture, $"-ls -1 \"{(full.Length == 0 ? "." : full)}/\"\n");
+        }
+        var result = await BatchAsync(keys, endpoint, script.ToString(), cancellationToken) ?? throw Unreachable("timeout");
+        if (result.ExitCode != 0)
+        {
+            throw ConnectionFailure(result.StandardError) ?? Unreachable("failed");
+        }
+        var listings = new List<(string, IReadOnlySet<string>)>();
+        HashSet<string>? names = null;
+        foreach (var line in result.StandardOutput.Split('\n').Select(line => line.TrimEnd('\r')))
+        {
+            // sftp repeats each command before its answer.
+            if (line.StartsWith("sftp> ", StringComparison.Ordinal))
+            {
+                names = new HashSet<string>(StringComparer.Ordinal);
+                listings.Add((folders[Math.Min(listings.Count, folders.Count - 1)], names));
+            }
+            else if (line.Length > 0)
+            {
+                names?.Add(line.TrimEnd('/')[(line.TrimEnd('/').LastIndexOf('/') + 1)..]);
+            }
+        }
+        return listings;
     }
 
     /// <summary>The config and key files of a restic repository by their path in it; empty when they cannot be read.</summary>
@@ -311,7 +383,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
             }
             return new PithyxException(ErrorCodes.BackupTargetHostKeyChanged, parameters);
         }
-        // ssh names the methods it tried ("Permission denied (publickey)"); rsync and sftp name an errno ("(13)").
+        // ssh names the methods it tried ("Permission denied (publickey)", none for a user who may not sign in at all); rsync and sftp name an errno ("(13)").
         if (SshDenied().IsMatch(standardError) || standardError.Contains("Too many authentication failures", StringComparison.Ordinal))
         {
             return new PithyxException(ErrorCodes.BackupTargetAuthFailed);
@@ -362,7 +434,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     /// <summary><c>env</c>'s arguments that clear the daemon's environment for an ssh tool.</summary>
     public static IReadOnlyList<string> CleanEnvironment() => ["-i", "PATH=/usr/bin:/bin", "LC_ALL=C.UTF-8", "HOME=/nonexistent"];
 
-    private static PithyxException Unreachable(string reason) =>
+    public static PithyxException Unreachable(string reason) =>
         new(ErrorCodes.BackupTargetUnreachable, new Dictionary<string, object?> { ["reason"] = reason });
 
     private static PithyxException ScanFailed(string reason) =>
@@ -371,7 +443,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     [GeneratedRegex(@"key sent by the remote host is\s+(?<fingerprint>SHA256:[A-Za-z0-9+/]+)")]
     private static partial Regex OfferedFingerprint();
 
-    [GeneratedRegex(@"Permission denied \([a-z-]+[,)]")]
+    [GeneratedRegex(@"Permission denied \([a-z-]*[,)]")]
     private static partial Regex SshDenied();
 }
 

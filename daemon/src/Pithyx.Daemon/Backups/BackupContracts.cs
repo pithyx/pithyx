@@ -117,3 +117,12 @@ public sealed record BackupHostKeyScan(IReadOnlyList<BackupHostKey> Keys);
 /// <summary>The new host key of a target, after the administrator checked its fingerprint.</summary>
 /// <param name="HostKey">As <c>&lt;type&gt; &lt;base64&gt;</c> or a known_hosts line.</param>
 public sealed record BackupHostKeyRequest(string HostKey);
+
+/// <summary>A backup the box found on a target.</summary>
+/// <param name="Repository">Its folder below the target's path, for a new job with the backup's key.</param>
+/// <param name="Versions">How many versions it holds.</param>
+/// <param name="JobId">The job of this box that uses it; null when none does.</param>
+public sealed record BackupRepositoryFound(string Repository, int Versions, long? JobId);
+
+/// <summary>The backups on a target, by folder.</summary>
+public sealed record BackupRepositoryList(IReadOnlyList<BackupRepositoryFound> Repositories);
