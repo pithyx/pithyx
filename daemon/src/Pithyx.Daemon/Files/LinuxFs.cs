@@ -119,6 +119,9 @@ internal static unsafe partial class LinuxFs
     [LibraryImport("libc", EntryPoint = "fdopendir", SetLastError = true)]
     private static partial nint FdOpenDir(int descriptor);
 
+    [LibraryImport("libc", EntryPoint = "rewinddir")]
+    private static partial void RewindDir(nint stream);
+
     // Without SetLastError: an error and the end of the directory both end the listing, and errno costs on every entry.
     [LibraryImport("libc", EntryPoint = "readdir64")]
     private static partial byte* ReadDir(nint directory);
@@ -320,6 +323,8 @@ internal static unsafe partial class LinuxFs
         }
         try
         {
+            // The copy shares its position with the handle, which an earlier listing left at the end.
+            RewindDir(stream);
             var names = new List<(string, FsKind)>();
             while (true)
             {

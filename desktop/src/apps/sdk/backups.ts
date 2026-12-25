@@ -20,6 +20,7 @@ export type BackupMirrorCreateRequest = components['schemas']['BackupMirrorCreat
 export type BackupRetention = components['schemas']['BackupRetention'];
 export type BackupRun = components['schemas']['BackupRun'];
 export type BackupSourceOption = components['schemas']['BackupSourceOption'];
+export type BackupAppOption = components['schemas']['BackupAppOption'];
 export type BackupDay = components['schemas']['BackupDay'];
 export type BackupDayList = components['schemas']['BackupDayList'];
 export type BackupVersion = components['schemas']['BackupVersion'];
@@ -85,10 +86,10 @@ interface BackupMethods {
     params: { id: number };
     result: { repositories: components['schemas']['BackupRepositoryFound'][] };
   };
-  /** The shared folders and homes a job can back up. */
+  /** The shared folders, homes and apps a job can back up. */
   'internal.admin.backups.sources': {
     params: Record<string, never>;
-    result: { sources: BackupSourceOption[] };
+    result: { sources: BackupSourceOption[]; apps: BackupAppOption[] };
   };
   'internal.admin.backups.jobs': { params: Record<string, never>; result: { jobs: BackupJob[] } };
   /** Makes the job's repository with a new key, returned only here, or connects to one with `existingKey`. */

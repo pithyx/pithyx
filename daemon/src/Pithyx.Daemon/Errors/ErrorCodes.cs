@@ -578,7 +578,7 @@ public static class ErrorCodes
     /// folder), <c>damaged</c> (<c>params.count</c> files are damaged in the backup, the first in <c>params.files</c>; what
     /// could be read of them is next to the others with the word damaged in the name), <c>errors</c> (restic could not
     /// restore <c>params.count</c> entries; the rest is in place and the Log Center names them), or for the app
-    /// <c>params.path</c>, which then keeps the data it had: <c>app_damaged</c> and <c>app_errors</c>
+    /// <c>params.id</c>, which then keeps the data it had: <c>app_damaged</c> and <c>app_errors</c>
     /// (<c>params.count</c> of its files are damaged in the backup or could not be restored) or <c>app_start</c> (its
     /// backend did not start with the restored data).
     /// </summary>

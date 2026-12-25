@@ -513,7 +513,7 @@ public sealed partial class BackupJobService
                 {
                     ["reason"] = failures.Damaged.Count > 0 ? "app_damaged" : "app_errors",
                     ["count"] = failures.Count,
-                    ["path"] = BackupRestorePaths.AppName(appId),
+                    ["id"] = appId,
                 });
             }
             using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);

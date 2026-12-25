@@ -201,6 +201,8 @@ public sealed partial class BackupApps(
                 using var restored = await fill(staging) ?? throw new PithyxException(ErrorCodes.FsEntryNotFound);
                 var held = FileService.TryStat(restored, AppStorage.VolumesFolder)?.Kind == FsKind.Folder;
                 using var incoming = held ? OpenFolder(restored, AppStorage.VolumesFolder) : null;
+                // Read before anything is replaced, so what cannot be read leaves the app as it is.
+                var kept = await ReadValuesAsync(appId, restored, cancellationToken);
                 if (incoming is not null)
                 {
                     await AdoptAsync(app, incoming, cancellationToken);
@@ -242,14 +244,12 @@ public sealed partial class BackupApps(
                     throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?>
                     {
                         ["reason"] = "app_start",
-                        ["path"] = BackupRestorePaths.AppName(appId),
+                        ["id"] = appId,
                     }, exception);
                 }
-                if (FileService.TryStat(restored, ValuesFile)?.Kind == FsKind.File)
+                if (kept is not null)
                 {
-                    using var file = LinuxFs.OpenBeneath(restored, ValuesFile, LinuxFs.ReadOnly | LinuxFs.NoFollow);
-                    await using var stream = new FileStream(file, FileAccess.Read, 1, isAsync: false);
-                    var (users, unknown) = await values.ImportAsync(appId, stream, CancellationToken.None);
+                    var (users, unknown) = await values.ImportAsync(appId, kept, CancellationToken.None);
                     LogValuesRestored(appId, users, unknown);
                 }
                 // From here on a restart leaves the restored state.
@@ -412,6 +412,24 @@ public sealed partial class BackupApps(
                     throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "chown", ["exitCode"] = result.ExitCode });
                 }
             }
+        }
+    }
+
+    private static async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> ReadValuesAsync(string appId, SafeFileHandle restored, CancellationToken cancellationToken)
+    {
+        if (FileService.TryStat(restored, ValuesFile)?.Kind != FsKind.File)
+        {
+            return null;
+        }
+        try
+        {
+            using var file = LinuxFs.OpenBeneath(restored, ValuesFile, LinuxFs.ReadOnly | LinuxFs.NoFollow);
+            await using var stream = new FileStream(file, FileAccess.Read, 1, isAsync: false);
+            return await AppValueStore.ReadExportAsync(stream, cancellationToken);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "app_errors", ["count"] = 1, ["id"] = appId }, exception);
         }
     }
 

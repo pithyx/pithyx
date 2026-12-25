@@ -99,16 +99,36 @@ public sealed class AppValueStore(SqliteConnectionFactory connections, TimeProvi
     }
 
     /// <summary>
-    /// Puts back what <see cref="ExportAsync"/> wrote, in place of what the app keeps now. Returns for how many users,
-    /// and how many the box does not have. A user the export does not name had nothing then and has nothing after it.
+    /// Reads what <see cref="ExportAsync"/> wrote: the values as JSON by user name and key. Throws
+    /// <see cref="InvalidDataException"/> for anything else, such as the file of a later version of the box.
     /// </summary>
-    public async Task<(int Users, int Unknown)> ImportAsync(string appId, Stream input, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> ReadExportAsync(Stream input, CancellationToken cancellationToken)
     {
-        using var document = await JsonDocument.ParseAsync(input, cancellationToken: cancellationToken);
-        if (document.RootElement.GetProperty("version").GetInt32() != ExportVersion)
+        try
         {
-            throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "app_errors", ["count"] = 1, ["path"] = appId });
+            using var document = await JsonDocument.ParseAsync(input, cancellationToken: cancellationToken);
+            if (document.RootElement.GetProperty("version").GetInt32() != ExportVersion)
+            {
+                throw new InvalidDataException("The values of an app have an unknown format version");
+            }
+            return document.RootElement.GetProperty("users").EnumerateObject().ToDictionary(
+                user => user.Name,
+                user => (IReadOnlyDictionary<string, string>)user.Value.EnumerateObject().ToDictionary(entry => entry.Name, entry => entry.Value.GetRawText(), StringComparer.Ordinal),
+                StringComparer.Ordinal);
         }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            throw new InvalidDataException("The values of an app cannot be read", exception);
+        }
+    }
+
+    /// <summary>
+    /// Puts exported values back in place of what the app keeps now. Returns for how many users, and how many the box
+    /// does not have. A user the export does not name had nothing then and has nothing after it.
+    /// </summary>
+    public async Task<(int Users, int Unknown)> ImportAsync(string appId, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> users, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(users);
         await using var connection = await connections.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var ids = (await connection.QueryAsync<(string Username, long Id)>("SELECT username, id FROM users", transaction: transaction))
@@ -116,9 +136,9 @@ public sealed class AppValueStore(SqliteConnectionFactory connections, TimeProvi
         var now = SessionService.Format(time.GetUtcNow());
         await connection.ExecuteAsync("DELETE FROM app_storage WHERE app_id = @appId", new { appId }, transaction);
         var (known, unknown) = (0, 0);
-        foreach (var user in document.RootElement.GetProperty("users").EnumerateObject())
+        foreach (var (name, entries) in users)
         {
-            if (!ids.TryGetValue(user.Name, out var userId))
+            if (!ids.TryGetValue(name, out var userId))
             {
                 unknown++;
                 continue;
@@ -126,7 +146,7 @@ public sealed class AppValueStore(SqliteConnectionFactory connections, TimeProvi
             known++;
             await connection.ExecuteAsync(
                 "INSERT INTO app_storage (app_id, user_id, key, value, updated_at) VALUES (@appId, @userId, @key, @value, @now)",
-                user.Value.EnumerateObject().Select(entry => new { appId, userId, key = entry.Name, value = entry.Value.GetRawText(), now }),
+                entries.Select(entry => new { appId, userId, key = entry.Key, value = entry.Value, now }),
                 transaction);
         }
         await transaction.CommitAsync(cancellationToken);

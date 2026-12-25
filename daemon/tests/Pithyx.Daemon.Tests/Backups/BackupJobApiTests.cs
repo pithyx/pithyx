@@ -6,6 +6,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Pithyx.Daemon.Apps;
+using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Database;
@@ -13,6 +15,7 @@ using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
 using Pithyx.Daemon.Permissions;
 using Pithyx.Daemon.Storage;
+using Pithyx.Daemon.Tests.Apps.Packages;
 using Pithyx.Daemon.Tests.Jobs;
 using Pithyx.Daemon.Tests.Support;
 using Pithyx.Daemon.Users;
@@ -23,6 +26,7 @@ namespace Pithyx.Daemon.Tests.Backups;
 /// <summary>Backup jobs through the API (#394): repositories, runs from snapshots, retention, checks and their events.</summary>
 public sealed class BackupJobApiTests : IAsyncLifetime
 {
+    private const string AppId = "com.example.notes";
     private const string HostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
     private static readonly CommandResult Ok = new(0, "", "", TimeSpan.Zero);
 
@@ -49,6 +53,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string _list = "";
     private string _diff = "";
     private string _tag = "";
+    private Action? _onSnapshot;
 
     // What each version holds below the share's Photos folder, as the mount and a restore serve it.
     private readonly Dictionary<string, Dictionary<string, string>> _stored = [];
@@ -56,6 +61,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string SharePath => Path.Combine(_root, "media");
     private string CacheRoot => Path.Combine(_root, "cache");
     private string TestRoot => Path.Combine(_root, "test");
+    private string AppRoot => Path.Combine(_factory.DataDirectory, "pools", "pithyxtestm", ".pithyx", "apps", AppId);
 
     public async ValueTask InitializeAsync()
     {
@@ -70,6 +76,15 @@ public sealed class BackupJobApiTests : IAsyncLifetime
             services.AddSingleton(new BackupSsh(_commands));
             services.AddSingleton(new BackupRestic(_commands));
             services.AddSingleton(provider => ActivatorUtilities.CreateInstance<BackupBrowser>(provider, (ICommandRunner)_commands));
+            // A box whose Docker cannot start, with its files in the test's folder; the rest of the daemon stays without one.
+            services.AddSingleton(provider =>
+            {
+                string At(string name) => Path.Combine(_root, "docker", name);
+                var docker = new DockerOptions(Apply: true, At("docker.sock"), At("daemon.json"), At("pithyx.conf"), At("subuid"), At("subgid"));
+                var engine = ActivatorUtilities.CreateInstance<DockerEngine>(provider, docker);
+                var host = ActivatorUtilities.CreateInstance<DockerHost>(provider, docker, engine);
+                return ActivatorUtilities.CreateInstance<BackupApps>(provider, ActivatorUtilities.CreateInstance<AppBackendRuntime>(provider, docker, engine, host));
+            });
             services.AddSingleton(provider => ActivatorUtilities.CreateInstance<BackupJobService>(provider, (ICommandRunner)_commands));
         }));
         _admin = _daemon.CreateClient();
@@ -668,6 +683,139 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal(adopted ? 2 : 0, _commands.Calls.Count(call => call.FileName == "setfacl" && call.Arguments.Contains(ShareAcls.Entries(read, write))));
     }
 
+    /// <summary>An installed app with data, and a backup of only it with one version that holds <paramref name="stored"/>.</summary>
+    private async Task<(long Id, long Version)> CreateAppJobAsync(IReadOnlyDictionary<string, string> stored)
+    {
+        var package = TarBuilder.MinimalPackage(AppId, "1.0.0", TarBuilder.Manifest(AppId, "1.0.0", "", "")).End().Gzip();
+        using var upload = await _admin.PutAsync("/api/apps/packages", new ByteArrayContent(package), Token);
+        var packageId = (await upload.JsonAsync()).GetProperty("packageId").GetString();
+        using var install = await _admin.PostAsJsonAsync($"/api/apps/packages/{packageId}/install", new { pool = "pithyxtestm", access = "everybody" }, Token);
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await install.JsonAsync()).GetProperty("id").GetInt64(), JobState.Succeeded);
+        Directory.CreateDirectory(Path.Combine(AppRoot, "volumes", "db"));
+        File.WriteAllText(Path.Combine(AppRoot, "volumes", "db", "notes.db"), "now");
+        File.WriteAllText(Path.Combine(AppRoot, "volumes", "later.txt"), "later");
+        await _factory.ScalarAsync<long>("INSERT INTO app_storage (app_id, user_id, key, value, updated_at) SELECT @AppId, id, 'theme', '\"dark\"', 'x' FROM users RETURNING 1", new { AppId });
+
+        using var created = await _admin.PostAsync("/api/backups/jobs", Request("Apps", sources: Array.Empty<object>(), apps: [AppId]));
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Token));
+        var id = (await created.JsonAsync()).GetProperty("job").GetProperty("id").GetInt64();
+        _commands.ClearCalls();
+        _stored[Made] = stored.ToDictionary(file => AppRoot + "/" + file.Key, file => file.Value);
+        _versions = JsonSerializer.Serialize(new[] { new { id = Made, time = "2026-11-23T03:00:00Z", paths = new[] { AppRoot }, summary = new { files_new = 1 } } }) + "\n";
+        await RunAsync(id);
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        return (id, (await VersionsAsync(id))[0].GetProperty("id").GetInt64());
+    }
+
+    private async Task<Job> RestoreAppAsync(long id, long version, JobState state)
+    {
+        using var started = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredApp, conflict = "keepBoth" }, Token);
+        Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        return await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), state);
+    }
+
+    private void AssertAppUntouched()
+    {
+        Assert.Equal("now", File.ReadAllText(Path.Combine(AppRoot, "volumes", "db", "notes.db")));
+        Assert.Equal("later", File.ReadAllText(Path.Combine(AppRoot, "volumes", "later.txt")));
+        Assert.Equal(["current", "versions", "volumes"], Directory.EnumerateFileSystemEntries(AppRoot).Select(Path.GetFileName).Where(name => name != "run").Order(StringComparer.Ordinal));
+        Assert.False(_daemon.Services.GetRequiredService<AppRegistry>().IsBusy(AppId));
+    }
+
+    [Fact]
+    public async Task AnAppIsBackedUpWithWhatItKeepsPerUserAndComesBackAsAWhole()
+    {
+        string? values = null;
+        var busy = false;
+        _onSnapshot = () =>
+        {
+            values = File.ReadAllText(Path.Combine(AppRoot, "storage.json"));
+            busy = _daemon.Services.GetRequiredService<AppRegistry>().IsBusy(AppId);
+        };
+        var (id, version) = await CreateAppJobAsync(new Dictionary<string, string>
+        {
+            ["volumes/db/notes.db"] = "then",
+            ["storage.json"] = """{"version":1,"users":{"admin":{"theme":"light"},"gone":{"theme":"dark"}}}""",
+        });
+
+        Assert.Equal("""{"version":1,"users":{"admin":{"theme":"dark"}}}""", values);
+        Assert.True(busy);
+        AssertAppUntouched();
+        var backup = Assert.Single(_commands.Calls, call => call.FileName == "unshare");
+        Assert.Equal(AppRoot, backup.Arguments[^1]);
+        Assert.Contains(AppRoot + "/versions", backup.Arguments);
+        Assert.DoesNotContain("*.tmp", backup.Arguments);
+        Assert.Equal("Apps/" + AppId, (await FilesAsync(id, version, "")).GetProperty("entries")[0].GetProperty("name").GetString());
+
+        using (var part = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredAppPart, conflict = "overwrite" }, Token))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, part.StatusCode);
+            Assert.Equal(ErrorCodes.BackupAppPartial, await part.ErrorCodeAsync());
+        }
+        await RestoreAppAsync(id, version, JobState.Succeeded);
+
+        Assert.Equal("then", File.ReadAllText(Path.Combine(AppRoot, "volumes", "db", "notes.db")));
+        Assert.False(File.Exists(Path.Combine(AppRoot, "volumes", "later.txt")));
+        Assert.Equal("\"light\"", await _factory.ScalarAsync<string>("SELECT value FROM app_storage WHERE app_id = @AppId", new { AppId }));
+        Assert.DoesNotContain(Directory.EnumerateDirectories(AppRoot), folder => Path.GetFileName(folder).StartsWith(".pithyx-restore-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnAppThatDoesNotStartWithTheRestoredDataGetsItsOwnBack()
+    {
+        var (id, version) = await CreateAppJobAsync(new Dictionary<string, string> { ["volumes/db/notes.db"] = "then" });
+        const string Backend = """{"compose":"backend/compose.yaml","endpoints":{"api":{"service":"web","port":8080}},"lifecycle":"always"}""";
+        await _factory.ScalarAsync<long>("UPDATE apps SET manifest = json_set(manifest, '$.backend', json(@Backend)) WHERE id = @AppId RETURNING 1", new { Backend, AppId });
+        await _daemon.Services.GetRequiredService<AppRegistry>().ReloadAsync(Token);
+
+        var job = await RestoreAppAsync(id, version, JobState.Failed);
+
+        Assert.Equal((ErrorCodes.BackupRestoreFailed, "app_start", AppId), (job.ErrorCode, job.ErrorParams!["reason"]?.ToString(), job.ErrorParams["id"]?.ToString()));
+        AssertAppUntouched();
+    }
+
+    [Theory]
+    [InlineData("ciphertext verification failed", "app_damaged")]
+    [InlineData("permission denied", "app_errors")]
+    public async Task AnAppKeepsItsDataWhenTheVersionIsNotWhole(string message, string reason)
+    {
+        var (id, version) = await CreateAppJobAsync(new Dictionary<string, string> { ["volumes/db/notes.db"] = "th\0n" });
+        _restoreErrors = $$"""{"message_type":"error","error":{"message":"{{message}}"},"during":"restore","item":"{{AppRoot}}/volumes/db/notes.db"}""" + "\n";
+
+        var job = await RestoreAppAsync(id, version, JobState.Failed);
+
+        Assert.Equal((ErrorCodes.BackupRestoreFailed, reason), (job.ErrorCode, job.ErrorParams!["reason"]?.ToString()));
+        AssertAppUntouched();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARestoreOfAnAppCutOffByARestartIsUndone(bool emptied)
+    {
+        await CreateAppJobAsync(new Dictionary<string, string> { ["volumes/db/notes.db"] = "then" });
+        var volumes = Path.Combine(AppRoot, "volumes");
+        var old = Path.Combine(AppRoot, ".pithyx-restore-7", "old");
+        Directory.CreateDirectory(old);
+        Directory.Move(Path.Combine(volumes, "db"), Path.Combine(old, "db"));
+        if (emptied)
+        {
+            // Everything had moved away and the restored state was half in place.
+            File.Move(Path.Combine(volumes, "later.txt"), Path.Combine(old, "later.txt"));
+            Directory.CreateDirectory(Path.Combine(AppRoot, ".pithyx-restore-7", "emptied"));
+            Directory.CreateDirectory(Path.Combine(volumes, "db"));
+            File.WriteAllText(Path.Combine(volumes, "db", "notes.db"), "then");
+            File.WriteAllText(Path.Combine(volumes, "new.txt"), "new");
+        }
+
+        await _daemon.Services.GetRequiredService<BackupApps>().RecoverAsync(Token);
+
+        AssertAppUntouched();
+        Assert.False(File.Exists(Path.Combine(volumes, "new.txt")));
+    }
+
     [Fact]
     public async Task ACheckWaitsForARunInsteadOfBeingLost()
     {
@@ -698,7 +846,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         string? checkSchedule = null,
         int checkReadPercent = 0,
         int testLimitGib = 0,
-        bool enabled = true) => new
+        bool enabled = true,
+        IReadOnlyList<string>? apps = null) => new
         {
             targetId = _targetId,
             repository = repository ?? "backups-" + name.ToLowerInvariant(),
@@ -714,6 +863,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 checkSchedule,
                 checkReadPercent,
                 testLimitGib,
+                apps = apps ?? [],
             },
         };
 
@@ -1082,7 +1232,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         var photos = Path.Combine(SharePath, "Photos");
         foreach (var (name, content) in _stored[snapshot])
         {
-            var stored = photos + "/" + name;
+            var stored = name.StartsWith('/') ? name : photos + "/" + name;
             if (only is not null && !only.Any(path => stored == path || stored.StartsWith(path + "/", StringComparison.Ordinal)))
             {
                 continue;
@@ -1097,6 +1247,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
 
     private static readonly DateTime StoredTime = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
 
+    private static readonly string[] RestoredApp = ["Apps/" + AppId];
+    private static readonly string[] RestoredAppPart = ["Apps/" + AppId + "/volumes/db/notes.db"];
     private static readonly string[] RestoredTogether = ["Media/Photos/a.txt", "Media/Photos/new"];
     private static readonly string[] RestoredTestFiles = ["Media/Photos/a.txt", "Media/Photos/sub/b.txt"];
     private static readonly string[] RestoredAlone = ["Media/Photos/a.txt"];
@@ -1171,8 +1323,11 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 File.WriteAllText(key, "PRIVATE\n");
                 File.WriteAllText(key + ".pub", "ssh-ed25519 PUBLIC pithyx-backup@test\n");
                 return Ok;
+            case "zfs" when arguments is ["snapshot", ..]:
+                _onSnapshot?.Invoke();
+                return Ok;
             case "zfs" when arguments is ["get", ..]:
-                var mounted = arguments[^1].EndsWith("/backup-cache", StringComparison.Ordinal) ? CacheRoot : arguments[^1].EndsWith("/backup-test", StringComparison.Ordinal) ? TestRoot : SharePath;
+                var mounted = arguments[^1].EndsWith("/" + AppId, StringComparison.Ordinal) ? AppRoot : arguments[^1].EndsWith("/backup-cache", StringComparison.Ordinal) ? CacheRoot : arguments[^1].EndsWith("/backup-test", StringComparison.Ordinal) ? TestRoot : SharePath;
                 return new CommandResult(0, "yes\n" + mounted + "\n", "", TimeSpan.Zero);
             case "zfs" when arguments is ["list", .., "filesystem"]:
                 return new CommandResult(0, $"pithyxtestm\tyes\t/pithyxtestm\npithyxtestm/pithyx/backup-cache\tyes\t{CacheRoot}\n", "", TimeSpan.Zero);

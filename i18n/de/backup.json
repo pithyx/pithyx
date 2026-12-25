@@ -157,7 +157,8 @@
     "open": "Öffnen",
     "restore": "Wiederherstellen",
     "testLeftOut": "{count, plural, one {# Datei ist} other {# Dateien sind}} größer als die Grenze eines Tests und {count, plural, one {wurde} other {wurden}} ausgelassen.",
-    "openedOnly": "Zum Wiederherstellen geöffnet"
+    "openedOnly": "Zum Wiederherstellen geöffnet",
+    "contents": "Ordner und Apps"
   },
   "runs": {
     "title": "Letzte Läufe",
@@ -590,7 +591,12 @@
     "serverUser": "Benutzer auf {name}",
     "serverUserHint": "Ein Benutzer, der dort schreiben darf. Die Box selbst kann auf dem Server nur lesen.",
     "serverPasswordHint": "Nur für diese Wiederherstellung. Die Box speichert es nicht.",
-    "openExisting": "Vorhandenes Backup öffnen"
+    "openExisting": "Vorhandenes Backup öffnen",
+    "apps": {
+      "part": "Eine einzelne Datei einer App kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg das hier in einen anderen Ordner.",
+      "missing": "{count, plural, one {{apps} ist auf dieser Box nicht installiert. Installier die App zuerst im Store, dann können ihre Daten zurück.} other {Diese Apps sind auf dieser Box nicht installiert: {apps}. Installier sie zuerst im Store, dann können ihre Daten zurück.}}",
+      "replaced": "{count, plural, one {{apps} hält für die Wiederherstellung an und hat danach den Stand dieser Version; was seitdem gespeichert wurde, wird ersetzt.} other {Diese Apps halten für die Wiederherstellung an und haben danach den Stand dieser Version; was seitdem gespeichert wurde, wird ersetzt: {apps}.}} Startet eine App damit nicht, bekommt sie ihre Daten von vorher zurück."
+    }
   },
   "pulls": {
     "title": "Server-Backups",
@@ -781,6 +787,19 @@
       "opening": "Öffne das Backup und lese seine Versionen…",
       "whereStep": "Wo?"
     },
-    "open": "Backup öffnen"
+    "open": "Backup öffnen",
+    "apps": {
+      "step": "Apps?",
+      "title": "Welche Apps möchtest du sichern?",
+      "text": "Alles, was eine App gespeichert hat, kommt mit: ihre Dateien, ihre Datenbanken und was sie sich für jeden Benutzer merkt."
+    }
+  },
+  "apps": {
+    "label": "Zu sichernde Apps",
+    "hint": "Die Dateien und Datenbanken einer App und was sie sich für jeden Benutzer merkt.",
+    "excludesHint": "Sie gelten für die Ordner, nicht für die Apps.",
+    "name": "{name} (App)",
+    "gone": "nicht mehr installiert",
+    "picked": "{count, plural, =0 {Keine App angehakt} one {# App, {size}} other {# Apps, {size}}}"
   }
 }

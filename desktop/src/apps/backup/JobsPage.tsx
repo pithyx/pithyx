@@ -39,6 +39,7 @@ import {
   type BackupTarget,
 } from '../sdk/backups';
 import { describeProblem } from '../storage/shared';
+import { manifestText } from '../installed';
 import { dayIndex, daysAgo, useActiveRuns, useBackupJobs, useHistory, type BoardJob } from './data';
 import { DirectionTag, Route, directionOf, type RouteParts } from './Direction';
 import { EmptyCard } from './EmptyCard';
@@ -112,9 +113,9 @@ export function runningOf(job: BackupJob): BackupRun | undefined {
   );
 }
 
-/** The names of a job's folders, for its route. */
+/** The names of a job's folders and apps, for its route. */
 export function useSourceNames(app: PithyxApp) {
-  const { t } = useTranslation('backup');
+  const { t, i18n } = useTranslation('backup');
   const sources = useQuery({
     queryKey: sourcesKey,
     queryFn: () => backupsCall(app, 'internal.admin.backups.sources', {}),
@@ -126,9 +127,17 @@ export function useSourceNames(app: PithyxApp) {
     source.path === ''
       ? shareName(source.shareId)
       : t('jobs.sourcePath', { share: shareName(source.shareId), path: source.path });
+  const apps = new Map(
+    sources.data?.apps.map((option) => [option.id, manifestText(option.name, i18n.language)]),
+  );
+  // An app that is not installed has only its id.
+  const appName = (id: string) => t('apps.name', { name: apps.get(id) ?? id });
   return {
     shareName,
     sourcePath,
+    appName,
+    appInstalled: (id: string) => apps.has(id),
+    loaded: sources.isSuccess,
     /** Where a backup reads and where that goes; a server backup reads the server's folders into one on the box. */
     route: (job: BackupJob, target: BackupTarget | undefined): RouteParts =>
       job.pull === null
@@ -136,7 +145,10 @@ export function useSourceNames(app: PithyxApp) {
             direction: 'out',
             from: opensOnly(job)
               ? t('jobs.openedOnly')
-              : job.settings.sources.map(sourcePath).join(', '),
+              : [
+                  ...job.settings.sources.map(sourcePath),
+                  ...(job.settings.apps ?? []).map(appName),
+                ].join(', '),
             to: target?.name ?? '',
           }
         : {
@@ -226,16 +238,20 @@ export function useCronText() {
   };
 }
 
-/** A backup of another box, opened to restore from it: it has no folders, so it cannot run. */
+/** A backup of another box, opened to restore from it: it has no folders and no apps, so it cannot run. */
 export const opensOnly = (job: BackupJob): boolean =>
-  job.kind === 'versioned' && job.settings.sources.length === 0;
+  job.kind === 'versioned' &&
+  job.settings.sources.length === 0 &&
+  (job.settings.apps ?? []).length === 0;
 
 export function SourceList({
   job,
   sourcePath,
+  appName,
 }: {
   job: BackupJob;
   sourcePath: (source: { shareId: number; path: string }) => string;
+  appName: (id: string) => string;
 }) {
   const { t } = useTranslation('backup');
   if (opensOnly(job)) {
@@ -247,6 +263,9 @@ export function SourceList({
         <li key={`${String(source.shareId)}/${source.path}`} className={styles.mono}>
           {sourcePath(source)}
         </li>
+      ))}
+      {(job.settings.apps ?? []).map((id) => (
+        <li key={id}>{appName(id)}</li>
       ))}
     </ul>
   );
@@ -422,6 +441,7 @@ export function JobDetails({
   board,
   route,
   sourcePath,
+  appName,
   size = null,
   withHead = true,
 }: {
@@ -431,6 +451,7 @@ export function JobDetails({
   board: ReadonlyMap<number, BoardJob>;
   route: RouteParts;
   sourcePath: (source: { shareId: number; path: string }) => string;
+  appName: (id: string) => string;
   /** The size of the last version; the backup's own page shows it in its Versions. */
   size?: number | null;
   withHead?: boolean;
@@ -510,9 +531,9 @@ export function JobDetails({
                 target: target?.name ?? '',
               })}
             </dd>
-            <dt>{t('jobs.sources')}</dt>
+            <dt>{t(job.mirror === null ? 'jobs.contents' : 'jobs.sources')}</dt>
             <dd>
-              <SourceList job={job} sourcePath={sourcePath} />
+              <SourceList job={job} sourcePath={sourcePath} appName={appName} />
             </dd>
           </>
         ) : (
@@ -786,7 +807,7 @@ export function JobsPage({
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
   const board = useActiveRuns();
-  const { route, sourcePath } = useSourceNames(app);
+  const { route, sourcePath, appName } = useSourceNames(app);
   const scheduleText = useScheduleText();
   const when = useWhen();
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -982,6 +1003,7 @@ export function JobsPage({
               board={board}
               route={route(selected, targetOf(selected))}
               sourcePath={sourcePath}
+              appName={appName}
             />
           )
         }

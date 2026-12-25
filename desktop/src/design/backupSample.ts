@@ -1,5 +1,6 @@
 import type { components } from '@pithyx/api-client';
 import type {
+  BackupAppOption,
   BackupFileEntry,
   BackupFileHistory,
   BackupHistoryQuery,
@@ -520,10 +521,20 @@ function samplePdf(): string {
   ].join('\n');
 }
 
+const apps: BackupAppOption[] = [
+  {
+    id: 'org.pithyx.editor',
+    name: { en: 'Editor', de: 'Editor' },
+    icon: '/api/apps/org.pithyx.editor/icon',
+    available: true,
+    sizeBytes: 1_400_000,
+  },
+];
+
 /** The answers of the Backup app's calls in the gallery. */
 export const backupAnswers: ExtraAnswers = {
   'internal.admin.backups.targets': () => ({ targets: sampleTargets }),
-  'internal.admin.backups.sources': () => ({ sources }),
+  'internal.admin.backups.sources': () => ({ sources, apps }),
   'internal.admin.backups.scan': () => ({ keys: [hostKey] }),
   'internal.admin.backups.create': (params) => {
     const { name, host, user } = params as { name: string; host: string; user: string };

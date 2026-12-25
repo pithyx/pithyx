@@ -361,6 +361,7 @@ public static class BackupJobRules
                 yield return pattern;
                 continue;
             }
+            rest = rest.StartsWith("**/", StringComparison.Ordinal) ? rest[3..] : rest;
             foreach (var folder in folders)
             {
                 yield return (negated ? "!" : "") + EscapePattern(folder.TrimEnd('/')) + "/**/" + rest;
