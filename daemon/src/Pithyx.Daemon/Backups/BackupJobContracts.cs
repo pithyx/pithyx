@@ -74,7 +74,7 @@ public sealed record BackupRetention(int Last, int Hourly, int Daily, int Weekly
 
 /// <summary>What an administrator sets on a job.</summary>
 /// <param name="Name">1 to 64 characters, unique on the box.</param>
-/// <param name="Sources">1 to 32 folders of shared folders or homes on a pool; none for a backup of another box that was only opened to restore from it, which stays switched off.</param>
+/// <param name="Sources">Up to 32 folders of shared folders or homes on a pool; without <paramref name="Apps"/> at least one. Neither for a backup of another box that was only opened to restore from it, which stays switched off.</param>
 /// <param name="Schedule">When it runs: five cron fields in the box's time zone, as app schedules.</param>
 /// <param name="Enabled">Whether the schedule runs it; a disabled job still runs by hand.</param>
 /// <param name="Retention">How many versions it keeps.</param>
@@ -86,6 +86,7 @@ public sealed record BackupRetention(int Last, int Hourly, int Daily, int Weekly
 /// <param name="OverdueHours">Hours without a successful run before administrators are told; null for three times the interval, at least two days.</param>
 /// <param name="TestSchedule">When the newest version is restored for a test (cron); null for never. Only for versioned backups.</param>
 /// <param name="TestLimitGib">How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.</param>
+/// <param name="Apps">The ids of installed apps whose data it backs up, at most 100. Only for versioned backups; the excludes do not apply to them.</param>
 public sealed record BackupJobSettings(
     string Name,
     IReadOnlyList<BackupSource> Sources,
@@ -99,7 +100,13 @@ public sealed record BackupJobSettings(
     int DownloadLimitKib = 0,
     int? OverdueHours = null,
     string? TestSchedule = null,
-    int TestLimitGib = 0);
+    int TestLimitGib = 0,
+    IReadOnlyList<string>? Apps = null)
+{
+    /// <summary>Whether it names nothing to back up.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => Sources is null or { Count: 0 } && Apps is null or { Count: 0 };
+}
 
 /// <summary>A new job.</summary>
 /// <param name="TargetId">Where it backs up to.</param>
@@ -267,8 +274,16 @@ public sealed record BackupJobList(IReadOnlyList<BackupJob> Jobs);
 /// <param name="SizeBytes">What its files take now, without snapshots; null when the box does not know.</param>
 public sealed record BackupSourceOption(long ShareId, string Name, bool Home, bool Supported, bool Available, long? SizeBytes);
 
-/// <summary>Every shared folder and home, by name.</summary>
-public sealed record BackupSourceList(IReadOnlyList<BackupSourceOption> Sources);
+/// <summary>An installed app whose data a versioned backup can hold.</summary>
+/// <param name="Id">The app's id.</param>
+/// <param name="Name">Its name by language, as in its manifest.</param>
+/// <param name="Icon">The path of its icon.</param>
+/// <param name="Available">Its pool is there and unlocked.</param>
+/// <param name="SizeBytes">What the app's folder takes now, its program included; null when the box does not know.</param>
+public sealed record BackupAppOption(string Id, IReadOnlyDictionary<string, string> Name, string Icon, bool Available, long? SizeBytes);
+
+/// <summary>Every shared folder and home, by name, and every installed app.</summary>
+public sealed record BackupSourceList(IReadOnlyList<BackupSourceOption> Sources, IReadOnlyList<BackupAppOption> Apps);
 
 /// <summary>Which runs the history returns.</summary>
 /// <param name="JobId">Only this job's; null for every job.</param>

@@ -365,7 +365,16 @@ public sealed partial class BackupJobService
         else if (version.Mount is null)
         {
             var roots = await ShareRootsAsync(cancellationToken);
-            foreach (var root in stored.Select(path => LivePlace(version, path, roots)?.Root).OfType<string>().Distinct())
+            foreach (var (appId, relative) in stored.Select(path => AppPlace(path, roots)).OfType<(string, string)>())
+            {
+                if (relative.Length > 0)
+                {
+                    // Single files of a running database put back in place would break it.
+                    throw new PithyxException(ErrorCodes.BackupAppPartial, new Dictionary<string, object?> { ["id"] = appId });
+                }
+                apps.RequireRestorable(appId);
+            }
+            foreach (var root in stored.Where(path => AppPlace(path, roots) is null).Select(path => LivePlace(version, path, roots)?.Root).OfType<string>().Distinct())
             {
                 await lost.EnsureAsync(root, make: false, cancellationToken);
             }
@@ -424,9 +433,13 @@ public sealed partial class BackupJobService
             var roots = await ShareRootsAsync(context.Cancellation);
             // Each group goes through a staging folder in the share it ends up in, so the moves are renames.
             var entries = stored.Select((path, index) => (Path: path, Name: names[index])).ToList();
+            var held = into is null && version.Mount is null
+                ? entries.Select(item => (App: AppPlace(item.Path, roots), item.Path)).Where(item => item.App is not null).ToDictionary(item => item.App!.Value.AppId, item => item.Path, StringComparer.Ordinal)
+                : [];
             List<(string Root, List<(string Path, string Name)> Items)> groups = into is not null
                 ? [(into.Root, entries)]
                 : [.. entries
+                    .Where(item => !held.ContainsValue(item.Path))
                     .GroupBy(item => LivePlace(version, item.Path, roots)?.Root
                         ?? throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "place", ["path"] = item.Name }))
                     .Select(group => (group.Key, group.ToList()))];
@@ -439,6 +452,11 @@ public sealed partial class BackupJobService
                 }
                 var failed = await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
                 failures = new RestoreFailures(failures.Count + failed.Count, [.. failures.Damaged, .. failed.Damaged]);
+            }
+            foreach (var (appId, path) in held)
+            {
+                await RestoreAppAsync(row, version, appId, path, context);
+                tally.Restored++;
             }
             await audit.RecordAsync(caller, VersionRestored, row.Name, new Dictionary<string, string>
             {
@@ -470,6 +488,37 @@ public sealed partial class BackupJobService
         {
             EndRestore(id);
         }
+    }
+
+    /// <summary>The app that holds a stored path when no share does now, and the path below its folder.</summary>
+    private static (string AppId, string Relative)? AppPlace(string stored, IReadOnlyList<BackupShareRoot> roots) =>
+        BackupRestorePaths.Place(stored, roots) is { } place
+            ? place.Root.AppId is { } appId ? (appId, place.Relative) : null
+            : BackupRestorePaths.App(stored);
+
+    /// <summary>Puts an app's data back as a whole. With damaged or missing files in it the app keeps what it has.</summary>
+    private async Task RestoreAppAsync(JobRow row, BrowseVersion version, string appId, string stored, JobContext context)
+    {
+        var location = await LocationAsync(row, await CacheDirOfAsync(row, context.Cancellation), context.Cancellation);
+        await apps.RestoreAsync(appId, StagingPrefix + context.JobId.ToString(CultureInfo.InvariantCulture), async staging =>
+        {
+            var failures = await ResticRestoreAsync(row, location, version, [stored], HandlePath(staging) + "/r", context);
+            if (failures.Damaged.Count > 0)
+            {
+                await NoteDamageAsync(row.Id);
+            }
+            if (failures.Count > 0)
+            {
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?>
+                {
+                    ["reason"] = failures.Damaged.Count > 0 ? "app_damaged" : "app_errors",
+                    ["count"] = failures.Count,
+                    ["path"] = BackupRestorePaths.AppName(appId),
+                });
+            }
+            using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+            return BackupRestoreMerge.OpenStaged(restored, stored);
+        }, context.Cancellation);
     }
 
     /// <summary>
@@ -660,7 +709,7 @@ public sealed partial class BackupJobService
     }
 
     /// <summary>Makes the staging folder <paramref name="name"/> with its folder <c>r</c>, which only the daemon may enter.</summary>
-    private static SafeFileHandle MakeStaging(SafeFileHandle root, string name)
+    internal static SafeFileHandle MakeStaging(SafeFileHandle root, string name)
     {
         LinuxFs.MakeDirectory(root, name, 0x1C0);
         var staging = LinuxFs.OpenBeneath(root, name, LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
@@ -784,15 +833,9 @@ public sealed partial class BackupJobService
 
     private bool Restoring(long id) => _restoring.ContainsKey(id);
 
-    /// <summary>The cache of the job on the pool of its first source that is a dataset, or of a backup without folders on the first pool; null without one.</summary>
-    private async Task<string?> CacheDirOfAsync(JobRow row, CancellationToken cancellationToken)
-    {
-        var roots = await shares.ListIndexRootsAsync(cancellationToken);
-        return Settings(row).Sources.Select(source => roots.FirstOrDefault(root => root.Id == source.ShareId)?.Dataset).FirstOrDefault(dataset => dataset is not null) is { } dataset
-            ? await CacheDirAsync(dataset.Split('/')[0], row.Id, cancellationToken)
-            : FirstPool() is { } pool ? await CacheDirAsync(pool, row.Id, cancellationToken)
-            : null;
-    }
+    /// <summary>The cache of the job on the pool of what it backs up, or of a backup of nothing here on the first pool; null without one.</summary>
+    private async Task<string?> CacheDirOfAsync(JobRow row, CancellationToken cancellationToken) =>
+        (await SourcePoolAsync(Settings(row), cancellationToken) ?? FirstPool()) is { } pool ? await CacheDirAsync(pool, row.Id, cancellationToken) : null;
 
     /// <summary>A pool the box set up and that is there, for a backup of another box, which has no folder on this one.</summary>
     private string? FirstPool() =>
@@ -804,13 +847,13 @@ public sealed partial class BackupJobService
         return await RowAsync(connection, id, CancellationToken.None);
     }
 
-    /// <summary>Every shared folder and home now, with the names the app shows.</summary>
+    /// <summary>Every shared folder and home and the folders of the installed apps now, with the names the app shows.</summary>
     private async Task<List<BackupShareRoot>> ShareRootsAsync(CancellationToken cancellationToken)
     {
         var names = (await shares.ListPathsAsync(cancellationToken)).ToDictionary(share => share.Id, share => DisplayName(share.Name));
         return [.. (await shares.ListIndexRootsAsync(cancellationToken))
             .Where(root => names.ContainsKey(root.Id))
-            .Select(root => new BackupShareRoot(root.Id, names[root.Id], root.Path))];
+            .Select(root => new BackupShareRoot(root.Id, names[root.Id], root.Path)), .. apps.Roots()];
     }
 
     /// <summary>A version with its folders, and the version before it.</summary>
@@ -847,11 +890,13 @@ public sealed partial class BackupJobService
         }
         var roots = await ShareRootsAsync(cancellationToken);
         // Versions read before the box kept their folders: the job's folders now.
-        var fallback = Settings(row).Sources
+        var settings = Settings(row);
+        var fallback = settings.Sources
             .Select(source => roots.FirstOrDefault(root => root.Id == source.ShareId) is { } root
                 ? (root.Path.TrimEnd('/') + "/" + source.Path).TrimEnd('/')
                 : null)
             .OfType<string>()
+            .Concat(roots.Where(root => root.AppId is not null && settings.Apps?.Contains(root.AppId) == true).Select(root => root.Path))
             .ToList();
         var versions = rows.Select(version =>
         {

@@ -469,6 +469,20 @@ public static class ErrorCodes
     public const string AuthUsernameReserved = "auth.username.reserved";
 
     /// <summary>
+    /// The app <c>params.id</c> is not installed, or its pool is away, so its data cannot be put back. Install it from
+    /// the Store first; its files can also be restored into a folder.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupAppNotInstalled = "backup.app.not_installed";
+
+    /// <summary>
+    /// Only the whole data of the app <c>params.id</c> goes back in place, since single files would not fit to the rest;
+    /// they can be restored into a folder or downloaded.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupAppPartial = "backup.app.partial";
+
+    /// <summary>
     /// The backup's browse session ended (after ten minutes without a request, or for a run, a check or a change of a
     /// version). Open it again with the browse request.
     /// </summary>
@@ -562,8 +576,11 @@ public static class ErrorCodes
     /// A restore could not finish: <c>params.reason</c> is <c>place</c> (no shared folder or home holds the original
     /// place <c>params.path</c> now), <c>file_system</c> (<c>params.path</c> is on another file system than its shared
     /// folder), <c>damaged</c> (<c>params.count</c> files are damaged in the backup, the first in <c>params.files</c>; what
-    /// could be read of them is next to the others with the word damaged in the name) or <c>errors</c> (restic could not
-    /// restore <c>params.count</c> entries; the rest is in place and the Log Center names them).
+    /// could be read of them is next to the others with the word damaged in the name), <c>errors</c> (restic could not
+    /// restore <c>params.count</c> entries; the rest is in place and the Log Center names them), or for the app
+    /// <c>params.path</c>, which then keeps the data it had: <c>app_damaged</c> and <c>app_errors</c>
+    /// (<c>params.count</c> of its files are damaged in the backup or could not be restored) or <c>app_start</c> (its
+    /// backend did not start with the restored data).
     /// </summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupRestoreFailed = "backup.restore.failed";

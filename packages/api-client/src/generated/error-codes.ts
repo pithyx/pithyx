@@ -83,6 +83,8 @@ export const errorCodes = [
   'auth.totp.not_enrolled',
   'auth.username.invalid',
   'auth.username.reserved',
+  'backup.app.not_installed',
+  'backup.app.partial',
   'backup.browse.closed',
   'backup.check.failed',
   'backup.destination.invalid',

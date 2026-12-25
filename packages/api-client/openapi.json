@@ -8488,7 +8488,7 @@
         "tags": [
           "Backups"
         ],
-        "description": "Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot.",
+        "description": "Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot. Also every installed app, whose data a versioned backup can hold.",
         "operationId": "ListBackupSources",
         "responses": {
           "200": {
@@ -14364,6 +14364,46 @@
         },
         "description": "The newest version of the box's channel when it is newer than the installed one.\n    `Installable`: False when the box is older than MinimumVersion and needs a version in between first."
       },
+      "BackupAppOption": {
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "available",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The app's id."
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name by language, as in its manifest."
+          },
+          "icon": {
+            "type": "string",
+            "description": "The path of its icon."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Its pool is there and unlocked."
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What the app's folder takes now, its program included; null when the box does not know.",
+            "format": "int64"
+          }
+        },
+        "description": "An installed app whose data a versioned backup can hold."
+      },
       "BackupCategory": {
         "enum": [
           "users",
@@ -15055,7 +15095,8 @@
           "sources",
           "schedule",
           "enabled",
-          "retention"
+          "retention",
+          "isEmpty"
         ],
         "type": "object",
         "properties": {
@@ -15068,7 +15109,7 @@
             "items": {
               "$ref": "#/components/schemas/BackupSource"
             },
-            "description": "1 to 32 folders of shared folders or homes on a pool; none for a backup of another box that was only opened to restore from it, which stays switched off."
+            "description": "Up to 32 folders of shared folders or homes on a pool; without Apps at least one. Neither for a backup of another box that was only opened to restore from it, which stays switched off."
           },
           "schedule": {
             "type": "string",
@@ -15137,6 +15178,16 @@
             "description": "How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.",
             "format": "int32",
             "default": 0
+          },
+          "apps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of installed apps whose data it backs up, at most 100. Only for versioned backups; the excludes do not apply to them."
           }
         },
         "description": "What an administrator sets on a job."
@@ -15764,7 +15815,8 @@
       },
       "BackupSourceList": {
         "required": [
-          "sources"
+          "sources",
+          "apps"
         ],
         "type": "object",
         "properties": {
@@ -15773,9 +15825,15 @@
             "items": {
               "$ref": "#/components/schemas/BackupSourceOption"
             }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupAppOption"
+            }
           }
         },
-        "description": "Every shared folder and home, by name."
+        "description": "Every shared folder and home, by name, and every installed app."
       },
       "BackupSourceOption": {
         "required": [
@@ -17698,6 +17756,8 @@
           "auth.totp.not_enrolled",
           "auth.username.invalid",
           "auth.username.reserved",
+          "backup.app.not_installed",
+          "backup.app.partial",
           "backup.browse.closed",
           "backup.check.failed",
           "backup.destination.invalid",

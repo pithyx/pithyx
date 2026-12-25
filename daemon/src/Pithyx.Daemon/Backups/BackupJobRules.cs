@@ -9,6 +9,7 @@ public static class BackupJobRules
 {
     public const int MaxNameLength = 64;
     public const int MaxSources = 32;
+    public const int MaxApps = 100;
     public const int MaxExcludes = 100;
     public const int MaxExcludeLength = 500;
     public const int MaxKeep = 10_000;
@@ -37,6 +38,7 @@ public static class BackupJobRules
             throw Invalid("checkSchedule");
         }
         CheckNoTest(settings);
+        CheckNoApps(settings);
         if (settings.UploadLimitKib != 0)
         {
             throw Invalid("uploadLimitKib");
@@ -57,6 +59,7 @@ public static class BackupJobRules
             throw Invalid("checkReadPercent");
         }
         CheckNoTest(settings);
+        CheckNoApps(settings);
         if (settings.DownloadLimitKib != 0)
         {
             throw Invalid("downloadLimitKib");
@@ -70,6 +73,15 @@ public static class BackupJobRules
         if (!string.IsNullOrWhiteSpace(settings.TestSchedule) || settings.TestLimitGib != 0)
         {
             throw Invalid("testSchedule");
+        }
+    }
+
+    /// <summary>Only a versioned backup holds apps: a mirror's half-written copy of a database would be the only one.</summary>
+    private static void CheckNoApps(BackupJobSettings settings)
+    {
+        if (settings.Apps is { Count: > 0 })
+        {
+            throw Invalid("apps");
         }
     }
 
@@ -120,10 +132,10 @@ public static class BackupJobRules
 
     /// <summary>
     /// The settings of a versioned backup. With <paramref name="opened"/> it is one of another box, opened to restore from
-    /// it: without folders it only never runs by itself.
+    /// it: without folders and apps it only never runs by itself.
     /// </summary>
     public static BackupJobSettings Check(BackupJobSettings settings, bool opened = false) =>
-        CheckAll(settings, withoutSources: opened && settings is { Sources: null or { Count: 0 }, Enabled: false });
+        CheckAll(settings, withoutSources: opened && settings is { IsEmpty: true, Enabled: false });
 
     private static BackupJobSettings CheckAll(BackupJobSettings settings, bool withoutSources)
     {
@@ -133,7 +145,8 @@ public static class BackupJobRules
         {
             throw Invalid("name");
         }
-        var sources = withoutSources ? [] : CheckSources(settings.Sources);
+        var apps = CheckApps(settings.Apps);
+        var sources = withoutSources || (apps.Count > 0 && settings.Sources is null or { Count: 0 }) ? [] : CheckSources(settings.Sources);
         var schedule = CheckCron(settings.Schedule, "schedule");
         var retention = settings.Retention ?? throw Invalid("retention");
         int[] keeps = [retention.Last, retention.Hourly, retention.Daily, retention.Weekly, retention.Monthly, retention.Yearly];
@@ -176,6 +189,7 @@ public static class BackupJobRules
             Excludes = excludes,
             CheckSchedule = checkSchedule,
             TestSchedule = testSchedule,
+            Apps = apps,
         };
     }
 
@@ -315,6 +329,43 @@ public static class BackupJobRules
             result.Add(checkedSource);
         }
         return result;
+    }
+
+    private static List<string> CheckApps(IReadOnlyList<string>? apps)
+    {
+        var result = (apps ?? []).Distinct(StringComparer.Ordinal).ToList();
+        return result.Count <= MaxApps && result.All(AppId.IsValid) ? result : throw Invalid("apps");
+    }
+
+    /// <summary>A path as a restic pattern that matches only it.</summary>
+    public static string EscapePattern(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return string.Concat(path.Select(character => character is '*' or '?' or '[' or '\\' ? "\\" + character : character.ToString()));
+    }
+
+    /// <summary>
+    /// The excludes of a backup that also holds apps, bound to its folders: a pattern such as <c>*.log</c> would
+    /// otherwise take files out of an app's database.
+    /// </summary>
+    public static IEnumerable<string> FolderExcludes(IReadOnlyList<string> patterns, IReadOnlyList<string> folders)
+    {
+        ArgumentNullException.ThrowIfNull(patterns);
+        ArgumentNullException.ThrowIfNull(folders);
+        foreach (var pattern in patterns)
+        {
+            var negated = pattern.StartsWith('!');
+            var rest = negated ? pattern[1..] : pattern;
+            if (rest.StartsWith('/'))
+            {
+                yield return pattern;
+                continue;
+            }
+            foreach (var folder in folders)
+            {
+                yield return (negated ? "!" : "") + EscapePattern(folder.TrimEnd('/')) + "/**/" + rest;
+            }
+        }
     }
 
     private static string CheckCron(string? cron, string field)
