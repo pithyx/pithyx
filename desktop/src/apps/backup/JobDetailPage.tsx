@@ -52,6 +52,7 @@ import {
   useWhen,
   SourceList,
 } from './JobsPage';
+import { targetAddress } from './share';
 import styles from './Backup.module.css';
 
 /**
@@ -310,11 +311,7 @@ function SettingsFacts({ job, target }: { job: BackupJob; target: BackupTarget |
           ? ''
           : t('detail.targetValue', {
               name: target.name,
-              address: t('targets.address', {
-                user: target.user,
-                host: target.host,
-                port: target.port,
-              }),
+              address: targetAddress(t, target),
             })}
       </dd>
       {job.kind === 'pull' ? (

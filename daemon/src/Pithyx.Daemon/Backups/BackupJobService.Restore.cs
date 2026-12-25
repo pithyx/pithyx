@@ -347,7 +347,7 @@ public sealed partial class BackupJobService
             }
             password = BackupTargetRules.CheckPassword(back.Password);
             var user = BackupTargetRules.CheckUser(back.User);
-            server = (await targets.EndpointAsync((await JobRowAsync(id)).TargetId, cancellationToken, BackupTargetPurpose.Server)).Endpoint with { User = user };
+            server = (await targets.ServerAsync((await JobRowAsync(id)).TargetId, cancellationToken, BackupTargetPurpose.Server)).Endpoint with { User = user };
         }
         ResolvedRestoreTarget? into = null;
         if (request.Destination is { } destination)
@@ -777,7 +777,7 @@ public sealed partial class BackupJobService
             throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
         }
         // A connection that breaks off fails every file that is left; that is one error, not a damaged backup.
-        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null || ResticOutput.LostConnection(result.StandardError)))
+        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupTargetAccess.ConnectionFailure(result.StandardError) is not null || ResticOutput.LostConnection(result.StandardError)))
         {
             LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
             var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)

@@ -16,7 +16,7 @@ A mirror keeps no versions and is not encrypted. A file that is changed, damaged
 
 ## What the target needs
 
-A mirror needs rsync on the target and a user who may run it over SSH. The target's SFTP folder alone is not enough: when the target lets the box in for SFTP only, or has no rsync, adding the mirror fails with [`backup.target.rsync_missing`](/docs/reference/errors/#backup.target.rsync_missing).
+A mirror needs rsync on the target and a user who may run it over SSH. A [network folder](/docs/admin/backup-targets/#a-network-folder-smb) cannot hold a mirror, so the dialog does not offer it. The target's SFTP folder alone is not enough: when the target lets the box in for SFTP only, or has no rsync, adding the mirror fails with [`backup.target.rsync_missing`](/docs/reference/errors/#backup.target.rsync_missing).
 
 - A Linux server with rsync installed works with the user of the target.
 - On a second Pithyx box, use a user with the right **Sign in over SSH with a shell**, and switch on **SSH logins** under Settings > **File services** there. A user with SFTP only cannot run rsync.

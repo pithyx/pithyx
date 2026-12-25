@@ -13,7 +13,8 @@ public sealed record SnapshotMount(string Snapshot, string Mountpoint);
 
 /// <summary>
 /// restic's command lines (D415), pure: every call runs with a cleared environment, the repository over SFTP through
-/// the target's hardened ssh (<see cref="BackupSsh.Options"/>), the key from a file, and JSON output.
+/// the target's hardened ssh (<see cref="BackupSsh.Options"/>) or in a mounted share (<see cref="BackupSmb"/>), the key
+/// from a file, and JSON output.
 /// </summary>
 public static class ResticCommands
 {
@@ -80,16 +81,18 @@ public static class ResticCommands
         return "ssh " + string.Join(' ', sshOptions) + " " + BackupSsh.Alias + " -s sftp";
     }
 
-    /// <summary>The flags every call has: repository, key, ssh, limits and the cache.</summary>
-    public static IReadOnlyList<string> Global(string remotePath, string passwordFile, IReadOnlyList<string> sshOptions, int uploadLimitKib, int downloadLimitKib, string? cacheDir)
+    /// <summary>The flags of a repository on a server, reached with <paramref name="sshOptions"/>.</summary>
+    public static IReadOnlyList<string> OverSftp(string remotePath, IReadOnlyList<string> sshOptions) =>
+        ["-r", Repository(remotePath), "-o", "sftp.command=" + SftpCommand(sshOptions)];
+
+    /// <summary>The flags of a repository in a mounted share.</summary>
+    public static IReadOnlyList<string> InFolder(string mountpoint, string path) =>
+        ["-r", Path.Combine(mountpoint, path.TrimStart('/'))];
+
+    /// <summary>The flags every call has: where the repository is, its key, limits and the cache.</summary>
+    public static IReadOnlyList<string> Global(IReadOnlyList<string> repository, string passwordFile, int uploadLimitKib, int downloadLimitKib, string? cacheDir)
     {
-        var arguments = new List<string>
-        {
-            "-r", Repository(remotePath),
-            "--password-file", passwordFile,
-            "-o", "sftp.command=" + SftpCommand(sshOptions),
-            "--json",
-        };
+        var arguments = new List<string>([.. repository, "--password-file", passwordFile, "--json"]);
         if (uploadLimitKib > 0)
         {
             arguments.AddRange(["--limit-upload", Text(uploadLimitKib)]);
@@ -102,9 +105,13 @@ public static class ResticCommands
         return arguments;
     }
 
-    /// <summary><c>env</c>'s arguments that run restic with a cleared environment and <paramref name="arguments"/>.</summary>
-    public static IReadOnlyList<string> Env(IReadOnlyList<string> arguments) =>
-        [.. BackupSsh.CleanEnvironment(), "RESTIC_PROGRESS_FPS=" + ProgressFps, "restic", .. arguments];
+    /// <summary>
+    /// <c>env</c>'s arguments that run restic with a cleared environment and <paramref name="arguments"/>. For a
+    /// repository in a mounted share Go's scheduler sends no signals, since they interrupt calls of the kernel's SMB
+    /// client (restic's documentation asks for it).
+    /// </summary>
+    public static IReadOnlyList<string> Env(IReadOnlyList<string> arguments, bool inShare = false) =>
+        [.. BackupSsh.CleanEnvironment(), "RESTIC_PROGRESS_FPS=" + ProgressFps, .. inShare ? ["GODEBUG=asyncpreemptoff=1"] : Array.Empty<string>(), "restic", .. arguments];
 
     public static IReadOnlyList<string> Init(IReadOnlyList<string> global) => [.. global, "init"];
 
@@ -455,7 +462,7 @@ public static partial class ResticOutput
 
     /// <summary>
     /// The error of a failed call, or null for exit 0 (and 3 of a backup, which is a warning). Connection failures are
-    /// read from ssh's messages in stderr, as for a target's test.
+    /// read from the messages in stderr, as for a target's test.
     /// </summary>
     public static PithyxException? Failure(int exitCode, string standardError, string remotePath)
     {
@@ -464,7 +471,7 @@ public static partial class ResticOutput
         {
             return null;
         }
-        if (BackupSsh.ConnectionFailure(standardError) is { } connection)
+        if (BackupTargetAccess.ConnectionFailure(standardError) is { } connection)
         {
             return connection;
         }
@@ -477,8 +484,10 @@ public static partial class ResticOutput
             _ when standardError.Contains("config file already exists", StringComparison.Ordinal) =>
                 new PithyxException(ErrorCodes.BackupRepositoryExists, new Dictionary<string, object?> { ["path"] = remotePath }),
             _ when LostConnection(standardError) => BackupSsh.Unreachable("lost"),
-            _ when standardError.Contains("sftp: no space left on device", StringComparison.Ordinal) =>
+            _ when standardError.Contains("sftp: no space left on device", StringComparison.Ordinal) || BackupSmb.FullShare(standardError) =>
                 new PithyxException(ErrorCodes.BackupTargetNotWritable, new Dictionary<string, object?> { ["path"] = remotePath, ["reason"] = "full" }),
+            _ when BackupSmb.ReadOnlyShare(standardError) =>
+                new PithyxException(ErrorCodes.BackupTargetNotWritable, new Dictionary<string, object?> { ["path"] = remotePath, ["reason"] = "write" }),
             _ when IsDamage(standardError) => new PithyxException(ErrorCodes.BackupRepositoryDamaged),
             _ => new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = exitCode }),
         };

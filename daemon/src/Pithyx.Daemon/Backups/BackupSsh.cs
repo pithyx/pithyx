@@ -5,14 +5,8 @@ using Pithyx.Daemon.Errors;
 
 namespace Pithyx.Daemon.Backups;
 
-/// <summary>What a target needs for a connection: where it is and the keys on both ends.</summary>
-public sealed record SshEndpoint(string Host, int Port, string User, string HostKey, string PrivateKey);
-
-/// <summary>The size of the file system behind an SFTP folder and what its user can still write, in bytes.</summary>
-public sealed record SftpSpace(long TotalBytes, long FreeBytes);
-
-/// <summary>What a target's connection test found: null for no error, and the space when the server reported it.</summary>
-public sealed record SftpProbe(PithyxException? Error, SftpSpace? Space);
+/// <summary>A server reached over SSH: where it is and the keys on both ends.</summary>
+public sealed record SshEndpoint(string Host, int Port, string User, string HostKey, string PrivateKey) : TargetEndpoint;
 
 /// <summary>
 /// SSH for backup targets, through <see cref="ICommandRunner"/> and hardened like the catalogs' git (D414): no system or
@@ -30,10 +24,8 @@ public sealed partial class BackupSsh(ICommandRunner commands)
 
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(60);
 
-    private const int MaxRepositoryFiles = 20;
-    private const int SearchDepth = 2;
-    private const int MaxSearchedFolders = 200;
-    private const int MaxRepositoryFileSize = 64 * 1024;
+    public const int MaxRepositoryFiles = 20;
+    public const int MaxRepositoryFileSize = 64 * 1024;
 
     /// <summary>Makes an Ed25519 key; returns the private key in OpenSSH format and the public line.</summary>
     public async Task<(string PrivateKey, string PublicKey)> KeygenAsync(string comment, CancellationToken cancellationToken)
@@ -80,7 +72,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     /// <see cref="ErrorCodes.BackupTargetHostKeyChanged"/>, <see cref="ErrorCodes.BackupTargetAuthFailed"/> or
     /// <see cref="ErrorCodes.BackupTargetNotWritable"/>.
     /// </summary>
-    public async Task<SftpProbe> ProbeAsync(SshEndpoint endpoint, string path, CancellationToken cancellationToken)
+    public async Task<TargetProbe> ProbeAsync(SshEndpoint endpoint, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         using var folder = new KeyFolder();
@@ -97,10 +89,10 @@ public sealed partial class BackupSsh(ICommandRunner commands)
         }
         catch (TimeoutException)
         {
-            return new SftpProbe(Unreachable("timeout"), null);
+            return new TargetProbe(Unreachable("timeout"), null);
         }
         var error = ProbeOutcome(result, path);
-        return new SftpProbe(error, error is null ? ParseSpace(result.StandardOutput) : null);
+        return new TargetProbe(error, error is null ? ParseSpace(result.StandardOutput) : null);
     }
 
     /// <summary>
@@ -122,7 +114,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     }
 
     /// <summary>The space behind the target's folder; null when the server cannot be reached or does not report it.</summary>
-    public async Task<SftpSpace?> SpaceAsync(SshEndpoint endpoint, string path, CancellationToken cancellationToken)
+    public async Task<TargetSpace?> SpaceAsync(SshEndpoint endpoint, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(path);
@@ -149,28 +141,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(path);
-        var found = new List<(string, int)>();
-        var folders = new List<string> { "" };
-        for (var depth = 0; depth <= SearchDepth && folders.Count > 0; depth++)
-        {
-            var listings = await ListAsync(endpoint, path, folders, cancellationToken);
-            var next = new List<string>();
-            foreach (var (folder, names) in listings)
-            {
-                if (names.Contains("config") && names.Contains("keys") && names.Contains("snapshots"))
-                {
-                    found.Add((folder, 0));
-                }
-                else
-                {
-                    // Names BackupJobRules.CheckRepository would refuse cannot be connected anyway.
-                    next.AddRange(names.Where(name => !name.StartsWith('.') && !name.Any(character => character is '"' or '\\' or ':' or '*' or '?' or '[')).Select(name => folder.Length == 0 ? name : folder + "/" + name));
-                }
-            }
-            folders = [.. next.Take(MaxSearchedFolders)];
-        }
-        var versions = await ListAsync(endpoint, path, [.. found.Select(entry => (entry.Item1.Length == 0 ? "" : entry.Item1 + "/") + "snapshots")], cancellationToken);
-        return [.. found.Select((entry, index) => (entry.Item1, index < versions.Count ? versions[index].Names.Count : 0)).OrderBy(entry => entry.Item1, StringComparer.OrdinalIgnoreCase)];
+        return await BackupTargetAccess.SearchAsync(folders => ListAsync(endpoint, path, folders, cancellationToken));
     }
 
     /// <summary>The names in each folder below <paramref name="path"/>; none for one that is no folder.</summary>
@@ -286,7 +257,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
     /// Reads sftp's <c>df</c> table (OpenSSH, statvfs@openssh.com): a header with Size, Used and Avail, then a line of
     /// KiB. Null without the table, which a server without the extension leaves out.
     /// </summary>
-    public static SftpSpace? ParseSpace(string standardOutput)
+    public static TargetSpace? ParseSpace(string standardOutput)
     {
         ArgumentNullException.ThrowIfNull(standardOutput);
         var lines = standardOutput.Split('\n');
@@ -303,7 +274,7 @@ public sealed partial class BackupSsh(ICommandRunner commands)
                 && long.TryParse(values[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var available)
                 && size > 0)
             {
-                return new SftpSpace(size * 1024, Math.Min(available, size) * 1024);
+                return new TargetSpace(size * 1024, Math.Min(available, size) * 1024);
             }
             return null;
         }

@@ -13,11 +13,13 @@ namespace Pithyx.Daemon.Backups;
 /// The backup targets (#393, D414): servers the box reaches over SFTP, each with its own SSH key the box makes and the
 /// host key the administrator confirmed. A target is saved only with a host key; a later connection accepts no other,
 /// and a changed key is confirmed again by an administrator (<see cref="SetHostKeyAsync"/>). A password signs in once to
-/// add the box's key (<see cref="AuthorizeAsync"/>, D426) and is never stored.
+/// add the box's key (<see cref="AuthorizeAsync"/>, D426) and is never stored. A folder shared over SMB (D437) has no
+/// keys: its password is stored, never returned, and never sent to another server than the one it was entered for.
 /// </summary>
 public sealed partial class BackupTargetService(
     SqliteConnectionFactory connections,
     BackupSsh ssh,
+    BackupTargetAccess access,
     AuditLog audit,
     TimeProvider time,
     ILogger<BackupTargetService> logger)
@@ -32,7 +34,8 @@ public sealed partial class BackupTargetService(
         SELECT id AS Id, name AS Name, kind AS Kind, host AS Host, port AS Port, user_name AS UserName, path AS Path,
             host_key AS HostKey, ssh_private_key AS PrivateKey, ssh_public_key AS PublicKey, created_at AS CreatedAt,
             tested_at AS TestedAt, test_error_code AS TestErrorCode, test_error_params AS TestErrorParams,
-            space_total_bytes AS SpaceTotalBytes, space_free_bytes AS SpaceFreeBytes, space_at AS SpaceAt, purpose AS Purpose
+            space_total_bytes AS SpaceTotalBytes, space_free_bytes AS SpaceFreeBytes, space_at AS SpaceAt, purpose AS Purpose,
+            share AS Share, password AS Password
         FROM backup_targets
         """;
 
@@ -65,6 +68,10 @@ public sealed partial class BackupTargetService(
     public async Task<BackupTarget> CreateAsync(ClaimsPrincipal caller, BackupTargetRequest request, CancellationToken cancellationToken)
     {
         var target = BackupTargetRules.Check(request);
+        if (target.Kind == BackupTargetKind.Smb)
+        {
+            return await CreateShareAsync(caller, target, BackupTargetRules.CheckSmbPassword(request.Password), cancellationToken);
+        }
         if (target.HostKey is null)
         {
             throw BackupTargetRules.Invalid("hostKey");
@@ -115,17 +122,79 @@ public sealed partial class BackupTargetService(
         return View(await RowAsync(connection, id, cancellationToken));
     }
 
-    /// <summary>Signs in to a target once with a password, adds the box's key there if it is missing, and tests the connection.</summary>
+    /// <summary>Saves a target over SMB after a test: one the box cannot use, as with a wrong password, saves nothing.</summary>
+    private async Task<BackupTarget> CreateShareAsync(ClaimsPrincipal caller, CheckedTarget target, string password, CancellationToken cancellationToken)
+    {
+        await using var connection = await connections.OpenAsync(cancellationToken);
+        await EnsureNameFreeAsync(connection, target.Name, null, cancellationToken);
+        var (error, space) = await access.ProbeAsync(new SmbEndpoint(target.Host, target.Port, target.Share!, target.User, password), target.Path, cancellationToken);
+        if (error is not null)
+        {
+            throw error;
+        }
+        var now = SessionService.Format(time.GetUtcNow());
+        long id;
+        try
+        {
+            id = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+                """
+                INSERT INTO backup_targets (name, kind, host, port, user_name, path, share, password, created_at, updated_at, tested_at)
+                VALUES (@Name, 'smb', @Host, @Port, @User, @Path, @Share, @password, @now, @now, @now)
+                RETURNING id
+                """,
+                new { target.Name, target.Host, target.Port, target.User, target.Path, target.Share, password, now },
+                cancellationToken: cancellationToken));
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            throw NameTaken(target.Name);
+        }
+        if (space is not null)
+        {
+            await SaveSpaceAsync(connection, id, space, cancellationToken);
+        }
+        await audit.RecordAsync(caller, TargetCreated, target.Name, new Dictionary<string, string>
+        {
+            ["host"] = target.Host,
+            ["port"] = BackupTargetRules.Text(target.Port),
+            ["share"] = target.Share!,
+            ["user"] = target.User,
+        }, cancellationToken);
+        LogShareCreated(id, target.Host, target.Port, target.Share!);
+        return View(await RowAsync(connection, id, cancellationToken));
+    }
+
+    /// <summary>
+    /// Signs in to a target once with a password, adds the box's key there if it is missing, and tests the connection. For
+    /// a target over SMB the password replaces the stored one once the box could use the target with it.
+    /// </summary>
     public async Task<BackupTarget> AuthorizeAsync(ClaimsPrincipal caller, long id, BackupTargetPassword request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var password = BackupTargetRules.CheckPassword(request.Password);
         TargetRow row;
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
             row = await RowAsync(connection, id, cancellationToken);
         }
-        await ssh.AuthorizeAsync(Endpoint(row), password, KeyLine(Purpose(row), row.Path, row.PublicKey), cancellationToken);
+        if (Kind(row) == BackupTargetKind.Smb)
+        {
+            var stored = BackupTargetRules.CheckSmbPassword(request.Password);
+            if ((await access.ProbeAsync(((SmbEndpoint)Endpoint(row)) with { Password = stored }, row.Path, cancellationToken)).Error is { } error)
+            {
+                throw error;
+            }
+            await using (var connection = await connections.OpenAsync(cancellationToken))
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "UPDATE backup_targets SET password = @stored, updated_at = @now WHERE id = @id",
+                    new { id, stored, now = SessionService.Format(time.GetUtcNow()) },
+                    cancellationToken: cancellationToken));
+            }
+            await RecordAuthorizedAsync(caller, row.Name, row.Host, row.UserName, CancellationToken.None);
+            return await TestAsync(id, cancellationToken);
+        }
+        var password = BackupTargetRules.CheckPassword(request.Password);
+        await ssh.AuthorizeAsync((SshEndpoint)Endpoint(row), password, KeyLine(Purpose(row), row.Path, row.PublicKey!), cancellationToken);
         await RecordAuthorizedAsync(caller, row.Name, row.Host, row.UserName, CancellationToken.None);
         return await TestAsync(id, cancellationToken);
     }
@@ -138,34 +207,38 @@ public sealed partial class BackupTargetService(
         await audit.RecordAsync(caller, TargetAuthorized, name, new Dictionary<string, string> { ["host"] = host, ["user"] = user }, cancellationToken);
 
     /// <summary>
-    /// Changes a target. A new host or port needs the new server's confirmed host key; the target keeps its SSH key. A
-    /// change of where it points forgets the last test.
+    /// Changes a target. A new host or port needs the new server's confirmed host key; the target keeps its SSH key. Over
+    /// SMB a new server or user needs the password again. A change of where it points forgets the last test.
     /// </summary>
     public async Task<BackupTarget> UpdateAsync(ClaimsPrincipal caller, long id, BackupTargetRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         await using var connection = await connections.OpenAsync(cancellationToken);
         var row = await RowAsync(connection, id, cancellationToken);
-        var target = BackupTargetRules.Check(request with { Purpose = Purpose(row) });
+        var target = BackupTargetRules.Check(request with { Purpose = Purpose(row), Kind = Kind(row) });
+        var smb = target.Kind == BackupTargetKind.Smb;
         var moved = row.Host != target.Host || row.Port != target.Port;
-        if (moved && target.HostKey is null)
+        var password = !smb ? null
+            : request.Password is not null || moved || row.UserName != target.User ? BackupTargetRules.CheckSmbPassword(request.Password)
+            : row.Password;
+        if (!smb && moved && target.HostKey is null)
         {
             throw BackupTargetRules.Invalid("hostKey");
         }
         await EnsureNameFreeAsync(connection, target.Name, id, cancellationToken);
         var hostKey = target.HostKey?.Key ?? row.HostKey;
-        var retest = moved || row.UserName != target.User || row.Path != target.Path || hostKey != row.HostKey;
+        var retest = moved || row.UserName != target.User || row.Path != target.Path || hostKey != row.HostKey || row.Share != target.Share || row.Password != password;
         try
         {
             await connection.ExecuteAsync(new CommandDefinition(
                 """
-                UPDATE backup_targets SET name = @Name, host = @Host, port = @Port, user_name = @User, path = @Path, host_key = @hostKey, updated_at = @now,
+                UPDATE backup_targets SET name = @Name, host = @Host, port = @Port, user_name = @User, path = @Path, host_key = @hostKey, share = @Share, password = @password, updated_at = @now,
                     tested_at = CASE WHEN @retest THEN NULL ELSE tested_at END,
                     test_error_code = CASE WHEN @retest THEN NULL ELSE test_error_code END,
                     test_error_params = CASE WHEN @retest THEN NULL ELSE test_error_params END
                 WHERE id = @id
                 """,
-                new { id, target.Name, target.Host, target.Port, target.User, target.Path, hostKey, retest, now = SessionService.Format(time.GetUtcNow()) },
+                new { id, target.Name, target.Host, target.Port, target.User, target.Path, target.Share, hostKey, password, retest, now = SessionService.Format(time.GetUtcNow()) },
                 cancellationToken: cancellationToken));
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
@@ -174,7 +247,7 @@ public sealed partial class BackupTargetService(
         }
         if (hostKey != row.HostKey)
         {
-            await RecordHostKeyAsync(caller, target.Name, row.HostKey, target.HostKey!, cancellationToken);
+            await RecordHostKeyAsync(caller, target.Name, row.HostKey ?? "", target.HostKey!, cancellationToken);
         }
         return View(await RowAsync(connection, id, cancellationToken));
     }
@@ -186,6 +259,10 @@ public sealed partial class BackupTargetService(
         var hostKey = SshHostKeys.Parse(request.HostKey) ?? throw BackupTargetRules.Invalid("hostKey");
         await using var connection = await connections.OpenAsync(cancellationToken);
         var row = await RowAsync(connection, id, cancellationToken);
+        if (row.HostKey is null)
+        {
+            throw BackupTargetRules.Invalid("hostKey");
+        }
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE backup_targets SET host_key = @key, updated_at = @now, tested_at = NULL, test_error_code = NULL, test_error_params = NULL WHERE id = @id",
             new { id, key = hostKey.Key, now = SessionService.Format(time.GetUtcNow()) },
@@ -206,8 +283,8 @@ public sealed partial class BackupTargetService(
             row = await RowAsync(connection, id, cancellationToken);
         }
         var (error, space) = Purpose(row) == BackupTargetPurpose.Server
-            ? new SftpProbe(await ssh.ProbeServerAsync(Endpoint(row), cancellationToken), null)
-            : await ssh.ProbeAsync(Endpoint(row), row.Path, cancellationToken);
+            ? new TargetProbe(await ssh.ProbeServerAsync((SshEndpoint)Endpoint(row), cancellationToken), null)
+            : await access.ProbeAsync(Endpoint(row), row.Path, cancellationToken);
         if (error is null)
         {
             LogTestSucceeded(id);
@@ -241,7 +318,7 @@ public sealed partial class BackupTargetService(
         {
             row = await RowAsync(connection, id, cancellationToken);
         }
-        if (await ssh.SpaceAsync(Endpoint(row), row.Path, cancellationToken) is not { } space)
+        if (await access.SpaceAsync(Endpoint(row), row.Path, cancellationToken) is not { } space)
         {
             LogSpaceUnknown(id);
             return;
@@ -252,7 +329,7 @@ public sealed partial class BackupTargetService(
         }
     }
 
-    private async Task SaveSpaceAsync(SqliteConnection connection, long id, SftpSpace space, CancellationToken cancellationToken) =>
+    private async Task SaveSpaceAsync(SqliteConnection connection, long id, TargetSpace space, CancellationToken cancellationToken) =>
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE backup_targets SET space_total_bytes = @TotalBytes, space_free_bytes = @FreeBytes, space_at = @now WHERE id = @id",
             new { id, space.TotalBytes, space.FreeBytes, now = SessionService.Format(time.GetUtcNow()) },
@@ -278,7 +355,7 @@ public sealed partial class BackupTargetService(
     /// The connection details of a target or server, keys included, for the backup runs. A target of the other purpose
     /// counts as missing.
     /// </summary>
-    public async Task<(SshEndpoint Endpoint, string Path)> EndpointAsync(long id, CancellationToken cancellationToken, BackupTargetPurpose purpose = BackupTargetPurpose.Target)
+    public async Task<(TargetEndpoint Endpoint, string Path)> EndpointAsync(long id, CancellationToken cancellationToken, BackupTargetPurpose purpose = BackupTargetPurpose.Target)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
         var row = await RowAsync(connection, id, cancellationToken);
@@ -287,6 +364,15 @@ public sealed partial class BackupTargetService(
             throw new PithyxException(ErrorCodes.BackupTargetNotFound, new Dictionary<string, object?> { ["id"] = id });
         }
         return (Endpoint(row), row.Path);
+    }
+
+    /// <summary>As <see cref="EndpointAsync"/>, for mirrors and server backups: rsync needs a server it reaches over SSH.</summary>
+    public async Task<(SshEndpoint Endpoint, string Path)> ServerAsync(long id, CancellationToken cancellationToken, BackupTargetPurpose purpose = BackupTargetPurpose.Target)
+    {
+        var (endpoint, path) = await EndpointAsync(id, cancellationToken, purpose);
+        return endpoint is SshEndpoint server
+            ? (server, path)
+            : throw new PithyxException(ErrorCodes.BackupJobUnsupported, new Dictionary<string, object?> { ["action"] = "share" });
     }
 
     /// <summary>
@@ -320,7 +406,11 @@ public sealed partial class BackupTargetService(
 
     private static string Text(BackupTargetPurpose purpose) => purpose == BackupTargetPurpose.Server ? "server" : "target";
 
-    private static SshEndpoint Endpoint(TargetRow row) => new(row.Host, (int)row.Port, row.UserName, row.HostKey, row.PrivateKey);
+    private static BackupTargetKind Kind(TargetRow row) => row.Kind == "smb" ? BackupTargetKind.Smb : BackupTargetKind.Sftp;
+
+    private static TargetEndpoint Endpoint(TargetRow row) => Kind(row) == BackupTargetKind.Smb
+        ? new SmbEndpoint(row.Host, (int)row.Port, row.Share!, row.UserName, row.Password!)
+        : new SshEndpoint(row.Host, (int)row.Port, row.UserName, row.HostKey!, row.PrivateKey!);
 
     private async Task RecordHostKeyAsync(ClaimsPrincipal caller, string name, string previous, BackupHostKey current, CancellationToken cancellationToken)
     {
@@ -352,7 +442,7 @@ public sealed partial class BackupTargetService(
 
     private static BackupTarget View(TargetRow row)
     {
-        var hostKey = SshHostKeys.Parse(row.HostKey) ?? new BackupHostKey("", row.HostKey, "");
+        var hostKey = row.HostKey is null ? null : SshHostKeys.Parse(row.HostKey) ?? new BackupHostKey("", row.HostKey, "");
         var test = row.TestedAt is null
             ? null
             : new BackupTargetTest(
@@ -363,7 +453,7 @@ public sealed partial class BackupTargetService(
         return new BackupTarget(
             row.Id,
             row.Name,
-            BackupTargetKind.Sftp,
+            Kind(row),
             row.Host,
             (int)row.Port,
             row.UserName,
@@ -374,7 +464,8 @@ public sealed partial class BackupTargetService(
             test,
             row is { SpaceTotalBytes: { } total, SpaceFreeBytes: { } free, SpaceAt: { } at } ? new BackupTargetSpace(total, free, SessionService.Parse(at)) : null,
             Purpose(row),
-            Purpose(row) == BackupTargetPurpose.Server ? BackupTargetRules.AuthorizedKeys(row.Path, row.PublicKey) : null);
+            Purpose(row) == BackupTargetPurpose.Server ? BackupTargetRules.AuthorizedKeys(row.Path, row.PublicKey!) : null,
+            row.Share);
     }
 
     private sealed class TargetRow
@@ -386,9 +477,11 @@ public sealed partial class BackupTargetService(
         public long Port { get; init; }
         public string UserName { get; init; } = "";
         public string Path { get; init; } = "";
-        public string HostKey { get; init; } = "";
-        public string PrivateKey { get; init; } = "";
-        public string PublicKey { get; init; } = "";
+        public string? HostKey { get; init; }
+        public string? PrivateKey { get; init; }
+        public string? PublicKey { get; init; }
+        public string? Share { get; init; }
+        public string? Password { get; init; }
         public string CreatedAt { get; init; } = "";
         public string? TestedAt { get; init; }
         public string? TestErrorCode { get; init; }
@@ -401,6 +494,9 @@ public sealed partial class BackupTargetService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Backup target {TargetId} added for {Host} port {Port} with host key {Fingerprint}")]
     private partial void LogCreated(long targetId, string host, int port, string fingerprint);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Backup target {TargetId} added for {Host} port {Port}, share {Share}")]
+    private partial void LogShareCreated(long targetId, string host, int port, string share);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Backup target {TargetId} removed")]
     private partial void LogDeleted(long targetId);

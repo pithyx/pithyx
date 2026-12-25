@@ -29,7 +29,7 @@ namespace Pithyx.Daemon.Backups;
 public sealed partial class BackupJobService(
     SqliteConnectionFactory connections,
     BackupTargetService targets,
-    BackupSsh ssh,
+    BackupTargetAccess access,
     BackupRestic restic,
     BackupBrowser browser,
     ShareService shares,
@@ -126,7 +126,7 @@ public sealed partial class BackupJobService(
         IReadOnlyList<(string Path, int Versions)> found;
         try
         {
-            found = await ssh.FindRepositoriesAsync(endpoint, path, cancellationToken);
+            found = await access.FindRepositoriesAsync(endpoint, path, cancellationToken);
         }
         catch (PithyxException error) when (error.Code.StartsWith("backup.target.", StringComparison.Ordinal))
         {

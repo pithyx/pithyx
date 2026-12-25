@@ -137,7 +137,7 @@ public sealed partial class BackupJobService
         {
             var row = await JobRowAsync(id);
             version = version with { Mount = await PullMountpointAsync(row, context.Cancellation) };
-            var (_, path) = await targets.EndpointAsync(row.TargetId, context.Cancellation, BackupTargetPurpose.Server);
+            var (_, path) = await targets.ServerAsync(row.TargetId, context.Cancellation, BackupTargetPurpose.Server);
             var suffix = ".before-restore-" + time.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             var report = new RsyncReport();
             var (added, replaced) = (0L, 0L);

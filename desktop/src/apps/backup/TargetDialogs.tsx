@@ -14,18 +14,30 @@ import {
   type BackupTargetRequest,
 } from '../sdk/backups';
 import { describeProblem } from '../storage/shared';
+import { parseShare, shareText } from './share';
 import styles from './Backup.module.css';
 
 /** What the administrator types for a target; the port as typed, empty for 22. */
 interface Fields {
+  kind: BackupTarget['kind'];
   name: string;
+  /** Of a folder shared over SMB, in place of server, port and folder. */
+  share: string;
   host: string;
   port: string;
   user: string;
   path: string;
 }
 
-const EMPTY: Fields = { name: '', host: '', port: '', user: '', path: '' };
+const EMPTY: Fields = {
+  kind: 'sftp',
+  name: '',
+  share: '',
+  host: '',
+  port: '',
+  user: '',
+  path: '',
+};
 
 const PORT = /^\d{1,5}$/;
 
@@ -51,10 +63,12 @@ function requestOf(
   password = '',
 ): BackupTargetRequest {
   return {
-    ...serverOf(fields),
+    ...(fields.kind === 'smb'
+      ? (parseShare(fields.share) ?? { host: '' })
+      : { ...serverOf(fields), path: fields.path.trim() }),
+    kind: fields.kind,
     name: fields.name.trim(),
     user: fields.user.trim(),
-    path: fields.path.trim(),
     purpose,
     ...(hostKey === undefined ? {} : { hostKey }),
     ...(password === '' ? {} : { password }),
@@ -64,9 +78,10 @@ function requestOf(
 function complete(fields: Fields): boolean {
   return (
     fields.name.trim() !== '' &&
-    fields.host.trim() !== '' &&
     fields.user.trim() !== '' &&
-    (fields.port.trim() === '' || PORT.test(fields.port.trim()))
+    (fields.kind === 'smb'
+      ? parseShare(fields.share) !== undefined
+      : fields.host.trim() !== '' && (fields.port.trim() === '' || PORT.test(fields.port.trim())))
   );
 }
 
@@ -84,6 +99,45 @@ export function useReplaceTarget() {
       };
     });
   };
+}
+
+/** The address and user of a folder another device shares (#398, D437), as one line like a file manager takes it. */
+export function ShareFields({
+  share,
+  user,
+  onShare,
+  onUser,
+}: {
+  share: string;
+  user: string;
+  onShare: (share: string) => void;
+  onUser: (user: string) => void;
+}) {
+  const { t } = useTranslation('backup');
+  return (
+    <>
+      <TextField
+        label={t('share.address')}
+        description={t('share.addressHint')}
+        placeholder={t('share.addressExample')}
+        value={share}
+        onChange={onShare}
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck="false"
+        isRequired
+      />
+      <TextField
+        label={t('form.user')}
+        description={t('share.userHint')}
+        value={user}
+        onChange={onUser}
+        autoCapitalize="none"
+        autoComplete="off"
+        isRequired
+      />
+    </>
+  );
 }
 
 function TargetFields({
@@ -109,6 +163,32 @@ function TargetFields({
         maxLength={64}
         isRequired
       />
+      {fields.kind === 'smb' ? (
+        <ShareFields
+          share={fields.share}
+          user={fields.user}
+          onShare={set('share')}
+          onUser={set('user')}
+        />
+      ) : (
+        <ServerFields purpose={purpose} fields={fields} set={set} />
+      )}
+    </>
+  );
+}
+
+function ServerFields({
+  purpose,
+  fields,
+  set,
+}: {
+  purpose: Purpose;
+  fields: Fields;
+  set: (key: 'host' | 'port' | 'user' | 'path') => (value: string) => void;
+}) {
+  const { t } = useTranslation('backup');
+  return (
+    <>
       <TextField
         label={t('form.host')}
         description={t('form.hostHint')}
@@ -184,6 +264,9 @@ export function PublicKey({ app, target }: { app: PithyxApp; target: BackupTarge
   const [copied, setCopied] = useState<'copied' | 'copyFailed' | null>(null);
   const line = target.purpose === 'server' ? target.authorizedKeys : null;
   const publicKey = line ?? target.publicKey;
+  if (publicKey === null) {
+    return null;
+  }
   return (
     <div className={styles.field}>
       <span className={styles.fieldLabel}>
@@ -222,7 +305,7 @@ export function PublicKey({ app, target }: { app: PithyxApp; target: BackupTarge
   );
 }
 
-/** The user's password on the server, for the one sign-in that adds the box's key (#439). */
+/** The user's password on the server: for the one sign-in that adds the box's key (#439), or kept for a shared folder. */
 export function ServerPassword({
   value,
   hint,
@@ -245,7 +328,7 @@ export function ServerPassword({
   );
 }
 
-/** Adds the box's key to a server that refused it, with the user's password there. */
+/** Adds the box's key to a server that refused it, with the user's password there; for a shared folder, the new password. */
 export function PasswordSetup({ app, target }: { app: PithyxApp; target: BackupTarget }) {
   const { t } = useTranslation('backup');
   const replace = useReplaceTarget();
@@ -266,11 +349,15 @@ export function PasswordSetup({ app, target }: { app: PithyxApp; target: BackupT
         authorize.mutate();
       }}
     >
-      <ServerPassword value={password} hint={t('password.hint')} onChange={setPassword} />
+      <ServerPassword
+        value={password}
+        hint={t(target.kind === 'smb' ? 'share.passwordHint' : 'password.hint')}
+        onChange={setPassword}
+      />
       <div className={styles.row}>
         <Button size="sm" type="submit" isDisabled={password === '' || authorize.isPending}>
           <IconPlugConnected size={16} stroke={1.75} aria-hidden />
-          {t('password.setUp')}
+          {t(target.kind === 'smb' ? 'share.newPassword' : 'password.setUp')}
         </Button>
       </div>
       {authorize.isError && <ErrorNotice error={describeProblem(authorize.error)} />}
@@ -343,7 +430,8 @@ function closeOn(onClose: () => void) {
 /**
  * A new target or server: where it is and the password there, then the server's fingerprint to confirm; the box adds
  * its key with the password and tests the connection. Without a password the last step shows the key (for a server
- * its authorized_keys line) to add by hand. With `onContinue` it is the first step of a backup, which follows.
+ * its authorized_keys line) to add by hand. A folder shared over SMB has neither: the box tries the password at once
+ * and saves only a target that works. With `onContinue` it is the first step of a backup, which follows.
  */
 export function AddTargetDialog({
   app,
@@ -367,7 +455,7 @@ export function AddTargetDialog({
       backupsCall(
         app,
         'internal.admin.backups.create',
-        requestOf(fields, purpose, chosen, password),
+        requestOf(fields, purpose, smb ? undefined : chosen, password),
       ),
     onSuccess: (target) => {
       setPassword('');
@@ -376,6 +464,7 @@ export function AddTargetDialog({
   });
   const saved = create.data;
   const keys = scan.data?.keys ?? [];
+  const smb = fields.kind === 'smb';
 
   const actions =
     saved !== undefined ? (
@@ -387,8 +476,14 @@ export function AddTargetDialog({
         <Button onPress={onClose}>{t('form.cancel')}</Button>
         <Button
           variant="primary"
-          isDisabled={!complete(fields) || scan.isPending}
+          isDisabled={
+            !complete(fields) || scan.isPending || create.isPending || (smb && password === '')
+          }
           onPress={() => {
+            if (smb) {
+              create.mutate();
+              return;
+            }
             scan.mutate(serverOf(fields), {
               onSuccess: () => {
                 setStep('hostKey');
@@ -396,7 +491,7 @@ export function AddTargetDialog({
             });
           }}
         >
-          {t('form.next')}
+          {t(smb ? 'guide.connect' : 'form.next')}
         </Button>
       </>
     ) : (
@@ -462,13 +557,32 @@ export function AddTargetDialog({
                 {t(purpose === 'server' ? 'addServer.first' : 'add.first')}
               </p>
             )}
+            {purpose === 'target' && (
+              <RadioGroup
+                label={t('share.kind')}
+                value={fields.kind}
+                onChange={(kind) => {
+                  create.reset();
+                  setFields({ ...fields, kind: kind === 'smb' ? 'smb' : 'sftp' });
+                }}
+              >
+                <Radio value="sftp">{t('share.kindSftp')}</Radio>
+                <Radio value="smb">{t('share.kindSmb')}</Radio>
+              </RadioGroup>
+            )}
             <TargetFields purpose={purpose} fields={fields} onChange={setFields} />
             <ServerPassword
               value={password}
-              hint={t('password.optionalHint')}
+              hint={t(smb ? 'share.passwordHint' : 'password.optionalHint')}
               onChange={setPassword}
             />
             {scan.isError && <ErrorNotice error={describeProblem(scan.error)} />}
+            {smb && create.isPending && (
+              <p className={styles.muted} role="status">
+                {t('share.connecting')}
+              </p>
+            )}
+            {smb && create.isError && <ErrorNotice error={describeProblem(create.error)} />}
           </>
         ) : (
           <>
@@ -501,7 +615,10 @@ export function AddTargetDialog({
   );
 }
 
-/** Changes a target; a new server or port first asks for the new server's host key. */
+/**
+ * Changes a target; a new server or port first asks for the new server's host key. A shared folder on another server or
+ * of another user needs the password again, and is tested right after it was saved.
+ */
 export function EditTargetDialog({
   app,
   target,
@@ -512,24 +629,39 @@ export function EditTargetDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation('backup');
+  const smb = target.kind === 'smb';
   const [fields, setFields] = useState<Fields>({
+    kind: target.kind,
+    share: smb ? shareText(target) : '',
     name: target.name,
     host: target.host,
     port: target.port === 22 ? '' : String(target.port),
     user: target.user,
     path: target.path,
   });
+  const [password, setPassword] = useState('');
   const [step, setStep] = useState<'details' | 'hostKey'>('details');
   const { scan, chosen, setChosen } = useScan(app);
   const replace = useReplaceTarget();
   const moved =
-    fields.host.trim().toLowerCase() !== target.host || (portOf(fields) ?? 22) !== target.port;
+    !smb &&
+    (fields.host.trim().toLowerCase() !== target.host || (portOf(fields) ?? 22) !== target.port);
+  const share = parseShare(fields.share);
+  const needsPassword =
+    smb &&
+    (fields.user.trim() !== target.user ||
+      share?.host.toLowerCase() !== target.host ||
+      (share.port ?? 445) !== target.port);
   const update = useMutation({
-    mutationFn: () =>
-      backupsCall(app, 'internal.admin.backups.update', {
-        ...requestOf(fields, target.purpose, moved ? chosen : undefined),
+    mutationFn: async () => {
+      const saved = await backupsCall(app, 'internal.admin.backups.update', {
+        ...requestOf(fields, target.purpose, moved ? chosen : undefined, smb ? password : ''),
         id: target.id,
-      }),
+      });
+      return smb && saved.lastTest === null
+        ? backupsCall(app, 'internal.admin.backups.test', { id: target.id })
+        : saved;
+    },
     onSuccess: (saved) => {
       replace(saved);
       onClose();
@@ -542,7 +674,12 @@ export function EditTargetDialog({
         <Button onPress={onClose}>{t('form.cancel')}</Button>
         <Button
           variant="primary"
-          isDisabled={!complete(fields) || scan.isPending || update.isPending}
+          isDisabled={
+            !complete(fields) ||
+            scan.isPending ||
+            update.isPending ||
+            (needsPassword && password === '')
+          }
           onPress={() => {
             if (!moved) {
               update.mutate();
@@ -592,6 +729,13 @@ export function EditTargetDialog({
         {step === 'details' ? (
           <>
             <TargetFields purpose={target.purpose} fields={fields} onChange={setFields} />
+            {smb && (
+              <ServerPassword
+                value={password}
+                hint={t(needsPassword ? 'share.passwordAgain' : 'share.passwordKeep')}
+                onChange={setPassword}
+              />
+            )}
             {moved && <p className={styles.muted}>{t('edit.moved')}</p>}
             {scan.isError && <ErrorNotice error={describeProblem(scan.error)} />}
           </>
@@ -665,15 +809,17 @@ export function HostKeyDialog({
     >
       <div className={styles.form}>
         <p className={styles.warning}>{t('hostKey.intro')}</p>
-        <div className={styles.field}>
-          <span className={styles.fieldLabel}>{t('hostKey.pinned')}</span>
-          <span className={`${styles.mono} ${styles.breakable}`}>
-            {t('targets.hostKeyValue', {
-              type: target.hostKey.type,
-              fingerprint: target.hostKey.fingerprint,
-            })}
-          </span>
-        </div>
+        {target.hostKey !== null && (
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t('hostKey.pinned')}</span>
+            <span className={`${styles.mono} ${styles.breakable}`}>
+              {t('targets.hostKeyValue', {
+                type: target.hostKey.type,
+                fingerprint: target.hostKey.fingerprint,
+              })}
+            </span>
+          </div>
+        )}
         {keys.length > 0 && (
           <HostKeyChoice
             label={t('hostKey.offered')}

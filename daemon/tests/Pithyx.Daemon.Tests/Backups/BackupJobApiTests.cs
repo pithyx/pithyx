@@ -74,7 +74,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         _daemon = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new BackupSsh(_commands));
-            services.AddSingleton(new BackupRestic(_commands));
+            services.AddSingleton(SmbShare.Client(_commands, _factory.DataDirectory));
+            services.AddSingleton(provider => new BackupRestic(_commands, provider.GetRequiredService<BackupSmb>()));
             services.AddSingleton(provider => ActivatorUtilities.CreateInstance<BackupBrowser>(provider, (ICommandRunner)_commands));
             // A box whose Docker cannot start, with its files in the test's folder; the rest of the daemon stays without one.
             services.AddSingleton(provider =>

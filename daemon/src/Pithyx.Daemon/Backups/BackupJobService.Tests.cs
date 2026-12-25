@@ -179,7 +179,7 @@ public sealed partial class BackupJobService
         Directory.CreateDirectory(folder);
         var report = new ResticReport { MaxWarningItems = int.MaxValue };
         var result = await restic.RestoreAsync(location, snapshot, folder, portion.Paths, report, test.Show, test.Context.Cancellation);
-        if (BackupSsh.ConnectionFailure(result.StandardError) is { } lost)
+        if (BackupTargetAccess.ConnectionFailure(result.StandardError) is { } lost)
         {
             throw lost;
         }
@@ -325,7 +325,7 @@ public sealed partial class BackupJobService
             test.Report.Compared += original is null ? 0 : 1;
             return;
         }
-        if (BackupSsh.ConnectionFailure(result.StandardError) is { } lost)
+        if (BackupTargetAccess.ConnectionFailure(result.StandardError) is { } lost)
         {
             throw lost;
         }

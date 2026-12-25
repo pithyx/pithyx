@@ -54,7 +54,7 @@ public sealed class BackupTargetRulesTests
     {
         var target = BackupTargetRules.Check(new BackupTargetRequest(" Storage box ", "u1.example.de", "u1-sub1", null, "pithyx", "u1.example.de " + Key));
 
-        Assert.Equal(new CheckedTarget("Storage box", "u1.example.de", 22, "u1-sub1", "pithyx", SshHostKeys.Parse(Key), BackupTargetPurpose.Target), target);
+        Assert.Equal(new CheckedTarget("Storage box", "u1.example.de", 22, "u1-sub1", "pithyx", SshHostKeys.Parse(Key), BackupTargetPurpose.Target, BackupTargetKind.Sftp, null), target);
         AssertInvalid("name", () => BackupTargetRules.Check(new BackupTargetRequest(" ", "h", "u", 22, "", null)));
         AssertInvalid("port", () => BackupTargetRules.Check(new BackupTargetRequest("n", "h", "u", 0, "", null)));
         AssertInvalid("port", () => BackupTargetRules.Check(new BackupTargetRequest("n", "h", "u", 65536, "", null)));

@@ -30,7 +30,7 @@ public sealed partial class BackupJobService
         var settings = BackupJobRules.CheckPull(request.Settings);
         var pull = BackupJobRules.CheckPullSettings(request.Pull);
         var folder = BackupJobRules.CheckFolder(pull.Folder);
-        await targets.EndpointAsync(request.ServerId, cancellationToken, BackupTargetPurpose.Server);
+        await targets.ServerAsync(request.ServerId, cancellationToken, BackupTargetPurpose.Server);
         var (share, parent, parentMount) = await DestinationParentAsync(pull.ShareId, cancellationToken);
         var dataset = ZfsPlans.PullDataset(parent, folder);
         if (Path.Exists(Path.Combine(parentMount, folder))
@@ -237,7 +237,7 @@ public sealed partial class BackupJobService
         var pull = PullSettings(row)!;
         var dataset = row.DestinationDataset!;
         var mountpoint = await PullMountpointAsync(row, context.Cancellation);
-        var (endpoint, _) = await targets.EndpointAsync(row.TargetId, context.Cancellation, BackupTargetPurpose.Server);
+        var (endpoint, _) = await targets.ServerAsync(row.TargetId, context.Cancellation, BackupTargetPurpose.Server);
         var rsync = new RsyncReport();
         CommandResult result;
         using (var root = LinuxFs.OpenRoot(mountpoint))
