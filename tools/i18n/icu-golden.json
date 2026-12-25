@@ -2423,7 +2423,30 @@
     },
     "backup.check.failed": {
       "params": {},
-      "expected": "The check found errors in the repository. Run another check; if it fails again, start a new repository for this backup."
+      "expected": "The check found damage in the backup on the target. Repair the backup."
+    },
+    "backup.repository.damaged": {
+      "params": {},
+      "expected": "The backup is damaged on the target, so files may be missing from a restore. Repair it in the Backup app."
+    },
+    "backup.mirror.repaired": {
+      "params": {
+        "count": 2
+      },
+      "expected": "2 files were damaged on the target. The box copied them again, so the copy is intact now. If this happens again, the target's storage may be failing."
+    },
+    "backup.repair.incomplete": {
+      "params": {
+        "count": 1
+      },
+      "expected": "The newest version is intact again. 1 place in older versions could not be healed, because their files changed on the box since."
+    },
+    "backup.test.failed": {
+      "params": {
+        "count": 5,
+        "files": "Photos/a.jpg, Photos/b.jpg, Photos/c.jpg"
+      },
+      "expected": "5 files did not come back from the backup as they were: Photos/a.jpg, Photos/b.jpg, Photos/c.jpg and more."
     },
     "backup.job.busy": {
       "params": {

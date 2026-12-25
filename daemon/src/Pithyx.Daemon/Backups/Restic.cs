@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
 
@@ -215,6 +216,15 @@ public static class ResticCommands
         return arguments;
     }
 
+    /// <summary><c>dump</c> of one file of a version to stdout.</summary>
+    public static IReadOnlyList<string> Dump(IReadOnlyList<string> global, string snapshot, string path) => [.. global, "dump", "--", snapshot, path];
+
+    /// <summary>Builds the index again from the packs that are there.</summary>
+    public static IReadOnlyList<string> RepairIndex(IReadOnlyList<string> global) => [.. global, "repair", "index"];
+
+    /// <summary>Takes what is intact out of damaged packs and removes them, so that a backup adds the rest again.</summary>
+    public static IReadOnlyList<string> RepairPacks(IReadOnlyList<string> global, IReadOnlyList<string> packs) => [.. global, "repair", "packs", "--", .. packs];
+
     /// <summary>A path as a restic pattern that matches only itself: the pattern characters escaped.</summary>
     public static string Literal(string path)
     {
@@ -234,10 +244,13 @@ public static class ResticCommands
     /// <summary><c>stats</c> in raw-data mode: what the repository takes on the target after compression and deduplication.</summary>
     public static IReadOnlyList<string> Stats(IReadOnlyList<string> global) => [.. global, "stats", "--mode", "raw-data"];
 
-    /// <summary><c>check</c>, reading back <paramref name="readPercent"/> percent of the data, with the cache on the pool.</summary>
+    /// <summary>
+    /// <c>check</c>, reading back <paramref name="readPercent"/> percent of the data. Never with <c>--with-cache</c>: the
+    /// box's copy of the index would hide that the target's is damaged.
+    /// </summary>
     public static IReadOnlyList<string> Check(IReadOnlyList<string> global, int readPercent)
     {
-        var arguments = new List<string>(global) { "check", "--with-cache" };
+        var arguments = new List<string>(global) { "check" };
         if (readPercent > 0)
         {
             arguments.Add("--read-data-subset=" + Text(readPercent) + "%");
@@ -268,21 +281,55 @@ public sealed class ResticReport
 
     /// <summary>Errors a check found.</summary>
     public int CheckErrors { get; set; }
+
+    /// <summary>Unchanged files a backup sent again because their data was gone from the repository.</summary>
+    public int Healed { get; set; }
+
+    /// <summary>A restore test's files that are larger than its limit and were left out.</summary>
+    public long LeftOut { get; set; }
+
+    /// <summary>The packs a check found damaged; <c>repair packs</c> takes them.</summary>
+    public List<string> BrokenPacks { get; } = [];
+
+    /// <summary>A restore test's files that were the same as the originals; null for the other runs.</summary>
+    public long? Compared { get; set; }
+
+    /// <summary>How many of <see cref="WarningItems"/> are kept.</summary>
+    public int MaxWarningItems { get; init; } = ResticOutput.KeptWarningItems;
 }
 
 /// <summary>A file or folder restic could not read: its path as restic saw it and restic's message.</summary>
 public sealed record ResticUnreadable(string Item, string Message)
 {
-    /// <summary>Why, as the run's details name it: <c>permission</c>, <c>missing</c> (gone while the run read it) or <c>other</c>.</summary>
+    /// <summary>A restore or a restore test could not read its data on the target.</summary>
+    public bool Damaged { get; init; }
+
+    /// <summary>Why, as the run's details name it: <c>permission</c>, <c>missing</c> (gone while the run read it), <c>damaged</c> or <c>other</c>.</summary>
     public string Reason =>
         Message.Contains("permission denied", StringComparison.OrdinalIgnoreCase) ? "permission"
+        : Damaged ? "damaged"
         : Message.Contains("no such file", StringComparison.OrdinalIgnoreCase) ? "missing"
         : "other";
 }
 
 /// <summary>restic's JSON lines and exit codes (D415), pure.</summary>
-public static class ResticOutput
+public static partial class ResticOutput
 {
+    /// <summary>
+    /// Whether restic's message says that data on the target is damaged or gone, as against a target that did not answer.
+    /// </summary>
+    public static bool IsDamage(string message) => Damage().IsMatch(message);
+
+    /// <summary>The start of the id of a version whose file on the target cannot be read, from restic's message; null without one.</summary>
+    public static string? DamagedSnapshot(string message) =>
+        UnreadableSnapshot().Match(message) is { Success: true } match ? match.Groups["id"].Value : null;
+
+    [GeneratedRegex(@"invalid data returned|file is too short|returned invalid hash|does not match|ciphertext verification failed|is damaged|unexpected pack id|unexpected file size|not found in (index|repository)|: does not exist|no such file or directory|file does not exist|contains \d+ errors|repository contains (errors|damaged)")]
+    private static partial Regex Damage();
+
+    [GeneratedRegex(@"LoadRaw\(<snapshot/(?<id>[0-9a-f]{8,64})>\)")]
+    private static partial Regex UnreadableSnapshot();
+
     /// <summary>Unreadable files kept per run.</summary>
     public const int KeptWarningItems = 100;
 
@@ -318,12 +365,21 @@ public static class ResticOutput
                     return false;
                 case "summary" when root.TryGetProperty("num_errors", out _):
                     report.CheckErrors = (int)Number(root, "num_errors");
+                    if (root.TryGetProperty("broken_packs", out var packs) && packs.ValueKind == JsonValueKind.Array)
+                    {
+                        report.BrokenPacks.AddRange(packs.EnumerateArray().Select(pack => pack.GetString()).OfType<string>());
+                    }
+                    return false;
+                case "error" when root.TryGetProperty("error", out var again) && (String(again, "message") ?? "").Contains("storing the file again", StringComparison.Ordinal):
+                    // Not a problem but its end: the file's blocks were gone from the repository and are there again.
+                    report.Healed++;
                     return false;
                 case "error":
                     report.Warnings++;
-                    if (report.WarningItems.Count < KeptWarningItems)
+                    if (report.WarningItems.Count < report.MaxWarningItems)
                     {
-                        var message = root.TryGetProperty("error", out var error) ? String(error, "message") ?? "" : "";
+                        // A check names no file, only what is wrong.
+                        var message = root.TryGetProperty("error", out var error) ? String(error, "message") ?? "" : String(root, "message") ?? "";
                         report.WarningItems.Add(new ResticUnreadable(String(root, "item") ?? "", message));
                     }
                     return false;
@@ -406,6 +462,7 @@ public static class ResticOutput
             ResticCommands.MountFailed => new PithyxException(ErrorCodes.BackupSourceUnavailable, new Dictionary<string, object?> { ["reason"] = "snapshot", ["share"] = "" }),
             _ when standardError.Contains("config file already exists", StringComparison.Ordinal) =>
                 new PithyxException(ErrorCodes.BackupRepositoryExists, new Dictionary<string, object?> { ["path"] = remotePath }),
+            _ when IsDamage(standardError) => new PithyxException(ErrorCodes.BackupRepositoryDamaged),
             _ => new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = exitCode }),
         };
     }

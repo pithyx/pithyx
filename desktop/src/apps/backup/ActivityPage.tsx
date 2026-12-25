@@ -60,8 +60,9 @@ function RunningRun({
     mutationFn: () => backupsCall(app, 'internal.admin.backups.cancel', { boardJobId: board.id }),
   });
   const run =
-    [job?.lastRun, job?.lastCheck].find((entry) => entry?.boardJobId === board.id) ?? undefined;
-  const isCheck = board.kind === 'backup.check';
+    [job?.lastRun, job?.lastCheck, job?.lastTest].find((entry) => entry?.boardJobId === board.id) ??
+    undefined;
+  const kind = kindOf(board.kind);
   const name = job?.settings.name ?? (board.parameters as { name?: string } | null)?.name ?? '';
   const progress = board.progress;
   const number = new Intl.NumberFormat(locale);
@@ -88,9 +89,7 @@ function RunningRun({
         <span className={styles.runningName}>
           <span className={styles.name}>{name}</span>
           <StatusBadge tone="info">
-            {board.state === 'queued'
-              ? t('activity.waiting')
-              : t(`activity.kinds.${isCheck ? 'check' : 'backup'}`)}
+            {board.state === 'queued' ? t('activity.waiting') : t(`activity.kinds.${kind}`)}
           </StatusBadge>
         </span>
         <Button
@@ -129,7 +128,7 @@ function RunningRun({
               </dd>
             </div>
           )}
-          {!isCheck && speed > 0 && (
+          {(kind === 'backup' || kind === 'test') && speed > 0 && (
             <div>
               <dt>{t('activity.speed')}</dt>
               <dd>{t('activity.perSecond', { size: formatBytes(speed, locale) })}</dd>
@@ -293,7 +292,14 @@ function RunDetails({
       {run.warnings > 0 && (
         <>
           <h3 className={styles.detailsTitle}>
-            {t('activity.unreadableTitle', { count: run.warnings })}
+            {t(
+              run.kind === 'backup' || run.kind === 'repair'
+                ? 'activity.unreadableTitle'
+                : run.kind === 'test'
+                  ? 'activity.testTitle'
+                  : 'activity.checkTitle',
+              { count: run.warnings },
+            )}
           </h3>
           <ul className={styles.unreadable}>
             {run.unreadable.map((item) => (
@@ -308,15 +314,39 @@ function RunDetails({
           {more > 0 && (
             <p className={styles.muted}>{t('activity.unreadableMore', { count: more })}</p>
           )}
-          <p className={styles.hint}>{t('activity.unreadableHint')}</p>
+          {(run.kind === 'backup' || run.kind === 'repair') && (
+            <p className={styles.hint}>{t('activity.unreadableHint')}</p>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function reasonKey(reason: string): 'permission' | 'missing' | 'other' {
-  return reason === 'permission' || reason === 'missing' ? reason : 'other';
+function reasonKey(reason: string): 'permission' | 'missing' | 'damaged' | 'different' | 'other' {
+  switch (reason) {
+    case 'permission':
+    case 'missing':
+    case 'damaged':
+    case 'different':
+      return reason;
+    default:
+      return 'other';
+  }
+}
+
+/** What a job on the board does. */
+function kindOf(kind: string): BackupRun['kind'] {
+  switch (kind) {
+    case 'backup.check':
+      return 'check';
+    case 'backup.test':
+      return 'test';
+    case 'backup.repair':
+      return 'repair';
+    default:
+      return 'backup';
+  }
 }
 
 function csvCell(value: string | number | null): string {

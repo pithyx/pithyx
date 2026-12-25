@@ -43,6 +43,8 @@ Ein ausgewählter Tag zeigt unter dem Kalender, wie viele Backups gelaufen sind 
 - Ein Backup, dessen letzter Lauf fehlgeschlagen ist oder unterbrochen wurde, mit seinem Fehler und **Jetzt sichern**.
 - Ein überfälliges Backup, mit dem Zeitpunkt seines letzten Erfolgs und **Jetzt sichern**.
 - Ein Backup, dessen letzter Lauf Warnungen hatte, mit der Zahl der Dateien, die er nicht lesen konnte, und **Ansehen**, das die Aktivität öffnet.
+- Ein Backup, das auf seinem Ziel beschädigt ist, mit **Reparieren** ([Schäden und Reparatur](/de/docs/admin/backup-jobs/#schäden-und-reparatur)).
+- Ein Backup, dessen letzter Wiederherstellungstest fehlgeschlagen ist, mit **Wiederherstellung testen**.
 - Ein Backup, dessen letzte Integritätsprüfung fehlgeschlagen ist, mit **Jetzt prüfen**.
 
 Braucht nichts Aufmerksamkeit, sagt das Feld das.

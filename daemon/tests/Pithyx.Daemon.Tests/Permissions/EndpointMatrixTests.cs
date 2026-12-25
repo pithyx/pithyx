@@ -287,6 +287,8 @@ public sealed partial class EndpointMatrixTests : IDisposable
         ["ListBackupRuns"] = Need.Admin,
         ["RunBackupJob"] = Need.Admin,
         ["CheckBackupJob"] = Need.Admin,
+        ["RepairBackupJob"] = Need.Admin,
+        ["TestBackupJob"] = Need.Admin,
         ["ListBackupVersions"] = Need.Admin,
         ["ProtectBackupVersion"] = Need.Admin,
         ["RevealBackupJobKey"] = Need.Admin,

@@ -279,6 +279,11 @@
         "body": "The repository did not pass its check. The Backup app shows why.",
         "action": "Open Backup"
       },
+      "testFailed": {
+        "title": "Restore test of {job} failed",
+        "body": "{warnings, plural, =0 {The test could not finish.} one {# file did not come back as it was.} other {# files did not come back as they were.}} The Backup app shows why and can repair the backup.",
+        "action": "Open Backup"
+      },
       "hostKeyChanged": {
         "title": "Target {target} has a new host key",
         "body": "The box did not connect, so no backup reached it. Ask the server's administrator before you confirm the key.",

@@ -33,7 +33,7 @@ Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH star
 7. Wähle, wann er **Spiegelt**, und unter **Weitere Einstellungen** die Upload-Grenze, die Zeit bis überfällig und die Ausnahmen (rsync-Muster, zum Beispiel `*.tmp` oder `cache/`).
 8. Wähle **Erstellen**. Die Box legt den Ordner über SFTP an, schreibt und entfernt eine Testdatei und lässt rsync den Ordner auflisten; dann speichert sie den Spiegel. Ein Spiegel hat keinen Schlüssel.
 
-**Bearbeiten** ändert alles außer der Art, dem Ziel und dem Ordner auf dem Ziel; für andere legst du einen neuen Spiegel an. Ein Spiegel hat keine **Aufzubewahrenden Versionen**, keine Prüfung und keine Download-Grenze, und der Daemon lehnt sie ab ([`backup.job.invalid`](/de/docs/reference/errors/#backup.job.invalid)).
+**Bearbeiten** ändert alles außer der Art, dem Ziel und dem Ordner auf dem Ziel; für andere legst du einen neuen Spiegel an. Ein Spiegel hat keine aufzubewahrenden Versionen, keinen Wiederherstellungstest und keine Download-Grenze, und der Daemon lehnt sie ab ([`backup.job.invalid`](/de/docs/reference/errors/#backup.job.invalid)).
 
 ## Was ein Lauf macht
 
@@ -41,9 +41,13 @@ Ein Lauf nimmt zuerst einen ZFS-Snapshot jeder Quelle, wie ein Box-Backup, mit d
 
 Die **Größe** eines Laufs ist die Größe der Kopie, die hinzugekommenen Daten sind, was rsync übertragen hat. Eine Datei, die die Box nicht lesen konnte oder die während des Laufs verschwand, macht den Lauf zu **Mit Warnungen gesichert** und steht in seinen Details. Ein Ziel, das voll ist oder das Schreiben verweigert, lässt den Lauf mit [`backup.target.not_writable`](/de/docs/reference/errors/#backup.target.not_writable) scheitern; ein Ziel, das nicht erreichbar ist oder den Schlüssel ablehnt, wie bei jedem Ziel.
 
+## Die Kopie prüfen
+
+Ein Lauf vergleicht Größe und Zeit, sieht also nicht, wenn eine Datei auf dem Ziel beschädigt wurde. **Die Kopie nach Zeitplan mit den Originalen vergleichen** unter **Weitere Einstellungen** (**Prüfung**) oder **Jetzt prüfen** auf der Seite des Spiegels vergleicht stattdessen jede Datei nach ihrem Inhalt. Das liest alle Dateien auf beiden Seiten, deshalb macht es ein neuer Spiegel einmal im Monat. Eine beschädigte Datei wird neu kopiert, und die Prüfung endet mit der Warnung [`backup.mirror.repaired`](/de/docs/reference/errors/#backup.mirror.repaired) und den Namen der Dateien. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt.
+
 ## Aus einem Spiegel wiederherstellen
 
-Die Kopie besteht aus einfachen Dateien auf dem Ziel, also holst du sie mit jedem SFTP-Programm zurück, mit rsync oder über die Dateidienste des Ziels, zum Beispiel SMB auf einer zweiten Box. Ein Spiegel hat keinen Reiter **Versionen**, keinen **Schlüssel** und kein **Jetzt prüfen** und erscheint nicht unter [Wiederherstellen](/de/docs/admin/backup-restore/) ([`backup.job.unsupported`](/de/docs/reference/errors/#backup.job.unsupported)).
+Die Kopie besteht aus einfachen Dateien auf dem Ziel, also holst du sie mit jedem SFTP-Programm zurück, mit rsync oder über die Dateidienste des Ziels, zum Beispiel SMB auf einer zweiten Box. Ein Spiegel hat keinen Reiter **Versionen**, keinen **Schlüssel** und kein **Wiederherstellung testen** und erscheint nicht unter [Wiederherstellen](/de/docs/admin/backup-restore/) ([`backup.job.unsupported`](/de/docs/reference/errors/#backup.job.unsupported)).
 
 ## Einen Spiegel löschen
 

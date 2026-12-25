@@ -128,9 +128,9 @@ interface BackupMethods {
     params: { from?: string; to?: string };
     result: BackupDayList;
   };
-  /** Starts a run or a check now; it goes on the job board. */
+  /** Starts a run, a check, a restore test or a repair now; it goes on the job board. */
   'internal.admin.backups.start': {
-    params: { id: number; kind: 'run' | 'check' };
+    params: { id: number; kind: 'run' | 'check' | 'test' | 'repair' };
     result: BoardJob;
   };
   /** Cancels a running run or check through its job on the board. */
@@ -276,6 +276,10 @@ const isSettings = (value: unknown): value is BackupJobSettings =>
   (value.overdueHours === undefined ||
     value.overdueHours === null ||
     Number.isSafeInteger(value.overdueHours)) &&
+  (value.testSchedule === undefined ||
+    value.testSchedule === null ||
+    typeof value.testSchedule === 'string') &&
+  Number.isSafeInteger(value.testLimitGib) &&
   isStringArray(value.excludes);
 
 /** The settings as the daemon takes them, without anything else the caller passed along. */
@@ -292,6 +296,8 @@ function settingsBody(settings: BackupJobSettings): BackupJobSettings {
     uploadLimitKib: settings.uploadLimitKib,
     downloadLimitKib: settings.downloadLimitKib,
     overdueHours: settings.overdueHours ?? null,
+    testSchedule: settings.testSchedule ?? null,
+    testLimitGib: settings.testLimitGib,
     excludes: settings.excludes ?? [],
   };
 }
@@ -659,16 +665,23 @@ export function backupsHost(): HostExtensions {
     },
     'internal.admin.backups.start': {
       validate: (value) =>
-        isRecord(value) && (value.kind === 'run' || value.kind === 'check') && hasId(value),
+        isRecord(value) &&
+        ['run', 'check', 'test', 'repair'].includes(String(value.kind)) &&
+        hasId(value),
       handle: (params) =>
         daemon(async () => {
           const { id, kind } = params as BackupMethods['internal.admin.backups.start']['params'];
           const options = { params: { path: { id } } };
-          return unwrap(
-            kind === 'run'
-              ? await api.POST('/api/backups/jobs/{id}/run', options)
-              : await api.POST('/api/backups/jobs/{id}/check', options),
-          );
+          switch (kind) {
+            case 'run':
+              return unwrap(await api.POST('/api/backups/jobs/{id}/run', options));
+            case 'check':
+              return unwrap(await api.POST('/api/backups/jobs/{id}/check', options));
+            case 'test':
+              return unwrap(await api.POST('/api/backups/jobs/{id}/test', options));
+            case 'repair':
+              return unwrap(await api.POST('/api/backups/jobs/{id}/repair', options));
+          }
         }),
     },
     'internal.admin.backups.cancel': {

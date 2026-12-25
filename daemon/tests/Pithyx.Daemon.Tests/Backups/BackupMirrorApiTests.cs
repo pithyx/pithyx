@@ -193,7 +193,7 @@ public sealed class BackupMirrorApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AMirrorIsChangedInItsOwnDialogAndHasNoCheckKeyOrRestore()
+    public async Task AMirrorIsChangedInItsOwnDialogAndHasNoVersionsKeyOrRestoreTest()
     {
         var id = (await CreateAsync("Copy")).GetProperty("id").GetInt64();
 
@@ -209,13 +209,29 @@ public sealed class BackupMirrorApiTests : IAsyncLifetime
         {
             Assert.Equal(ErrorCodes.BackupJobUnsupported, await generic.ErrorCodeAsync());
         }
-        foreach (var path in new[] { "check", "browse" })
+        foreach (var path in new[] { "test", "repair", "browse" })
         {
             using var refused = await _admin.PostAsync($"/api/backups/jobs/{id}/{path}", new { });
             var problem = await refused.JsonAsync();
             Assert.Equal(ErrorCodes.BackupJobUnsupported, problem.GetProperty("code").GetString());
             Assert.Equal("mirror", problem.GetProperty("params").GetProperty("action").GetString());
         }
+    }
+
+    [Fact]
+    public async Task ACheckComparesByContentAndCopiesDamagedFilesAgain()
+    {
+        var id = (await CreateAsync("Copy")).GetProperty("id").GetInt64();
+        _rsync = new CommandResult(0, "<fc........ Media/Photos/b.jpg\n<f.st...... Media/Photos/c.jpg\n" + RsyncOutput, "", TimeSpan.Zero);
+
+        using var started = await _admin.PostAsync($"/api/backups/jobs/{id}/check", new { });
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Succeeded);
+
+        Assert.Contains("--checksum", Assert.Single(_commands.Calls, call => call.FileName == "unshare").Arguments);
+        var check = (await JobAsync(id)).GetProperty("lastCheck");
+        Assert.Equal(("warning", ErrorCodes.BackupMirrorRepaired), (check.GetProperty("state").GetString(), check.GetProperty("errorCode").GetString()));
+        var damaged = Assert.Single(check.GetProperty("unreadable").EnumerateArray().ToList());
+        Assert.Equal(("Media/Photos/b.jpg", "damaged"), (damaged.GetProperty("path").GetString(), damaged.GetProperty("reason").GetString()));
     }
 
     private object Request(string name, string folder = "mirror", int last = 0, object[]? sources = null, bool delete = false) => new

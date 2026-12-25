@@ -13,8 +13,10 @@ import {
 
 export type BoardJob = components['schemas']['Job'];
 
+const RUN_KINDS = ['backup.run', 'backup.check', 'backup.test', 'backup.repair'];
+
 /**
- * The backup runs and checks on the job board, by their board id; administrators get the box's jobs on the topic.
+ * The backup runs, checks, restore tests and repairs on the job board, by their board id; administrators get the box's jobs on the topic.
  * Restores are no runs: the restore page and the notifications follow them.
  */
 export function useActiveRuns(): ReadonlyMap<number, BoardJob> {
@@ -23,8 +25,7 @@ export function useActiveRuns(): ReadonlyMap<number, BoardJob> {
     (jobs ?? [])
       .filter(
         (job) =>
-          (job.kind === 'backup.run' || job.kind === 'backup.check') &&
-          (job.state === 'running' || job.state === 'queued'),
+          RUN_KINDS.includes(job.kind) && (job.state === 'running' || job.state === 'queued'),
       )
       .map((job) => [job.id, job]),
   );
@@ -64,7 +65,10 @@ export function useDays(app: PithyxApp, from: string, to: string) {
 /** The job a run on the board belongs to: the one whose last run or check it is, else the one it was started for. */
 export function jobOfBoard(board: BoardJob, jobs: readonly BackupJob[]): BackupJob | undefined {
   const byRun = jobs.find(
-    (job) => job.lastRun?.boardJobId === board.id || job.lastCheck?.boardJobId === board.id,
+    (job) =>
+      job.lastRun?.boardJobId === board.id ||
+      job.lastCheck?.boardJobId === board.id ||
+      job.lastTest?.boardJobId === board.id,
   );
   if (byRun !== undefined) {
     return byRun;

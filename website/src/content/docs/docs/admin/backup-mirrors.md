@@ -33,7 +33,7 @@ A mirror needs rsync on the target and a user who may run it over SSH. The targe
 7. Choose when it **Mirrors**, and under **More settings** the upload limit, the overdue time and the excludes (rsync patterns, for example `*.tmp` or `cache/`).
 8. Choose **Create**. The box makes the folder over SFTP, writes and removes a test file and lets rsync list the folder; then it saves the mirror. A mirror has no key.
 
-**Edit** changes everything except the kind, the target and the folder on the target; for others, add a new mirror. A mirror has no **Versions to keep**, no integrity check and no download limit, and the daemon refuses them ([`backup.job.invalid`](/docs/reference/errors/#backup.job.invalid)).
+**Edit** changes everything except the kind, the target and the folder on the target; for others, add a new mirror. A mirror has no **Versions to keep**, no restore test and no download limit, and the daemon refuses them ([`backup.job.invalid`](/docs/reference/errors/#backup.job.invalid)).
 
 ## What a run does
 
@@ -41,9 +41,13 @@ A run first takes a ZFS snapshot of each source, as a box backup does, with the 
 
 The run's **Size** is the size of the copy, and the added data is what rsync transferred. A file the box could not read, or that vanished during the run, makes the run **Backed up with warnings** and is listed in its details. A target that is full or refuses to write fails the run with [`backup.target.not_writable`](/docs/reference/errors/#backup.target.not_writable); a target that is unreachable or refuses the key fails it as for every target.
 
+## Checking the copy
+
+A run compares size and time, so it does not see a file that was damaged on the target. **Compare the copy with the originals on a schedule** under **More settings** (**Integrity check**), or **Check now** on the mirror's page, compares every file by content instead. It reads all files on both sides, so a new mirror does it once a month. A damaged file is copied again, and the check ends with the warning [`backup.mirror.repaired`](/docs/reference/errors/#backup.mirror.repaired) and the names of the files. If that happens again, the target's storage may be failing.
+
 ## Restoring from a mirror
 
-The copy is plain files on the target, so you get them back with any SFTP client, with rsync, or over the target's own file services, for example SMB on a second box. A mirror has no **Versions** tab, no **Key** and no **Check now**, and does not appear in [Restore](/docs/admin/backup-restore/) ([`backup.job.unsupported`](/docs/reference/errors/#backup.job.unsupported)).
+The copy is plain files on the target, so you get them back with any SFTP client, with rsync, or over the target's own file services, for example SMB on a second box. A mirror has no **Versions** tab, no **Key** and no **Test restore**, and does not appear in [Restore](/docs/admin/backup-restore/) ([`backup.job.unsupported`](/docs/reference/errors/#backup.job.unsupported)).
 
 ## Deleting a mirror
 

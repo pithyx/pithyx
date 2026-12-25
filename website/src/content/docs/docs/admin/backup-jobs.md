@@ -31,7 +31,7 @@ Selecting a row opens its details on the right: the progress of a running backup
 
 ## The page of a backup
 
-A backup's page shows its name, the tag **From this box** and its state in the title, the path back to **Box backups** and its route. The toolbar has **Back up now** (or **Cancel**), **Check now**, **Restore**, **Edit**, **Delete** and **Key**, and the page has these tabs:
+A backup's page shows its name, the tag **From this box** and its state in the title, the path back to **Box backups** and its route. The toolbar has **Back up now** (or **Cancel**), **Check now**, **Test restore**, **Restore**, **Edit**, **Delete** and **Key**, and the page has these tabs:
 
 - **Overview**: the progress of a running backup, the error of a failed run or check, schedule, next run, last backup, integrity check, repository, folders and the recent runs.
 - **Versions**: every version in the repository (see below).
@@ -48,7 +48,7 @@ _The Versions tab: what each version added and its size, why the retention keeps
 
 ### Versions
 
-**Versions** lists every version in the backup's repository, newest first, with its time, files, size, the data it added to the repository and **Kept as**: why the retention keeps it (**Latest**, **Hourly**, **Daily**, **Weekly**, **Monthly**, **Yearly**) and **Protected**. The chart above shows the data each version added as bars and its size as a line. Selecting a version shows its numbers on the right; for the newest one also how many files are new, changed and deleted against the version before, with up to 100 of them.
+**Versions** lists every version in the backup's repository, newest first, with its time, files, size, the data it added to the repository and **Kept as**: why the retention keeps it (**Latest**, **Hourly**, **Daily**, **Weekly**, **Monthly**, **Yearly**), **Protected**, and **Restore tested** once a [restore test](#restore-test) brought the whole version back. The chart above shows the data each version added as bars and its size as a line. Selecting a version shows its numbers on the right; for the newest one also how many files are new, changed and deleted against the version before, with up to 100 of them.
 
 The box stores the versions after every run and after every change of a version, so the list shows the repository as the box last saw it and reading it never contacts the target. A version deleted outside the box disappears after the next run.
 
@@ -70,7 +70,7 @@ The box makes an encrypted repository at the place, starts the first backup and 
 
 **More settings** in the last step opens the full dialog with your answers, for everything else: a folder inside a shared folder, [Mirror](/docs/admin/backup-mirrors/) instead of versions, the **Versions to keep** and the settings below.
 
-A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions and checks the repository every Sunday at 05:00, reading 5 percent of the data.
+A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions, checks the repository every Sunday at 05:00, reading 5 percent of the data, and tests on the first of every month at 06:00 with up to 50 GB [whether it can be restored](#restore-test).
 
 Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable).
 
@@ -97,7 +97,7 @@ Runs and checks are tasks of the box: they show their progress in the backup's d
 The run's state:
 
 - **Succeeded**: every file was saved.
-- **Warnings**: a new version was saved, but some files could not be read (restic's exit code 3), or removing old versions failed. The run's details in [Activity](/docs/admin/backup-activity/#files-not-backed-up) name the files.
+- **Warnings**: a new version was saved, but some files could not be read (restic's exit code 3), removing old versions failed, or the backup is [damaged on the target](#damage-and-repair). The run's details in [Activity](/docs/admin/backup-activity/#files-not-backed-up) name the files.
 - **Failed**: no new version was saved. The details name the reason, for example [`backup.target.unreachable`](/docs/reference/errors/#backup.target.unreachable), [`backup.repository.locked`](/docs/reference/errors/#backup.repository.locked) or [`backup.run.failed`](/docs/reference/errors/#backup.run.failed). A lock that an interrupted run left in the repository is removed by the box itself; `backup.repository.locked` means that another program is using the repository.
 - **Cancelled**: an administrator cancelled it.
 - **Interrupted**: the box restarted during the run.
@@ -108,14 +108,37 @@ The run's state:
 
 After every successful backup the box applies the retention: it keeps the latest versions, then one version per hour, day, week, month and year for as many of each as you set, and removes the others from the repository to free their space (`restic forget --prune`). All values at 0 keep every version. A protected version is always kept (see [Versions](#versions)). In a repository that already existed, only the versions this app made count; versions of another computer or program stay until you remove them there.
 
+## Restore test
+
+A backup is only worth something when it can be restored. **Test restore** on a backup's page proves it, and new backups do it on a schedule as well: the box downloads the newest version from the target, restores it into a private folder on the pool, compares it byte by byte with the originals and removes it again. It starts with nothing but the key and the target, as you would after losing the box, and never uses what the box still remembers of the backup.
+
+The backup's page then says how many files came back and how many were the same as the originals; the others changed on the box since the backup, so they are only restored. When the whole version came back, it carries **Restore tested** under **Versions**. When a file does not come back as it was, the test fails with [`backup.test.failed`](/docs/reference/errors/#backup.test.failed), names the files under **Runs** and in [Activity](/docs/admin/backup-activity/), and the administrators get the event **Restore test failed**.
+
+- **At most per test, in GB** limits what one test downloads. The next one goes on where it stopped, so a large backup is tested bit by bit. A single file larger than the limit is left out, and the result says so; 0 tests the whole backup every time.
+- The test needs some free room on the pool of the backup's first folder. It restores in portions of at most a quarter of what is free; a single file larger than that is read and compared without storing it.
+- Your files are only read. The test's folder is on the dataset `<pool>/pithyx/backup-test` and gone afterwards.
+
 ## Integrity check
 
-**Check the repository on a schedule** runs `restic check` on its own schedule. **Data to read back, in percent** reads that share of the data from the target each time, a different part on every check; 0 checks only the structure of the repository. A failed check is its own event ([`backup.check.failed`](/docs/reference/errors/#backup.check.failed)): run another check, and if it fails again, start a new repository for the backup.
+**Check the repository on a schedule** runs `restic check` on its own schedule. It is quicker than a restore test, because it does not restore anything. **Data to read back, in percent** reads that share of the data from the target each time, a different part on every check; 0 checks only the structure of the repository. A failed check is its own event ([`backup.check.failed`](/docs/reference/errors/#backup.check.failed)).
+
+## Damage and repair
+
+Storage can fail on the other side as well: a bit flips, a file is cut off or deleted. The box notices when a check, a restore test, a restore or a backup meets it. The backup is then **Damaged**, the [Overview](/docs/admin/backup-overview/) lists it under **Needs attention**, and every further backup ends with the warning [`backup.repository.damaged`](/docs/reference/errors/#backup.repository.damaged), since new versions build on the data of the old ones.
+
+**Repair** heals it as far as possible:
+
+1. If the repository's configuration or key file is damaged or gone, the box puts them back. It keeps a copy of both after the first backup; without them nobody could open the repository, not even with the key.
+2. It reads the whole backup from the target once, which takes a while for a large one, and removes what is damaged.
+3. It backs up again. The box sends the missing data from the originals, and that heals the older versions too, because versions share the data of unchanged files.
+
+A file that changed or was deleted on the box since cannot be healed in the older versions. The repair then ends with the warning [`backup.repair.incomplete`](/docs/reference/errors/#backup.repair.incomplete): the newest version is intact, and the damaged older ones go with the retention.
 
 ## More settings
 
 - **Repository folder**, for a new backup: the folder below the target's folder that holds this backup's repository; it follows the name until you change it. **Use an existing repository** connects to one that is already there.
 - **Integrity check**: when the repository is checked and how much of the data is read back (see above).
+- **Restore test**: when the backup is restored for a test, and at most how much each time (see above).
 - **Upload limit in KiB/s** and **Download limit in KiB/s**: limit the bandwidth restic uses towards the target; 0 for no limit.
 - **Report as overdue after hours**: how long the backup may go without a successful backup before it is reported. Empty means three times the time between two scheduled runs, at least two days.
 - **Excludes**: one restic pattern per line, for example `*.tmp` or `**/cache`, up to 100.
@@ -130,6 +153,7 @@ The box reports these to its administrators, on the desktop and on the channels 
 - **Backup skipped files**: a run ended with warnings.
 - **Backup overdue**: no successful backup within the overdue time.
 - **Backup check failed**: an integrity check failed.
+- **Restore test failed**: a file did not come back as it was, or the test could not finish.
 - **Backup target's host key changed**: the target's server answered with another host key ([Backup targets](/docs/admin/backup-targets/#when-the-host-key-changes)).
 
 ## Deleting a box backup

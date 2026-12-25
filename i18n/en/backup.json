@@ -101,6 +101,9 @@
     "status": {
       "running": "Backing up",
       "checking": "Checking",
+      "testing": "Testing the restore",
+      "repairing": "Repairing",
+      "damaged": "Damaged",
       "overdue": "Overdue",
       "never": "Never run",
       "succeeded": "Backed up",
@@ -119,8 +122,21 @@
     "lastCheck": "Last check {time}: {state}",
     "nextCheck": "Not checked yet, next check {time}",
     "noCheck": "No integrity check scheduled",
-    "progressBackup": "Backing up",
-    "progressCheck": "Checking the repository",
+    "progress": {
+      "backup": "Backing up",
+      "check": "Checking",
+      "test": "Restoring for a test",
+      "repair": "Repairing"
+    },
+    "test": "Restore test",
+    "testNow": "Test restore",
+    "repair": "Repair",
+    "noTest": "No restore test scheduled",
+    "nextTest": "Not tested yet, next test {time}",
+    "lastTest": "Last test {time}: {state}",
+    "testPassed": "{time}: {files, plural, one {# file} other {# files}} came back from the target, {compared, number} compared byte by byte with the originals. In an emergency this backup can be restored.",
+    "damaged": "This backup is damaged on the target (found {time}). Repair it: the box sends again what is missing, and older versions heal as well as far as their files are still here.",
+    "damagedOlder": "The newest version is intact. Some files of older versions on the target are damaged and could not be healed, because they changed here since. These versions go with the retention.",
     "progressValue": "{done} of {total}",
     "runNow": "Back up now",
     "checkNow": "Check now",
@@ -139,7 +155,8 @@
     "lastBackup": "Last backup",
     "check": "Integrity check",
     "open": "Open",
-    "restore": "Restore"
+    "restore": "Restore",
+    "testLeftOut": "{count, plural, one {# file is} other {# files are}} larger than the limit of a test and {count, plural, one {was} other {were}} left out."
   },
   "runs": {
     "title": "Recent runs",
@@ -154,7 +171,9 @@
     "duration": "Duration",
     "kinds": {
       "backup": "Back up",
-      "check": "Check"
+      "check": "Check",
+      "test": "Restore test",
+      "repair": "Repair"
     },
     "states": {
       "running": "Running",
@@ -222,6 +241,12 @@
     "checkHint": "In the box's time zone. A failed check is reported to the administrators.",
     "checkReadPercent": "Data to read back, in percent",
     "checkReadPercentHint": "0 checks only the structure; more reads that share of the data from the target each time.",
+    "test": "Restore test",
+    "testOn": "Test on a schedule whether the backup can be restored",
+    "testSchedule": "Tests",
+    "testHint": "The box downloads the backup, restores it for a test, compares it with the originals and removes it again. If a file does not come back, the administrators are told.",
+    "testLimit": "At most per test, in GB",
+    "testLimitHint": "The next test goes on where this one stopped. 0 tests the whole backup every time.",
     "advanced": "More settings",
     "upload": "Upload limit in KiB/s",
     "download": "Download limit in KiB/s",
@@ -284,7 +309,9 @@
     "waiting": "Waiting",
     "kinds": {
       "backup": "Back up",
-      "check": "Check"
+      "check": "Check",
+      "test": "Restore test",
+      "repair": "Repair"
     },
     "progress": "Progress",
     "files": "Files",
@@ -329,9 +356,13 @@
     "version": "Version",
     "throughput": "Throughput",
     "unreadableTitle": "{count, plural, one {# file not backed up} other {# files not backed up}}",
+    "testTitle": "{count, plural, one {# file did not come back as it was} other {# files did not come back as they were}}",
+    "checkTitle": "{count, plural, one {# damaged file, copied again} other {# damaged files, copied again}}",
     "reasons": {
       "permission": "No permission",
       "missing": "Gone while reading",
+      "damaged": "Damaged on the target",
+      "different": "Differs from the original",
       "other": "Could not be read"
     },
     "unreadableMore": "{count, plural, one {and # more file} other {and # more files}}",
@@ -391,6 +422,8 @@
     "overdue": "Overdue, last backup {time}",
     "overdueNever": "Overdue, no backup yet",
     "checkFailed": "Integrity check failed ({time})",
+    "damaged": "The backup is damaged on the target. Repair it.",
+    "testFailed": "Restore test failed ({time})",
     "attention": "Needs attention",
     "allFine": "Nothing needs attention",
     "chart": {
@@ -419,6 +452,9 @@
     "keepAll": "Every version",
     "checkValue": "{schedule}, reading back {percent} % of the data",
     "nextCheck": "Next check",
+    "nextTest": "Next restore test",
+    "testAll": "{schedule}, the whole backup",
+    "testLimit": "{schedule}, up to {limit, number} GB each time",
     "overdue": "Overdue after",
     "overdueDefault": "Three times the interval, at least two days",
     "overdueHours": "{count, plural, one {# hour} other {# hours}}",
@@ -439,6 +475,8 @@
     "files": "Files",
     "keep": "Kept as",
     "protected": "Protected",
+    "tested": "Restore tested",
+    "testedAt": "Everything came back on {time}",
     "unknown": "Not compared",
     "title": "Version of {time}",
     "id": "ID {id}",
@@ -654,7 +692,9 @@
     "excludesHint": "One rsync pattern per line, for example *.tmp or cache/.",
     "deletions": "Deletions",
     "deleteOn": "Deleted on the target too",
-    "deleteOff": "Kept on the target"
+    "deleteOff": "Kept on the target",
+    "checkOn": "Compare the copy with the originals on a schedule",
+    "checkHint": "Reads every file on both sides. A file damaged on the target is copied again and reported."
   },
   "deleteJobMirror": {
     "text": "The box forgets the mirror and its runs. The copy stays on the target."

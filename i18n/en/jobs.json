@@ -73,6 +73,8 @@
     "homes_release": "Moving a home folder into a shared folder",
     "backup_run": "Backing up",
     "backup_check": "Checking a backup",
+    "backup_test": "Testing a restore",
+    "backup_repair": "Repairing a backup",
     "backup_restore": "Restoring from a backup"
   }
 }

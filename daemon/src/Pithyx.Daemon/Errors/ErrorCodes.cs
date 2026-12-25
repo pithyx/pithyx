@@ -479,13 +479,38 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupCheckFailed = "backup.check.failed";
 
+    /// <summary>
+    /// A mirror's check found <c>params.count</c> files on the target whose content differed from the originals although
+    /// size and time were the same, and copied them again.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupMirrorRepaired = "backup.mirror.repaired";
+
+    /// <summary>
+    /// The repair healed what the originals on the box could heal; <c>params.count</c> places in older versions stay
+    /// damaged, because their files changed or went away since.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepairIncomplete = "backup.repair.incomplete";
+
+    /// <summary>The repository on the target is damaged: files of versions may not be restorable. Repair the backup.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepositoryDamaged = "backup.repository.damaged";
+
+    /// <summary>
+    /// The restore test could not bring back every file as it was: <c>params.count</c> files, the first in
+    /// <c>params.files</c>; the run names the first 100 with the reason.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTestFailed = "backup.test.failed";
+
     /// <summary>A backup job runs or checks already; <c>params.name</c>. One run per job at a time.</summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupJobBusy = "backup.job.busy";
 
     /// <summary>
     /// A setting of a backup job is not valid; <c>params.field</c> names it (name, sources, schedule, retention,
-    /// excludes, checkSchedule, checkReadPercent, uploadLimitKib, downloadLimitKib, overdueHours, repository, existingKey;
+    /// excludes, checkSchedule, checkReadPercent, testSchedule, testLimitGib, uploadLimitKib, downloadLimitKib, overdueHours, repository, existingKey;
     /// for a server backup also paths, destination and folder).
     /// </summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]
@@ -536,8 +561,9 @@ public static class ErrorCodes
     /// <summary>
     /// A restore could not finish: <c>params.reason</c> is <c>place</c> (no shared folder or home holds the original
     /// place <c>params.path</c> now), <c>file_system</c> (<c>params.path</c> is on another file system than its shared
-    /// folder) or <c>errors</c> (restic could not restore <c>params.count</c> entries; the rest is in place and the
-    /// Log Center names them).
+    /// folder), <c>damaged</c> (<c>params.count</c> files are damaged in the backup, the first in <c>params.files</c>; what
+    /// could be read of them is next to the others with the word damaged in the name) or <c>errors</c> (restic could not
+    /// restore <c>params.count</c> entries; the rest is in place and the Log Center names them).
     /// </summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupRestoreFailed = "backup.restore.failed";

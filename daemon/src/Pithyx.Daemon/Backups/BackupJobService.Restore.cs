@@ -383,7 +383,7 @@ public sealed partial class BackupJobService
         try
         {
             var row = await JobRowAsync(id);
-            Func<SafeFileHandle, List<string>, string, Task<int>> fill;
+            Func<SafeFileHandle, List<string>, string, Task<RestoreFailures>> fill;
             if (version.Mount is null)
             {
                 var location = await LocationAsync(row, await CacheDirOfAsync(row, context.Cancellation), context.Cancellation);
@@ -405,10 +405,11 @@ public sealed partial class BackupJobService
                     .GroupBy(item => LivePlace(version, item.Path, roots)?.Root
                         ?? throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "place", ["path"] = item.Name }))
                     .Select(group => (group.Key, group.ToList()))];
-            var errors = 0;
+            var failures = new RestoreFailures(0, []);
             foreach (var (shareRoot, items) in groups)
             {
-                errors += await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
+                var failed = await RestoreGroupAsync(fill, version, shareRoot, items, into, conflict, tally, context);
+                failures = new RestoreFailures(failures.Count + failed.Count, [.. failures.Damaged, .. failed.Damaged]);
             }
             await audit.RecordAsync(caller, VersionRestored, row.Name, new Dictionary<string, string>
             {
@@ -418,10 +419,21 @@ public sealed partial class BackupJobService
                 ["conflict"] = JsonNamingPolicy.CamelCase.ConvertName(conflict.ToString()),
             }, CancellationToken.None);
             var shown = ResticVersions.ShortId(version.Snapshot);
-            LogRestored(id, shown, names.Count, tally.Restored, tally.Replaced, tally.Renamed, tally.Skipped, errors);
-            if (errors > 0)
+            LogRestored(id, shown, names.Count, tally.Restored, tally.Replaced, tally.Renamed, tally.Skipped, failures.Count);
+            if (failures.Damaged.Count > 0)
             {
-                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = errors, ["path"] = "" });
+                await NoteDamageAsync(id);
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?>
+                {
+                    ["reason"] = "damaged",
+                    ["count"] = failures.Damaged.Count,
+                    ["files"] = string.Join(", ", failures.Damaged.Take(3).Select(path => BackupRestorePaths.Name(path, roots))),
+                    ["path"] = "",
+                });
+            }
+            if (failures.Count > 0)
+            {
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = failures.Count, ["path"] = "" });
             }
             context.SetResult(new BackupRestoreResult(tally.Restored, tally.Replaced, tally.Renamed, tally.Skipped));
         }
@@ -433,10 +445,11 @@ public sealed partial class BackupJobService
 
     /// <summary>
     /// Restores the entries of one share through a staging folder, which <paramref name="fill"/> gets with the folder
-    /// the entries end up in and their stored paths; returns how many entries could not be restored.
+    /// the entries end up in and their stored paths; returns what could not be restored. A file with damaged data never
+    /// takes the place of the good one: it goes beside it with the word damaged in its name.
     /// </summary>
-    private async Task<int> RestoreGroupAsync(
-        Func<SafeFileHandle, List<string>, string, Task<int>> fill,
+    private async Task<RestoreFailures> RestoreGroupAsync(
+        Func<SafeFileHandle, List<string>, string, Task<RestoreFailures>> fill,
         BrowseVersion version,
         string shareRoot,
         List<(string Path, string Name)> items,
@@ -453,8 +466,9 @@ public sealed partial class BackupJobService
         using var staging = MakeStaging(root, stagingName);
         try
         {
-            var warnings = await fill(root, [.. items.Select(item => item.Path)], HandlePath(staging) + "/r");
+            var failures = await fill(root, [.. items.Select(item => item.Path)], HandlePath(staging) + "/r");
             using var restored = LinuxFs.OpenBeneath(staging, "r", LinuxFs.ReadOnly | LinuxFs.Directory | LinuxFs.NoFollow);
+            var renamed = MarkDamaged(restored, failures.Damaged, version.Time);
             try
             {
                 if (into is null)
@@ -474,10 +488,11 @@ public sealed partial class BackupJobService
                     foreach (var (path, name) in items)
                     {
                         var slash = path.LastIndexOf('/');
+                        var marked = renamed.GetValueOrDefault(path);
                         using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
-                        if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..]) is not null)
+                        if (parent is not null && FileService.TryStat(parent, marked ?? path[(slash + 1)..]) is not null)
                         {
-                            BackupRestoreMerge.Entry(parent, path[(slash + 1)..], root, BackupRestorePaths.Last(name), conflict, version.Time, tally, across, context.Cancellation);
+                            BackupRestoreMerge.Entry(parent, marked ?? path[(slash + 1)..], root, marked ?? BackupRestorePaths.Last(name), conflict, version.Time, tally, across, context.Cancellation);
                         }
                     }
                 }
@@ -498,7 +513,7 @@ public sealed partial class BackupJobService
             {
                 throw FsErrors.From(error);
             }
-            return warnings;
+            return failures;
         }
         finally
         {
@@ -568,10 +583,44 @@ public sealed partial class BackupJobService
         }
     }
 
-    /// <summary>Lets restic restore entries of a version into <paramref name="target"/>; returns how many it could not restore.</summary>
-    private async Task<int> ResticRestoreAsync(JobRow row, ResticRepository location, BrowseVersion version, List<string> paths, string target, JobContext context)
+    /// <summary>What a restore could not bring back: how many entries, and the stored paths of those with damaged data.</summary>
+    private sealed record RestoreFailures(int Count, IReadOnlyList<string> Damaged);
+
+    /// <summary>
+    /// Gives staged files with damaged data a name that says so and returns the new names by stored path. One that cannot
+    /// get the name is removed: it must not pass for the good file.
+    /// </summary>
+    private static Dictionary<string, string> MarkDamaged(SafeFileHandle restored, IReadOnlyList<string> damaged, DateTimeOffset versionTime)
     {
-        var report = new ResticReport();
+        var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var path in damaged)
+        {
+            var slash = path.LastIndexOf('/');
+            var name = path[(slash + 1)..];
+            using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
+            if (parent is null || FileService.TryStat(parent, name) is not { Kind: FsKind.File })
+            {
+                continue;
+            }
+            var extension = Path.GetExtension(name);
+            var marked = PreviousVersions.VersionName(name[..^extension.Length] + " (damaged)" + extension, versionTime);
+            try
+            {
+                LinuxFs.Rename(parent, name, parent, marked);
+                renamed[path] = marked;
+            }
+            catch (FsError)
+            {
+                TrashService.RemoveTree(parent, name);
+            }
+        }
+        return renamed;
+    }
+
+    /// <summary>Lets restic restore entries of a version into <paramref name="target"/>; returns what it could not restore.</summary>
+    private async Task<RestoreFailures> ResticRestoreAsync(JobRow row, ResticRepository location, BrowseVersion version, List<string> paths, string target, JobContext context)
+    {
+        var report = new ResticReport { MaxWarningItems = int.MaxValue };
         Commands.CommandResult result;
         try
         {
@@ -581,7 +630,8 @@ public sealed partial class BackupJobService
         {
             throw new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "timeout" });
         }
-        if (result.ExitCode != 0 && report.Warnings == 0)
+        // A connection that breaks off fails every file that is left; that is one error, not a damaged backup.
+        if (result.ExitCode != 0 && (report.Warnings == 0 || BackupSsh.ConnectionFailure(result.StandardError) is not null))
         {
             LogResticFailed(row.Id, result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
             var failure = ResticOutput.Failure(result.ExitCode, result.StandardError, location.RemotePath)
@@ -596,7 +646,8 @@ public sealed partial class BackupJobService
         {
             LogRestoreErrors(row.Id, report.Warnings, string.Join(", ", report.WarningItems.Take(20).Select(item => item.Item + ": " + item.Message)));
         }
-        return report.Warnings;
+        var items = report.WarningItems.DistinctBy(item => item.Item).ToList();
+        return new RestoreFailures(items.Count, [.. items.Where(item => ResticOutput.IsDamage(item.Message)).Select(item => item.Item)]);
     }
 
     /// <summary>A folder by the daemon's handle for a command, so a rename or a symlink in the share cannot redirect it.</summary>

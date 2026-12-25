@@ -38,6 +38,11 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 /** A new job's: every night, checked every Sunday morning reading 5 percent, a week, a month and a year of versions. */
 export const NEW_SCHEDULE: Schedule = { kind: 'daily', time: '02:00' };
 const NEW_CHECK: Schedule = { kind: 'weekly', day: 0, time: '05:00' };
+/** A mirror's check reads every file on both sides, so once a month is enough. */
+const NEW_MIRROR_CHECK: Schedule = { kind: 'monthly', day: 15, time: '05:00' };
+/** A restore test on the first of the month; with the limit it goes through a large backup bit by bit. */
+const NEW_TEST: Schedule = { kind: 'monthly', day: 1, time: '06:00' };
+const NEW_TEST_LIMIT = '50';
 export const NEW_RETENTION: Record<RetentionKey, string> = {
   last: '0',
   hourly: '0',
@@ -70,6 +75,8 @@ export interface Draft {
   retention: Record<RetentionKey, string>;
   check: Schedule | null;
   checkReadPercent: string;
+  test: Schedule | null;
+  testLimitGib: string;
   uploadLimitKib: string;
   downloadLimitKib: string;
   overdueHours: string;
@@ -94,6 +101,8 @@ export function draftOf(job: BackupJob | undefined, targets: readonly BackupTarg
       retention: NEW_RETENTION,
       check: NEW_CHECK,
       checkReadPercent: '5',
+      test: NEW_TEST,
+      testLimitGib: NEW_TEST_LIMIT,
       uploadLimitKib: '0',
       downloadLimitKib: '0',
       overdueHours: '',
@@ -121,6 +130,11 @@ export function draftOf(job: BackupJob | undefined, targets: readonly BackupTarg
         ? null
         : scheduleOf(settings.checkSchedule),
     checkReadPercent: String(settings.checkReadPercent),
+    test:
+      settings.testSchedule === undefined || settings.testSchedule === null
+        ? null
+        : scheduleOf(settings.testSchedule),
+    testLimitGib: String(settings.testLimitGib),
     uploadLimitKib: String(settings.uploadLimitKib),
     downloadLimitKib: String(settings.downloadLimitKib),
     overdueHours:
@@ -150,12 +164,14 @@ export function repositoryFor(name: string): string {
 
 /**
  * The settings the daemon takes, or undefined while a field cannot be one; the daemon checks the rest. A mirror keeps
- * no versions, has no check and reads nothing back, so its retention, check and download limit are always none.
+ * no versions and has no restore test, so its retention, the data read back, test and download limit are always none.
  */
 export function settingsOf(draft: Draft): BackupJobSettings | undefined {
   const mirror = draft.kind === 'mirror';
   const schedule = cronOf(draft.schedule);
-  const checkSchedule = draft.check === null || mirror ? null : cronOf(draft.check);
+  const checkSchedule = draft.check === null ? null : cronOf(draft.check);
+  const testSchedule = draft.test === null || mirror ? null : cronOf(draft.test);
+  const testLimitGib = mirror || draft.test === null ? 0 : count(draft.testLimitGib);
   const retention = Object.fromEntries(
     RETENTION_KEYS.map((key) => [key, mirror ? 0 : count(draft.retention[key])]),
   ) as Record<RetentionKey, number | undefined>;
@@ -173,6 +189,8 @@ export function settingsOf(draft: Draft): BackupJobSettings | undefined {
     checkSchedule === undefined ||
     RETENTION_KEYS.some((key) => retention[key] === undefined) ||
     checkReadPercent === undefined ||
+    testSchedule === undefined ||
+    testLimitGib === undefined ||
     uploadLimitKib === undefined ||
     downloadLimitKib === undefined ||
     overdueHours === undefined
@@ -187,6 +205,8 @@ export function settingsOf(draft: Draft): BackupJobSettings | undefined {
     retention: retention as unknown as BackupRetention,
     checkSchedule,
     checkReadPercent,
+    testSchedule,
+    testLimitGib,
     uploadLimitKib,
     downloadLimitKib,
     overdueHours,
@@ -573,7 +593,17 @@ export function JobDialog({
               label={t('jobForm.kind')}
               value={draft.kind}
               onChange={(kind) => {
-                update({ kind: kind === 'mirror' ? 'mirror' : 'versioned' });
+                update(
+                  kind === 'mirror'
+                    ? {
+                        kind: 'mirror',
+                        ...(draft.check === NEW_CHECK ? { check: NEW_MIRROR_CHECK } : {}),
+                      }
+                    : {
+                        kind: 'versioned',
+                        ...(draft.check === NEW_MIRROR_CHECK ? { check: NEW_CHECK } : {}),
+                      },
+                );
               }}
             >
               <Radio value="versioned">{t('jobForm.kindVersioned')}</Radio>
@@ -689,25 +719,59 @@ export function JobDialog({
             )}
             {!mirror && (
               <fieldset className={styles.fieldset}>
-                <legend className={styles.fieldLabel}>{t('jobForm.check')}</legend>
+                <legend className={styles.fieldLabel}>{t('jobForm.test')}</legend>
                 <Checkbox
-                  isSelected={draft.check !== null}
+                  isSelected={draft.test !== null}
                   onChange={(on) => {
-                    update({ check: on ? NEW_CHECK : null });
+                    update({ test: on ? NEW_TEST : null });
                   }}
                 >
-                  {t('jobForm.checkOn')}
+                  {t('jobForm.testOn')}
                 </Checkbox>
-                {draft.check !== null && (
+                {draft.test !== null && (
                   <>
                     <ScheduleField
-                      label={t('jobForm.checkSchedule')}
-                      hint={t('jobForm.checkHint')}
-                      value={draft.check}
-                      onChange={(check) => {
-                        update({ check });
+                      label={t('jobForm.testSchedule')}
+                      hint={t('jobForm.testHint')}
+                      value={draft.test}
+                      onChange={(test) => {
+                        update({ test });
                       }}
                     />
+                    <TextField
+                      label={t('jobForm.testLimit')}
+                      description={t('jobForm.testLimitHint')}
+                      inputMode="numeric"
+                      value={draft.testLimitGib}
+                      onChange={(testLimitGib) => {
+                        update({ testLimitGib });
+                      }}
+                    />
+                  </>
+                )}
+              </fieldset>
+            )}
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.fieldLabel}>{t('jobForm.check')}</legend>
+              <Checkbox
+                isSelected={draft.check !== null}
+                onChange={(on) => {
+                  update({ check: on ? (mirror ? NEW_MIRROR_CHECK : NEW_CHECK) : null });
+                }}
+              >
+                {t(mirror ? 'mirrorForm.checkOn' : 'jobForm.checkOn')}
+              </Checkbox>
+              {draft.check !== null && (
+                <>
+                  <ScheduleField
+                    label={t('jobForm.checkSchedule')}
+                    hint={t(mirror ? 'mirrorForm.checkHint' : 'jobForm.checkHint')}
+                    value={draft.check}
+                    onChange={(check) => {
+                      update({ check });
+                    }}
+                  />
+                  {!mirror && (
                     <TextField
                       label={t('jobForm.checkReadPercent')}
                       description={t('jobForm.checkReadPercentHint')}
@@ -717,10 +781,10 @@ export function JobDialog({
                         update({ checkReadPercent });
                       }}
                     />
-                  </>
-                )}
-              </fieldset>
-            )}
+                  )}
+                </>
+              )}
+            </fieldset>
             <div className={styles.numbers}>
               <TextField
                 label={t('jobForm.upload')}

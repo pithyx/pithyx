@@ -32,6 +32,11 @@ public sealed class RsyncReport
 
     public int UnreadableCount { get; set; }
 
+    /// <summary>Files a comparison by content found damaged on the target; rsync sent them again.</summary>
+    public List<string> Damaged { get; } = [];
+
+    public int DamagedCount { get; set; }
+
     public JobProgress? Progress { get; set; }
 
     /// <summary>The file rsync wrote last.</summary>
@@ -255,7 +260,8 @@ public static partial class BackupRsync
         string remotePath,
         bool delete,
         IReadOnlyList<string> excludes,
-        int limitKib)
+        int limitKib,
+        bool byContent = false)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(excludes);
@@ -266,6 +272,10 @@ public static partial class BackupRsync
             "-rltHR", "--no-inc-recursive", "--chmod=Du+rwx,Fu+rw", "--no-motd",
             "--itemize-changes", "--stats", "--info=progress2",
         };
+        if (byContent)
+        {
+            arguments.Add("--checksum");
+        }
         if (delete)
         {
             arguments.Add("--delete");
@@ -396,6 +406,15 @@ public static partial class BackupRsync
         if (Item().Match(line) is { Success: true } item)
         {
             var flags = item.Groups["flags"].Value;
+            if (flags.StartsWith("<fc..", StringComparison.Ordinal))
+            {
+                // Same size and time, another content: the copy on the target was damaged.
+                report.DamagedCount++;
+                if (report.Damaged.Count < MaxChanges)
+                {
+                    report.Damaged.Add(item.Groups["name"].Value);
+                }
+            }
             // Only files count; folders and links change with every file inside or carry no data.
             if (flags[1] != 'f' || flags[0] is not ('>' or 'c'))
             {

@@ -1250,6 +1250,7 @@
             "runWarning": "Backup skipped files",
             "overdue": "Backup overdue",
             "checkFailed": "Backup check failed",
+            "testFailed": "Restore test failed",
             "hostKeyChanged": "Backup target's host key changed"
           }
         }

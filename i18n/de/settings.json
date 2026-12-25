@@ -1250,6 +1250,7 @@
             "runWarning": "Backup hat Dateien ausgelassen",
             "overdue": "Backup überfällig",
             "checkFailed": "Prüfung eines Backups fehlgeschlagen",
+            "testFailed": "Wiederherstellungstest fehlgeschlagen",
             "hostKeyChanged": "Host-Schlüssel eines Backup-Ziels geändert"
           }
         }

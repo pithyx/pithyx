@@ -57,6 +57,7 @@ public static class NotificationEvents
         Of(Backups.BackupJobService.RunWarningCode, NotificationLevel.Warning),
         Of(Backups.BackupJobService.OverdueCode, NotificationLevel.Warning),
         Of(Backups.BackupJobService.CheckFailedCode, NotificationLevel.Error),
+        Of(Backups.BackupJobService.TestFailedCode, NotificationLevel.Error),
         Of(Backups.BackupJobService.HostKeyChangedCode, NotificationLevel.Error),
         Of("jobs.job.succeeded", NotificationLevel.Info, NotificationCategory.System),
         Of("jobs.job.failed", NotificationLevel.Error, NotificationCategory.System),

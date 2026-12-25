@@ -8905,8 +8905,92 @@
         "tags": [
           "Backups"
         ],
-        "description": "Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data.",
+        "description": "Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data. For a mirror it compares the copy with the originals by content and copies damaged files again, a warning with backup.mirror.repaired.",
         "operationId": "CheckBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/test": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Starts a restore test of a box backup now as a box job: restores the newest version from the target without the box's cache into a private folder of the pool, portion by portion, compares it with the originals that did not change since and removes it. At most the job's testLimitGib, going on where the last test stopped. Fails with backup.test.failed when a file does not come back as it was.",
+        "operationId": "TestBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/repair": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Repairs a damaged repository now as a box job: puts its config and key files back from the box's copy when needed, reads everything back once, removes damaged data and backs up again, which heals the older versions as far as the box still has their files. Ends as a warning with backup.repair.incomplete when places in older versions stay damaged.",
+        "operationId": "RepairBackupJob",
         "parameters": [
           {
             "name": "id",
@@ -14259,6 +14343,25 @@
         ],
         "description": "How a file changed against the previous version."
       },
+      "BackupDamage": {
+        "required": [
+          "since",
+          "onlyOlder"
+        ],
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "When a check, a restore test, a restore or a run found it.",
+            "format": "date-time"
+          },
+          "onlyOlder": {
+            "type": "boolean",
+            "description": "A repair healed the newest version; only files of older versions stay damaged."
+          }
+        },
+        "description": "Damage the box knows in a backup's repository."
+      },
       "BackupDay": {
         "required": [
           "date",
@@ -14649,7 +14752,10 @@
           "repositoryBytes",
           "pull",
           "dataset",
-          "mirror"
+          "mirror",
+          "nextTestAt",
+          "lastTest",
+          "damage"
         ],
         "type": "object",
         "properties": {
@@ -14702,7 +14808,7 @@
                 "type": "null"
               },
               {
-                "description": "Its newest backup run, finished or running.",
+                "description": "Its newest backup run or repair, finished or running.",
                 "$ref": "#/components/schemas/BackupRun"
               }
             ],
@@ -14778,6 +14884,38 @@
               }
             ],
             "description": "How a mirror treats what is gone on the box."
+          },
+          "nextTestAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is restored for a test next; null without a test schedule or when it is disabled.",
+            "format": "date-time"
+          },
+          "lastTest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its newest restore test.",
+                "$ref": "#/components/schemas/BackupRun"
+              }
+            ],
+            "description": "One run or check of a job."
+          },
+          "damage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Damage the box knows in its repository; null when it knows none.",
+                "$ref": "#/components/schemas/BackupDamage"
+              }
+            ],
+            "description": "Damage the box knows in a backup's repository."
           }
         },
         "description": "A backup job."
@@ -14944,6 +15082,19 @@
             ],
             "description": "Hours without a successful run before administrators are told; null for three times the interval, at least two days.",
             "format": "int32"
+          },
+          "testSchedule": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the newest version is restored for a test (cron); null for never. Only for versioned backups."
+          },
+          "testLimitGib": {
+            "type": "integer",
+            "description": "How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.",
+            "format": "int32",
+            "default": 0
           }
         },
         "description": "What an administrator sets on a job."
@@ -15331,7 +15482,9 @@
           "warnings",
           "errorCode",
           "errorParams",
-          "unreadable"
+          "unreadable",
+          "compared",
+          "leftOut"
         ],
         "type": "object",
         "properties": {
@@ -15346,7 +15499,7 @@
             "format": "int64"
           },
           "kind": {
-            "description": "A backup or an integrity check.",
+            "description": "A backup, an integrity check, a restore test or a repair.",
             "$ref": "#/components/schemas/BackupRunKind"
           },
           "trigger": {
@@ -15446,6 +15599,19 @@
               "$ref": "#/components/schemas/BackupUnreadable"
             },
             "description": "The first 100 files and folders it could not read; empty when it read everything."
+          },
+          "compared": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "A restore test's files that were the same as the originals on the box; the others changed there since. Null for the other kinds.",
+            "format": "int64"
+          },
+          "leftOut": {
+            "type": "integer",
+            "description": "A restore test's files that are larger than its limit, which it left out; 0 for the other kinds.",
+            "format": "int64"
           }
         },
         "description": "One run or check of a job."
@@ -15453,7 +15619,9 @@
       "BackupRunKind": {
         "enum": [
           "backup",
-          "check"
+          "check",
+          "test",
+          "repair"
         ],
         "description": "What a run did."
       },
@@ -15896,7 +16064,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "`permission` (the box may not read it), `missing` (it went away while the run read it) or `other`."
+            "description": "`permission` (the box may not read it), `missing` (it went away while the run read it; in a restore test, it\ndid not come back), `damaged` (its data on the target is damaged), `different` (it came back with another\ncontent than the original has) or `other`."
           }
         },
         "description": "A file or folder a backup run could not read, so it is missing from that version."
@@ -15914,7 +16082,8 @@
           "filesRemoved",
           "protected",
           "keep",
-          "changes"
+          "changes",
+          "testedAt"
         ],
         "type": "object",
         "properties": {
@@ -16000,6 +16169,14 @@
               "$ref": "#/components/schemas/BackupVersionChange"
             },
             "description": "The first 100 files that changed against the version before; null when the box did not compare."
+          },
+          "testedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a restore test last brought back the whole version without an error; null when none did.",
+            "format": "date-time"
           }
         },
         "description": "A version of a job: a restic snapshot in its repository."
@@ -17446,6 +17623,9 @@
           "backup.job.name_taken",
           "backup.job.not_found",
           "backup.job.unsupported",
+          "backup.mirror.repaired",
+          "backup.repair.incomplete",
+          "backup.repository.damaged",
           "backup.repository.exists",
           "backup.repository.locked",
           "backup.repository.not_found",
@@ -17466,6 +17646,7 @@
           "backup.target.password_refused",
           "backup.target.rsync_missing",
           "backup.target.unreachable",
+          "backup.test.failed",
           "backup.version.not_found",
           "desktop.device.not_found",
           "desktop.file_default.invalid",

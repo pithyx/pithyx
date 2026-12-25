@@ -73,6 +73,8 @@
     "homes_release": "Home-Ordner wird in einen freigegebenen Ordner verschoben",
     "backup_run": "Sichern",
     "backup_check": "Backup prüfen",
+    "backup_test": "Wiederherstellung testen",
+    "backup_repair": "Backup reparieren",
     "backup_restore": "Aus einem Backup wiederherstellen"
   }
 }
