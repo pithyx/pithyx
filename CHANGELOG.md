@@ -45,6 +45,7 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 - After losing the box and its disks, a restored configuration backup and a new pool of the same name are enough: **Restore** makes the shared folders and homes the pool does not have again, with their rights, when they go back where they were (D435, #464). It failed with an internal error, and a folder whose pool is locked or not mounted is now refused instead of being written to the system disk.
 - **Restore** opens versions again after restic or the daemon died while one was open; every try failed until the box was restarted (#464).
+- **Restore**: the search field stands in line with the fields beside it.
 - A version whose shared folder is gone can be browsed and restored again (#464); its folders were listed but answered `fs.entry.not_found`.
 - Files restored into another shared folder or home, or from another box, get the owner and the rights of the folder they go into (D434, #464). They kept the groups of the folder they came from, so the new folder's users could not open them.
 - Backups, checks, restore tests and restores say what went wrong on the target instead of naming restic's exit code (#464): the connection broke off (`backup.target.unreachable`), the target has no space left (`backup.target.not_writable`) or its user may not sign in any more (`backup.target.auth_failed`). A connection that breaks off no longer counts as damage.

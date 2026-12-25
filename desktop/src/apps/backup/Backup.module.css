@@ -995,7 +995,7 @@
 }
 
 .entryName {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -1175,6 +1175,11 @@
 /* The selects have a label above them; everything lines up with the fields. */
 .restoreToolbar {
   align-items: flex-end;
+}
+
+/* The search field stands at the start of its row by default; here the fields beside it have labels above them. */
+.restoreToolbar > * {
+  align-self: flex-end;
 }
 
 /* The guide of a new backup (D427): its three questions, the folders and the summary. */
