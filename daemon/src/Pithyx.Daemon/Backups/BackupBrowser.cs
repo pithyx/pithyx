@@ -261,14 +261,18 @@ public sealed partial class BackupBrowser(
     {
         try
         {
-            if (!Directory.Exists(mountpoint) || !Directory.EnumerateFileSystemEntries(mountpoint).Any())
+            if (!Directory.EnumerateFileSystemEntries(mountpoint).Any())
             {
                 return;
             }
         }
+        catch (DirectoryNotFoundException)
+        {
+            return;
+        }
         catch (IOException)
         {
-            // A mount whose restic is gone answers "transport endpoint is not connected".
+            // A mount whose restic is gone answers "transport endpoint is not connected"; Directory.Exists says false for it.
         }
         var result = await commands.RunAsync(new CommandRequest("fusermount3", ["-u", "-z", mountpoint]), CancellationToken.None);
         if (result.ExitCode != 0)
