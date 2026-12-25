@@ -216,7 +216,7 @@
       "repaired": "{count, plural, one {# file was} other {# files were}} damaged on the target. The box copied them again, so the copy is intact now. If this happens again, the target's storage may be failing."
     },
     "app": {
-      "not_installed": "The app {id} is not installed on this box. Install it in the Store first, then restore its data.",
+      "not_installed": "The app {id} is not installed on this box, or its files are gone. Install it in the Store first, then restore its data.",
       "partial": "A single file of the app {id} cannot go back into it, because its files belong together. Restore the whole app, or restore the file into another folder."
     }
   },

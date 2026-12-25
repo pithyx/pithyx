@@ -119,7 +119,7 @@ export function CatalogAppCard({
         </Button>
         <span className={styles.cardVersion}>{entry.version}</span>
       </>
-    ) : isInstalled ? (
+    ) : isInstalled && details?.filesMissing !== true ? (
       <Button
         size="sm"
         isDisabled={busy || details?.enabled === false || details?.available === false}
@@ -132,11 +132,12 @@ export function CatalogAppCard({
     ) : (
       <Button
         size="sm"
+        isDisabled={busy}
         onPress={() => {
           setInstalling(true);
         }}
       >
-        {t('catalog.install')}
+        {t(isInstalled ? 'detail.installAgain' : 'catalog.install')}
       </Button>
     );
 
@@ -252,7 +253,9 @@ export function InstalledAppCard({
             {!details.enabled && <StatusBadge>{t('installed.disabled')}</StatusBadge>}
             {details.busy && <StatusBadge tone="info">{t('installed.busy')}</StatusBadge>}
             {!details.available && (
-              <StatusBadge tone="danger">{t('installed.unavailable')}</StatusBadge>
+              <StatusBadge tone="danger">
+                {t(details.filesMissing ? 'installed.filesMissing' : 'installed.unavailable')}
+              </StatusBadge>
             )}
             <ElevatedBadge details={details} />
           </>

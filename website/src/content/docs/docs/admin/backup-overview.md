@@ -16,7 +16,7 @@ _The overview of a box with three backups: one runs now, one failed and is liste
 
 ## Toolbar
 
-- **Add backup** asks what to back up: folders of this box to a target, a [box backup](/docs/admin/backup-jobs/#adding-a-box-backup), or a Linux server onto this box, a [server backup](/docs/admin/backup-servers/#adding-a-server-backup). Without a target or a server the app first asks for one.
+- **Add backup** asks what to back up: folders and apps of this box to a target, a [box backup](/docs/admin/backup-jobs/#adding-a-box-backup), or a Linux server onto this box, a [server backup](/docs/admin/backup-servers/#adding-a-server-backup). Without a target or a server the app first asks for one.
 - **Back up all now** starts every switched-on backup that does not run or check at the moment.
 - The period on the right (**Last 7 days**, **Last 30 days**, **Last 90 days**) sets what the run tile and the chart count.
 

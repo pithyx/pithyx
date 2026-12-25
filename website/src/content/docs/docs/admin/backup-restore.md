@@ -49,6 +49,16 @@ The box restores into a hidden folder `.pithyx-restore-<number>` in the folder t
 
 Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once for as long as you keep looking at it.
 
+## Apps
+
+At the top a version also shows the [apps](/docs/admin/backup-jobs/#apps) it holds. Tick an app and restore it **Where it was**, and it has the state of that version again: its files, its databases and what it remembers for each user. What it saved since is replaced, since an app's files belong together; the question about files already there does not come up.
+
+The app stops for the restore and starts again with the restored data. If it does not start with it, or a file of it is damaged in the backup, the app keeps or gets back the data it had, and the restore ends with [`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) and the reason. A power cut in the middle also leaves the app with the data from before.
+
+A single file or folder of an app cannot go back into it ([`backup.app.partial`](/docs/reference/errors/#backup.app.partial)); restore it **into another folder** to look at it or take something out of it.
+
+The app has to be installed, since the backup holds its data and not its program ([`backup.app.not_installed`](/docs/reference/errors/#backup.app.not_installed)). On a new box, install it in the Store first and then restore it. Install the version the backup was made with or a newer one: an older app may not understand newer data. Users are matched by their name, so what an app remembers for somebody comes back when that user exists.
+
 ## Server backups
 
 The versions of a server backup are ZFS snapshots on this box, so they open at once, without a connection. At the top a version shows the backup's folder with the server's paths, and owners appear as the server's numbers.
@@ -75,6 +85,7 @@ If you also have a [configuration backup](/docs/admin/backup/) of the old box, y
 1. Install Pithyx, and make a pool **with the same name** as before.
 2. Restore the configuration backup. Users, rights, shared folders and the box's backups with their keys are back, but the folders say that their pool is not connected, because the new pool does not have them.
 3. Under **Restore**, open the newest version, tick every folder and restore it **Where it was**. The box makes the missing folders on the new pool again, with their rights, and fills them.
+4. Apps are listed in the Store with **Files gone**. Open each one and choose **Install again** (or **Update from file** for an app from a file); it keeps its rights and mapped folders. Then restore the apps **Where it was**, the same way.
 
 Until a folder is restored, the runs of its backup fail with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable), and its old versions stay. With a pool of another name, restore into a new shared folder instead ([`fs.share.unavailable`](/docs/reference/errors/#fs.share.unavailable) otherwise).
 

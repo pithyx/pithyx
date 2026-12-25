@@ -16,7 +16,7 @@ _Die Übersicht einer Box mit drei Backups: eines läuft gerade, eines ist fehlg
 
 ## Werkzeugleiste
 
-- **Backup hinzufügen** fragt, was du sichern möchtest: Ordner dieser Box auf ein Ziel, ein [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen), oder einen Linux-Server auf diese Box, ein [Server-Backup](/de/docs/admin/backup-servers/#ein-server-backup-hinzufügen). Ohne Ziel oder Server fragt die App zuerst nach einem.
+- **Backup hinzufügen** fragt, was du sichern möchtest: Ordner und Apps dieser Box auf ein Ziel, ein [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen), oder einen Linux-Server auf diese Box, ein [Server-Backup](/de/docs/admin/backup-servers/#ein-server-backup-hinzufügen). Ohne Ziel oder Server fragt die App zuerst nach einem.
 - **Alle jetzt sichern** startet jedes eingeschaltete Backup, das gerade weder läuft noch prüft.
 - Der Zeitraum rechts (**Letzte 7 Tage**, **Letzte 30 Tage**, **Letzte 90 Tage**) legt fest, was die Kachel der Läufe und das Diagramm zählen.
 

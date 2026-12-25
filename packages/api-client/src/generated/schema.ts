@@ -4301,6 +4301,8 @@ export type components = {
             elevated: components["schemas"]["AppElevatedRight"][];
             /** @description Whether users can open it. */
             enabled: boolean;
+            /** @description Its pool is there but has no files of the app, as on a new pool after a restored configuration; installing it again brings it back. */
+            filesMissing: boolean;
             /** @description The app id. */
             id: string;
             /**

@@ -168,7 +168,7 @@ public sealed partial class BackupApps(
     /// <summary>Throws unless the app is installed and its folder is there, so its data can be put back.</summary>
     public void RequireRestorable(string appId)
     {
-        if (registry.Find(appId) is null || RootOf(appId) is null)
+        if (registry.Find(appId) is null || RootOf(appId) is null || registry.FilesMissing(appId))
         {
             throw new PithyxException(ErrorCodes.BackupAppNotInstalled, new Dictionary<string, object?> { ["id"] = appId });
         }

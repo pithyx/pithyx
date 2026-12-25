@@ -12667,6 +12667,7 @@
           "updatedAt",
           "busy",
           "available",
+          "filesMissing",
           "logLevel",
           "storage",
           "catalog",
@@ -12730,6 +12731,10 @@
           "available": {
             "type": "boolean",
             "description": "Its data is reachable: the app pool is imported, unlocked and mounted."
+          },
+          "filesMissing": {
+            "type": "boolean",
+            "description": "Its pool is there but has no files of the app, as on a new pool after a restored configuration; installing it again brings it back."
           },
           "logLevel": {
             "description": "Whether its debug log entries reach the daemon.",

@@ -95,9 +95,9 @@
     "add": "Add box backup",
     "list": "Box backups",
     "loading": "Loading backups",
-    "intro": "Copies of this box's folders on another server or a second box. If the box breaks or a file is lost, you get it back from there.",
+    "intro": "Copies of this box's folders and apps on another server or a second box. If the box breaks or a file is lost, you get it back from there.",
     "emptyTitle": "No box backup yet",
-    "empty": "Add the first backup of shared folders and homes to a target.",
+    "empty": "Add the first backup of shared folders, homes and apps to a target.",
     "status": {
       "running": "Backing up",
       "checking": "Checking",
@@ -594,7 +594,7 @@
     "openExisting": "Open an existing backup",
     "apps": {
       "part": "A single file of an app cannot go back into the app, because its files belong together. Restore the whole app, or put this into another folder.",
-      "missing": "{count, plural, one {{apps} is not installed on this box. Install it in the Store first; then its data can go back into it.} other {These apps are not installed on this box: {apps}. Install them in the Store first; then their data can go back into them.}}",
+      "missing": "{count, plural, one {{apps} is not installed on this box, or its files are gone.} other {These apps are not installed on this box, or their files are gone: {apps}.}} Install {count, plural, one {it} other {them}} in the Store first; then {count, plural, one {its} other {their}} data can go back.",
       "replaced": "{count, plural, one {{apps} stops for the restore and then has the state of this version; what it saved since is replaced.} other {These apps stop for the restore and then have the state of this version; what they saved since is replaced: {apps}.}} If an app does not start with it, it gets its data from before back."
     }
   },
@@ -676,7 +676,7 @@
   "chooser": {
     "title": "What do you want to back up?",
     "out": {
-      "title": "Back up folders of this box",
+      "title": "Back up folders and apps of this box",
       "text": "Shared folders and homes go to a target outside this box.",
       "point1": "to an SFTP server or a second box",
       "point2": "encrypted with versions, or as a plain mirror"

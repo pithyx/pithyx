@@ -456,6 +456,7 @@ const installed = (
     version,
     previousVersion,
     available: true,
+    filesMissing: false,
     busy: false,
     enabled: true,
     catalog: 'org.pithyx.official',

@@ -136,7 +136,8 @@ export function useSourceNames(app: PithyxApp) {
     shareName,
     sourcePath,
     appName,
-    appInstalled: (id: string) => apps.has(id),
+    appInstalled: (id: string) =>
+      sources.data?.apps.some((option) => option.id === id && option.available) === true,
     loaded: sources.isSuccess,
     /** Where a backup reads and where that goes; a server backup reads the server's folders into one on the box. */
     route: (job: BackupJob, target: BackupTarget | undefined): RouteParts =>

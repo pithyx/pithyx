@@ -1,6 +1,6 @@
 ---
 title: 'Box backups'
-description: 'Back up shared folders and homes from this box on a schedule to a backup target, with versions, retention and integrity checks, with restic over SFTP.'
+description: 'Back up shared folders, homes and the data of apps from this box on a schedule to a backup target, with versions, retention and integrity checks, with restic over SFTP.'
 status: ready
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-A **box backup** in the **Backup** app sends folders of shared folders and homes from this box to a [backup target](/docs/admin/backup-targets/) on a schedule. Each run first takes a ZFS snapshot, so a backup shows one moment even while people keep working, and saves a new version into the backup's own repository on the target with [restic](https://restic.net/) over SFTP. Older versions are thinned out by the retention, and an integrity check reads the repository back on a schedule of its own. Box backups are for administrators; the box reports failed, incomplete and overdue backups to them.
+A **box backup** in the **Backup** app sends folders of shared folders and homes, and the data of [apps](#apps), from this box to a [backup target](/docs/admin/backup-targets/) on a schedule. Each run first takes a ZFS snapshot, so a backup shows one moment even while people keep working, and saves a new version into the backup's own repository on the target with [restic](https://restic.net/) over SFTP. Older versions are thinned out by the retention, and an integrity check reads the repository back on a schedule of its own. Box backups are for administrators; the box reports failed, incomplete and overdue backups to them.
 
 The app opens on its [Overview](/docs/admin/backup-overview/). Its navigation sorts backups by their direction: **From this box** holds the box backups and their targets, and every box backup carries the tag **From this box**. A [mirror](/docs/admin/backup-mirrors/) keeps one plain copy on the target instead of versions. Backups of Linux servers onto this box are under **Onto this box**: [Server backups](/docs/admin/backup-servers/). What runs now and every run so far are in [Activity](/docs/admin/backup-activity/).
 
@@ -21,22 +21,22 @@ _Box backups lists every backup with where it goes, its last and next run, the s
 **Box backups** is a table with one row per backup:
 
 - **Name**, with the kind below: **Versioned**, or **Mirror** for a [mirror](/docs/admin/backup-mirrors/).
-- **From → to**: the folders, or the first folders, and the target.
+- **From → to**: the folders and apps, or the first of them, and the target.
 - **Last run**: its state (**Backed up**, **Backed up with warnings**, **Failed**, **Overdue**, **Backing up** and others) and when it started.
 - **Next run**, with the schedule below, or **Runs only by hand**.
 - **Size**: the size of the last version.
 - **Last 14 days**: a bar per day, green for a backup without problems, orange for warnings, red for a failure and grey for a day without a backup. A screen reader reads the counts instead.
 
-Selecting a row opens its details on the right: the progress of a running backup, the error of a failed run or check, the schedule, the next run, the last successful backup, the integrity check, the repository, the folders and **Recent runs**. The toolbar acts on the selected backup: **Open**, **Back up now** (or **Cancel** while it runs), **Restore**, **Edit** and **Delete**. **Restore** opens the newest version on the [Restore](/docs/admin/backup-restore/) page. **Open**, a double click or Enter on a row opens the backup's own page.
+Selecting a row opens its details on the right: the progress of a running backup, the error of a failed run or check, the schedule, the next run, the last successful backup, the integrity check, the repository, the folders and apps, and **Recent runs**. The toolbar acts on the selected backup: **Open**, **Back up now** (or **Cancel** while it runs), **Restore**, **Edit** and **Delete**. **Restore** opens the newest version on the [Restore](/docs/admin/backup-restore/) page. **Open**, a double click or Enter on a row opens the backup's own page.
 
 ## The page of a backup
 
 A backup's page shows its name, the tag **From this box** and its state in the title, the path back to **Box backups** and its route. The toolbar has **Back up now** (or **Cancel**), **Check now**, **Test restore**, **Restore**, **Edit**, **Delete** and **Key**, and the page has these tabs:
 
-- **Overview**: the progress of a running backup, the error of a failed run or check, schedule, next run, last backup, integrity check, repository, folders and the recent runs.
+- **Overview**: the progress of a running backup, the error of a failed run or check, schedule, next run, last backup, integrity check, repository, folders and apps, and the recent runs.
 - **Versions**: every version in the repository (see below).
 - **Schedule and retention**: when it backs up, the next run, the versions it keeps, the integrity check and when it counts as overdue.
-- **Folders**: the folders it backs up and its excludes.
+- **Folders and apps**: the folders and apps it backs up and its excludes.
 - **Settings**: target, repository, whether it runs on schedule and the bandwidth limits.
 - **Runs**: its runs and checks.
 
@@ -58,13 +58,14 @@ The box stores the versions after every run and after every change of a version,
 
 ## Adding a box backup
 
-**Add box backup** on **Box backups**, or **Add backup** on the Overview with **Back up folders of this box**, asks three questions:
+**Add box backup** on **Box backups**, or **Add backup** on the Overview with **Back up folders and apps of this box**, asks up to four questions:
 
 ![The guide of a new box backup, first question: a target the box has, rented storage, a second Pithyx box or your own server, with the address, user and password](../../../../assets/screenshots/backup-guide.webp)
 
 1. **Where to?** Pick a target the box has, or a new place: rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. The box shows the server's fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). It does not store the password.
 2. **What?** Tick shared folders and home folders. Each shows what its files take.
-3. **When?** Every night, every week, every hour, or **Another time**: at a time of the day, week or month, or a cron expression with five fields (minute, hour, day of the month, month, day of the week), in the box's time zone. Change the name if you like, check the summary and choose **Create and start the backup**.
+3. **Apps?** Tick the [apps](#apps) whose data comes along. The box asks this only when apps are installed.
+4. **When?** Every night, every week, every hour, or **Another time**: at a time of the day, week or month, or a cron expression with five fields (minute, hour, day of the month, month, day of the week), in the box's time zone. Change the name if you like, check the summary and choose **Create and start the backup**.
 
 The box makes an encrypted repository at the place, starts the first backup and shows the repository's key (see below). For rented storage the box tries port 23 first and then 22. For any other port, add the [target](/docs/admin/backup-targets/) first and pick it here.
 
@@ -75,6 +76,21 @@ A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 mon
 Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable).
 
 The target and the repository of a box backup stay as they are; for another target or repository, add a new box backup. Everything else can be changed with **Edit**.
+
+## Apps
+
+A box backup with versions can hold the data of installed apps, next to folders or alone. Per app it saves:
+
+- the app's files and databases (its folder in [Apps](/docs/admin/shared-folders/#the-apps-folder)),
+- what the app remembers for each user, such as settings.
+
+The program itself is not saved, since the Store installs it again, and neither is what the app's developer marked as rebuildable, such as thumbnails. Folders of shared folders that an app uses belong to those shared folders: tick them under **What?**.
+
+A run saves the app at one moment, while it keeps running. An app whose developer asked for it stops while the snapshot is taken, for a few seconds, and then starts again. A run waits up to 30 minutes for an install, update or restore of the app to end.
+
+**Excludes** apply to the folders, never to the apps, so a pattern such as `*.db` cannot damage an app's data. An app you uninstall with its data leaves the runs; its older versions stay. [Mirrors](/docs/admin/backup-mirrors/) hold no apps, because a plain copy of a running database cannot be trusted.
+
+[Restoring an app](/docs/admin/backup-restore/#apps) puts its whole state back.
 
 ## The repository key
 
@@ -90,7 +106,7 @@ To restore from a repository that already exists, for example after a reinstall,
 
 ## What a run saves
 
-A run takes a ZFS snapshot of every dataset the folders are on and lets restic read the snapshot in place of the live folder. The repository stores the folders under their paths on the box, with owners, permissions, ACLs and modification times. Datasets below the folders, such as the folder of a [server backup](/docs/admin/backup-servers/) in a shared folder, are saved with them; if one of them should be mounted and is not, for example because it is locked, the run fails instead of saving an empty folder ([`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable)). The snapshots exist only while the run lasts and are dropped when it ends. Each run backs up into the backup's repository as a new version; restic saves only what changed since the last one.
+A run takes a ZFS snapshot of every dataset the folders are on and lets restic read the snapshot in place of the live folder. The repository stores the folders and apps under their paths on the box, with owners, permissions, ACLs and modification times. Datasets below the folders, such as the folder of a [server backup](/docs/admin/backup-servers/) in a shared folder, are saved with them; if one of them should be mounted and is not, for example because it is locked, the run fails instead of saving an empty folder ([`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable)). The snapshots exist only while the run lasts and are dropped when it ends. Each run backs up into the backup's repository as a new version; restic saves only what changed since the last one.
 
 Runs and checks are tasks of the box: they show their progress in the backup's details, in [Activity](/docs/admin/backup-activity/) and in the box's task list, run one at a time per backup and can be cancelled with **Cancel**. **Back up now** and **Check now** start one at once. A time the box missed while it was off is not caught up; the overdue warning covers it.
 
@@ -141,7 +157,7 @@ A file that changed or was deleted on the box since cannot be healed in the olde
 - **Restore test**: when the backup is restored for a test, and at most how much each time (see above).
 - **Upload limit in KiB/s** and **Download limit in KiB/s**: limit the bandwidth restic uses towards the target; 0 for no limit.
 - **Report as overdue after hours**: how long the backup may go without a successful backup before it is reported. Empty means three times the time between two scheduled runs, at least two days.
-- **Excludes**: one restic pattern per line, for example `*.tmp` or `**/cache`, up to 100.
+- **Excludes**: one restic pattern per line, for example `*.tmp` or `**/cache`, up to 100. They apply to the folders, not to the apps.
 
 restic keeps a cache of the repository's index on the pool of the backup's first folder, in the dataset `<pool>/pithyx/backup-cache`, so nothing of it lands on the system disk.
 
@@ -162,4 +178,4 @@ The box reports these to its administrators, on the desktop and on the channels 
 
 ## Restoring
 
-Files and folders come back from any version in [Restore](/docs/admin/backup-restore/), which also says how to open a repository with plain restic when the box is gone.
+Files, folders and apps come back from any version in [Restore](/docs/admin/backup-restore/), which also says how to open a repository with plain restic when the box is gone.

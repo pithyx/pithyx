@@ -216,7 +216,7 @@
       "repaired": "{count, plural, one {# Datei war} other {# Dateien waren}} auf dem Ziel beschädigt. Die Box hat sie neu kopiert, die Kopie ist jetzt in Ordnung. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt."
     },
     "app": {
-      "not_installed": "Die App {id} ist auf dieser Box nicht installiert. Installier sie zuerst im Store und stell dann ihre Daten wieder her.",
+      "not_installed": "Die App {id} ist auf dieser Box nicht installiert, oder ihre Dateien fehlen. Installier sie zuerst im Store und stell dann ihre Daten wieder her.",
       "partial": "Eine einzelne Datei der App {id} kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg die Datei in einen anderen Ordner."
     }
   },

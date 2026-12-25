@@ -7,7 +7,7 @@ sidebar:
   order: 11
 ---
 
-Einstellungen > **Backup und Wiederherstellung** sichert die Konfiguration der Box (Benutzer, freigegebene Ordner, Dateidienste, Zeitpläne und mehr) in einer passwortgeschützten Datei und stellt sie später wieder her. Die Dateien auf deinen Pools sichert es nicht; die schickt die App **Backup** nach Zeitplan auf andere Server ([Box-Backups](/de/docs/admin/backup-jobs/)). Konfigurations-Backups sind manuell: Es gibt keinen Zeitplan.
+Einstellungen > **Backup und Wiederherstellung** sichert die Konfiguration der Box (Benutzer, freigegebene Ordner, Dateidienste, Zeitpläne und mehr) in einer passwortgeschützten Datei und stellt sie später wieder her. Die Dateien auf deinen Pools und die Daten der Apps sichert es nicht; die schickt die App **Backup** nach Zeitplan auf andere Server ([Box-Backups](/de/docs/admin/backup-jobs/)). Konfigurations-Backups sind manuell: Es gibt keinen Zeitplan.
 
 ## Ein Backup erstellen
 

@@ -1182,7 +1182,7 @@
   align-self: flex-end;
 }
 
-/* The guide of a new backup (D427): its three questions, the folders and the summary. */
+/* The guide of a new backup (D427): its questions, the folders and apps and the summary. */
 
 /* Four places (the legend is the first child) stand two by two instead of three and one. */
 .chooser:has(> :nth-child(5)) {
@@ -1190,8 +1190,10 @@
 }
 
 .guideSteps {
+  container: backup-guide-steps / inline-size;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -1230,6 +1232,14 @@
 .guideSteps > li[data-state] > .guideNumber {
   background: var(--color-accent);
   color: var(--color-accent-contrast);
+}
+
+@container backup-guide-steps (width < 480px) {
+  .guideSteps > li {
+    flex-direction: column;
+    gap: var(--space-1);
+    text-align: center;
+  }
 }
 
 .guideIcon {

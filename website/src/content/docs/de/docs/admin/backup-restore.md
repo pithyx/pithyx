@@ -49,6 +49,16 @@ Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` in dem Ord
 
 Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **audit**, ebenso jede Datei, deren Vorschau du ansiehst, einmal, solange du sie dir ansiehst.
 
+## Apps
+
+Oben zeigt eine Version auch die [Apps](/de/docs/admin/backup-jobs/#apps), die sie enthält. Hake eine App an und stell sie **An den ursprünglichen Ort** wieder her, dann hat sie wieder den Stand dieser Version: ihre Dateien, ihre Datenbanken und was sie sich für jeden Benutzer merkt. Was sie seitdem gespeichert hat, wird ersetzt, denn die Dateien einer App gehören zusammen; die Frage nach schon vorhandenen Dateien kommt deshalb nicht.
+
+Die App hält für die Wiederherstellung an und startet danach mit den wiederhergestellten Daten. Startet sie damit nicht, oder ist eine ihrer Dateien im Backup beschädigt, behält sie ihre Daten von vorher oder bekommt sie zurück, und die Wiederherstellung endet mit [`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) und dem Grund. Auch nach einem Stromausfall mittendrin hat die App ihre Daten von vorher.
+
+Eine einzelne Datei oder ein Ordner einer App kann nicht in die App zurück ([`backup.app.partial`](/de/docs/reference/errors/#backup.app.partial)); stell sie **in einen anderen Ordner** wieder her, um sie anzusehen oder etwas herauszuholen.
+
+Die App muss installiert sein, denn das Backup enthält ihre Daten und nicht das Programm ([`backup.app.not_installed`](/de/docs/reference/errors/#backup.app.not_installed)). Auf einer neuen Box installierst du sie zuerst im Store und stellst sie dann wieder her. Nimm die Version, mit der das Backup entstand, oder eine neuere: Eine ältere App versteht neuere Daten vielleicht nicht. Benutzer werden an ihrem Namen erkannt; was sich eine App für jemanden merkt, kommt also zurück, wenn es diesen Benutzer gibt.
+
 ## Server-Backups
 
 Die Versionen eines Server-Backups sind ZFS-Snapshots auf dieser Box, deshalb öffnen sie sofort und ohne Verbindung. Oben zeigt eine Version den Ordner des Backups mit den Pfaden des Servers, und Besitzer erscheinen als die Nummern des Servers.
@@ -75,6 +85,7 @@ Hast du auch ein [Konfigurations-Backup](/de/docs/admin/backup/) der alten Box, 
 1. Installiere Pithyx und lege einen Pool **mit demselben Namen** wie vorher an.
 2. Stelle das Konfigurations-Backup wieder her. Benutzer, Rechte, freigegebene Ordner und die Backups der Box mit ihren Schlüsseln sind wieder da, aber bei den Ordnern steht, dass ihr Pool nicht verbunden ist, weil der neue Pool sie nicht hat.
 3. Öffne unter **Wiederherstellen** die neueste Version, hake alle Ordner an und stelle sie **An den ursprünglichen Ort** wieder her. Die Box legt die fehlenden Ordner mit ihren Rechten auf dem neuen Pool wieder an und füllt sie.
+4. Bei den Apps steht im Store **Dateien fehlen**. Öffne jede und wähle **Neu installieren** (oder **Aus Datei aktualisieren** bei einer App aus einer Datei); ihre Rechte und zugeordneten Ordner behält sie. Danach stellst du die Apps genauso **An den ursprünglichen Ort** wieder her.
 
 Bis ein Ordner wiederhergestellt ist, schlagen die Läufe seines Backups mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehl, und seine alten Versionen bleiben. Heißt der Pool anders, stelle stattdessen in einen neuen freigegebenen Ordner wieder her (sonst kommt [`fs.share.unavailable`](/de/docs/reference/errors/#fs.share.unavailable)).
 
