@@ -232,7 +232,7 @@ public sealed class GrantService(SqliteConnectionFactory connections, Permission
             [.. Resources.Protocols.Where(effective.Has)],
             [
                 .. CoreApps.Granted.Where(app => effective.Has(Resources.App(app))),
-                .. effective.Allowed.Order(StringComparer.Ordinal).Select(Resources.ThirdPartyApp).OfType<string>(),
+                .. effective.Allowed.Order(StringComparer.Ordinal).Select(Resources.InstallableApp).OfType<string>(),
             ]);
     }
 
@@ -262,9 +262,9 @@ public sealed class GrantService(SqliteConnectionFactory connections, Permission
                 }
                 await RequireShareAsync(connection, transaction, shareId);
             }
-            else if (Resources.ThirdPartyApp(grant.Resource) is { } appId)
+            else if (Resources.InstallableApp(grant.Resource) is { } appId)
             {
-                // A third-party app is given only while it is installed.
+                // An app of the Store is given only while it is installed.
                 if (grant.Level != GrantLevel.Allow || kind == SubjectKind.App
                     || await connection.ExecuteScalarAsync<long>("SELECT count(*) FROM apps WHERE id = @appId", new { appId }, transaction) == 0)
                 {
@@ -318,10 +318,10 @@ public sealed class GrantService(SqliteConnectionFactory connections, Permission
         }
     }
 
-    /// <summary>Only installed third-party apps have grants of their own here; the core apps' grants belong to the user and group editors.</summary>
+    /// <summary>Only installed apps of the Store have grants of their own here; the core apps' grants belong to the user and group editors.</summary>
     private static async Task RequireAppAsync(DbConnection connection, DbTransaction? transaction, string appId)
     {
-        if (Resources.ThirdPartyApp(Resources.App(appId)) is null
+        if (Resources.InstallableApp(Resources.App(appId)) is null
             || await connection.ExecuteScalarAsync<long>("SELECT count(*) FROM apps WHERE id = @appId", new { appId }, transaction) == 0)
         {
             throw new PithyxException(ErrorCodes.AppAppNotFound, new Dictionary<string, object?> { ["id"] = appId.Length > 100 ? appId[..100] : appId });

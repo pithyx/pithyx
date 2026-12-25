@@ -73,11 +73,11 @@ public static class Resources
         resource.StartsWith(AppPrefix, StringComparison.Ordinal) && CoreApps.Granted.Contains(resource[AppPrefix.Length..]);
 
     /// <summary>
-    /// The id of a third-party app a resource names (<c>app:&lt;id&gt;</c> with an id of D302 outside <c>org.pithyx.*</c>),
-    /// or null. Whether it is installed is checked against the registry.
+    /// The id of an app of the Store a resource names (<c>app:&lt;id&gt;</c> with an id of D302 that is no core app's; the
+    /// official catalog has ids below <c>org.pithyx.*</c> too), or null. Whether it is installed is checked against the registry.
     /// </summary>
-    public static string? ThirdPartyApp(string resource) =>
-        resource.StartsWith(AppPrefix, StringComparison.Ordinal) && Apps.Manifest.AppId.IsValid(resource[AppPrefix.Length..]) && !Apps.Manifest.AppId.IsReserved(resource[AppPrefix.Length..])
+    public static string? InstallableApp(string resource) =>
+        resource.StartsWith(AppPrefix, StringComparison.Ordinal) && Apps.Manifest.AppId.IsValid(resource[AppPrefix.Length..]) && !CoreApps.All.Contains(resource[AppPrefix.Length..])
             ? resource[AppPrefix.Length..]
             : null;
 }
