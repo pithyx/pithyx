@@ -1098,6 +1098,20 @@
   cursor: pointer;
 }
 
+/* The guide's places: more of them, so the icon stands beside the text and the fields below stay in view. */
+.guideCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  padding-block: var(--space-3);
+}
+
+.guideCard > .guideIcon {
+  grid-row: span 2;
+}
+
 .chooserCard:hover {
   background: var(--color-surface-hover);
 }

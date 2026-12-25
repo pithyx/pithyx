@@ -77,6 +77,7 @@ The box sends no data to the Pithyx project. These are the outbound connections 
 - **Time**: with **Time servers** in Settings > **Regional settings** empty, the box uses the Debian defaults through systemd-timesyncd, which contacts public time servers.
 - **Notification channels**: the email server and the webhook addresses set up as [notification channels](/docs/admin/notifications/), when there is something to send or on **Send test**.
 - **Let's Encrypt**: the ACME authority of reverse proxy hosts with a certificate from it, to get and renew the certificate ([Reverse proxy](/docs/admin/reverse-proxy/#lets-encrypt)).
+- **Backups**: the [targets](/docs/admin/backup-targets/) and [servers](/docs/admin/backup-servers/) you set up in the Backup app, on their schedules. Backups with versions are encrypted before they leave the box; [mirrors](/docs/admin/backup-mirrors/) are plain files.
 - **UPS**: the NUT server of a UPS in the network, every 5 seconds ([UPS](/docs/admin/ups/)).
 - **Apps** that you allow the permission "Internet" get a second network with outbound access to the internet; other apps have none. Devices in your local network are reachable only for apps with the permission "Local network".
 

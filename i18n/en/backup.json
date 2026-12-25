@@ -3,9 +3,9 @@
     "title": "Targets",
     "toolbar": "Targets",
     "add": "Add target",
-    "intro": "A target is a server the box sends backups to over SSH, for example a storage box you rent or another Linux server. Each target gets its own key, and the box connects only to the server whose host key you confirmed.",
+    "intro": "A target is a place outside the box that backups go to: a server the box reaches over SSH, for example a storage box you rent, or a folder that another NAS or PC shares in your network (SMB).",
     "emptyTitle": "No target yet",
-    "empty": "Add the server your backups should go to.",
+    "empty": "Add the server or network folder your backups should go to.",
     "loading": "Loading targets",
     "list": "Targets",
     "status": {
@@ -28,7 +28,8 @@
     "edit": "Edit",
     "delete": "Delete",
     "checkHostKey": "Check new host key",
-    "testPassed": "The box signed in, opened the folder and wrote a test file."
+    "testPassed": "The box signed in, opened the folder and wrote a test file.",
+    "shareAddress": "{address} as {user}"
   },
   "form": {
     "name": "Name",
@@ -53,7 +54,7 @@
     "confirm": "This is my server",
     "saved": "{name} is saved. Add its public key on the server, then test the connection.",
     "continue": "Continue to the backup",
-    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent. Then you pick the folders and the schedule.",
+    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent, or a network folder. Then you pick the folders and the schedule.",
     "found": "The box found {host}. This fingerprint identifies the server; compare it if your provider shows one. From now on the box connects to no other server for this address.",
     "fingerprintHelp": "Where do I find the fingerprint?",
     "settingUp": "Setting up the access…",
@@ -678,7 +679,7 @@
     "out": {
       "title": "Back up folders and apps of this box",
       "text": "Shared folders and homes go to a target outside this box.",
-      "point1": "to an SFTP server or a second box",
+      "point1": "to a network folder, an SFTP server or a second box",
       "point2": "encrypted with versions, or as a plain mirror"
     },
     "in": {
@@ -702,7 +703,8 @@
     "deleteOn": "Deleted on the target too",
     "deleteOff": "Kept on the target",
     "checkOn": "Compare the copy with the originals on a schedule",
-    "checkHint": "Reads every file on both sides. A file damaged on the target is copied again and reported."
+    "checkHint": "Reads every file on both sides. A file damaged on the target is copied again and reported.",
+    "sshOnly": "Network folders are missing here: a mirror needs a target over SSH."
   },
   "deleteJobMirror": {
     "text": "The box forgets the mirror and its runs. The copy stays on the target."
@@ -743,6 +745,10 @@
       "existing": {
         "title": "A target you have",
         "text": "One the box already sends backups to"
+      },
+      "share": {
+        "title": "Network folder",
+        "text": "On another NAS, a PC or a router"
       },
       "storage": {
         "title": "Rented storage",
@@ -801,5 +807,20 @@
     "name": "{name} (app)",
     "gone": "no longer installed",
     "picked": "{count, plural, =0 {No app ticked} one {# app, {size}} other {# apps, {size}}}"
+  },
+  "share": {
+    "kind": "How does the box reach it?",
+    "kindSftp": "Server over SSH (SFTP)",
+    "kindSmb": "Network folder (SMB)",
+    "address": "Address of the network folder",
+    "addressHint": "As you would type it into a file manager: server, shared folder and, if you like, a folder in it. The box creates that folder if it is missing.",
+    "addressExample": "\\\\nas\\backup",
+    "userHint": "A user who may write to this folder",
+    "passwordHint": "The box keeps this password, because it signs in with it for every backup. A user of its own for the backups is best.",
+    "passwordKeep": "Leave it empty to keep the password the box has.",
+    "passwordAgain": "Another server or user needs the password again.",
+    "newPassword": "Use this password",
+    "connecting": "Connecting and writing a test file…",
+    "about": "A network folder has no key: the box signs in with the user's password, which it keeps and never shows. Versioned backups are encrypted there; mirrors need a target over SSH."
   }
 }

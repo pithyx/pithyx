@@ -54,6 +54,7 @@ import {
   useReplaceTarget,
   type Purpose,
 } from './TargetDialogs';
+import { targetAddress } from './share';
 import styles from './Backup.module.css';
 
 type Page = 'overview' | 'activity' | 'restore' | 'jobs' | 'targets' | 'pulls' | 'servers';
@@ -561,12 +562,16 @@ function TargetCard({
   const state = testState(target);
   const last = target.lastTest;
   const facts = [
-    t('targets.address', { user: target.user, host: target.host, port: target.port }),
-    target.purpose === 'server'
-      ? t('servers.readsBelow', { path: target.path })
-      : target.path === ''
-        ? t('targets.loginFolder')
-        : t('targets.folder', { path: target.path }),
+    targetAddress(t, target),
+    ...(target.kind === 'smb'
+      ? []
+      : [
+          target.purpose === 'server'
+            ? t('servers.readsBelow', { path: target.path })
+            : target.path === ''
+              ? t('targets.loginFolder')
+              : t('targets.folder', { path: target.path }),
+        ]),
     ...(last === null ? [] : [t('targets.tested', { time: formatDate(last.testedAt, locale) })]),
   ].join(' · ');
   const hostKeyChanged = last?.errorCode === 'backup.target.host_key_changed';
@@ -640,19 +645,23 @@ function TargetCard({
           />
         )}
         {test.isError && <ErrorNotice error={describeProblem(test.error)} />}
-        {last?.errorCode === 'backup.target.auth_failed' && (
+        {(last?.errorCode === 'backup.target.auth_failed' ||
+          last?.errorCode === 'backup.target.password_refused') && (
           <PasswordSetup app={app} target={target} />
         )}
         <PublicKey app={app} target={target} />
-        <div className={styles.field}>
-          <span className={styles.fieldLabel}>{t('targets.hostKey')}</span>
-          <span className={`${styles.mono} ${styles.breakable}`}>
-            {t('targets.hostKeyValue', {
-              type: target.hostKey.type,
-              fingerprint: target.hostKey.fingerprint,
-            })}
-          </span>
-        </div>
+        {target.kind === 'smb' && <p className={styles.muted}>{t('share.about')}</p>}
+        {target.hostKey !== null && (
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{t('targets.hostKey')}</span>
+            <span className={`${styles.mono} ${styles.breakable}`}>
+              {t('targets.hostKeyValue', {
+                type: target.hostKey.type,
+                fingerprint: target.hostKey.fingerprint,
+              })}
+            </span>
+          </div>
+        )}
       </div>
     </Card>
   );

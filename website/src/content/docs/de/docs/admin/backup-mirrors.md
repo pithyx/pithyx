@@ -16,7 +16,7 @@ Ein Spiegel behält keine Versionen und ist nicht verschlüsselt. Eine Datei, di
 
 ## Was das Ziel braucht
 
-Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH starten darf. Der SFTP-Ordner des Ziels allein reicht nicht: Lässt das Ziel die Box nur für SFTP herein oder hat es kein rsync, scheitert das Hinzufügen mit [`backup.target.rsync_missing`](/de/docs/reference/errors/#backup.target.rsync_missing).
+Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH starten darf. Ein [Netzwerkordner](/de/docs/admin/backup-targets/#ein-netzwerkordner-smb) kann keinen Spiegel aufnehmen, deshalb bietet der Dialog ihn nicht an. Der SFTP-Ordner des Ziels allein reicht nicht: Lässt das Ziel die Box nur für SFTP herein oder hat es kein rsync, scheitert das Hinzufügen mit [`backup.target.rsync_missing`](/de/docs/reference/errors/#backup.target.rsync_missing).
 
 - Ein Linux-Server mit installiertem rsync funktioniert mit dem Benutzer des Ziels.
 - Nimm auf einer zweiten Pithyx-Box einen Benutzer mit dem Recht **Über SSH mit einer Shell anmelden** und schalte dort unter Einstellungen > **Dateidienste** die **SSH-Anmeldungen** ein. Ein Benutzer nur mit SFTP kann rsync nicht starten.

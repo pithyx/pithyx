@@ -1,6 +1,6 @@
 ---
 title: 'Box backups'
-description: 'Back up shared folders, homes and the data of apps from this box on a schedule to a backup target, with versions, retention and integrity checks, with restic over SFTP.'
+description: 'Back up shared folders, homes and the data of apps from this box on a schedule to a backup target, with versions, retention and integrity checks, with restic over SFTP or into a network folder.'
 status: ready
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-A **box backup** in the **Backup** app sends folders of shared folders and homes, and the data of [apps](#apps), from this box to a [backup target](/docs/admin/backup-targets/) on a schedule. Each run first takes a ZFS snapshot, so a backup shows one moment even while people keep working, and saves a new version into the backup's own repository on the target with [restic](https://restic.net/) over SFTP. Older versions are thinned out by the retention, and an integrity check reads the repository back on a schedule of its own. Box backups are for administrators; the box reports failed, incomplete and overdue backups to them.
+A **box backup** in the **Backup** app sends folders of shared folders and homes, and the data of [apps](#apps), from this box to a [backup target](/docs/admin/backup-targets/) on a schedule. Each run first takes a ZFS snapshot, so a backup shows one moment even while people keep working, and saves a new version into the backup's own repository on the target with [restic](https://restic.net/), over SFTP or into a network folder (SMB). Older versions are thinned out by the retention, and an integrity check reads the repository back on a schedule of its own. Box backups are for administrators; the box reports failed, incomplete and overdue backups to them.
 
 The app opens on its [Overview](/docs/admin/backup-overview/). Its navigation sorts backups by their direction: **From this box** holds the box backups and their targets, and every box backup carries the tag **From this box**. A [mirror](/docs/admin/backup-mirrors/) keeps one plain copy on the target instead of versions. Backups of Linux servers onto this box are under **Onto this box**: [Server backups](/docs/admin/backup-servers/). What runs now and every run so far are in [Activity](/docs/admin/backup-activity/).
 
@@ -60,9 +60,9 @@ The box stores the versions after every run and after every change of a version,
 
 **Add box backup** on **Box backups**, or **Add backup** on the Overview with **Back up folders and apps of this box**, asks up to four questions:
 
-![The guide of a new box backup, first question: a target the box has, rented storage, a second Pithyx box or your own server, with the address, user and password](../../../../assets/screenshots/backup-guide.webp)
+![The guide of a new box backup, first question: a target the box has, a network folder, rented storage, a second Pithyx box or your own server, with the address, user and password](../../../../assets/screenshots/backup-guide.webp)
 
-1. **Where to?** Pick a target the box has, or a new place: rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. The box shows the server's fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). It does not store the password.
+1. **Where to?** Pick a target the box has, or a new place: a [network folder](/docs/admin/backup-targets/#a-network-folder-smb) of another NAS or PC, rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. A network folder is ready then. For a server the box shows its fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). It does not store the password.
 2. **What?** Tick shared folders and home folders. Each shows what its files take.
 3. **Apps?** Tick the [apps](#apps) whose data comes along. The box asks this only when apps are installed.
 4. **When?** Every night, every week, every hour, or **Another time**: at a time of the day, week or month, or a cron expression with five fields (minute, hour, day of the month, month, day of the week), in the box's time zone. Change the name if you like, check the summary and choose **Create and start the backup**.

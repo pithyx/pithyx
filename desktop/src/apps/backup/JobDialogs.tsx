@@ -530,6 +530,8 @@ export function JobDialog({
   };
   const settings = settingsOf(draft);
   const mirror = draft.kind === 'mirror';
+  // A mirror is written with rsync over SSH.
+  const usable = targets.filter((target) => !mirror || target.kind === 'sftp');
   const save = useMutation({
     mutationFn: async (values: BackupJobSettings) => {
       if (job !== undefined) {
@@ -642,6 +644,9 @@ export function JobDialog({
                   kind === 'mirror'
                     ? {
                         kind: 'mirror',
+                        ...(targets.find((target) => target.id === draft.targetId)?.kind === 'smb'
+                          ? { targetId: null }
+                          : {}),
                         ...(draft.check === NEW_CHECK ? { check: NEW_MIRROR_CHECK } : {}),
                       }
                     : {
@@ -664,7 +669,8 @@ export function JobDialog({
           <Select
             label={t('jobForm.target')}
             placeholder={t('jobForm.targetPlaceholder')}
-            options={targets.map((target) => ({ id: String(target.id), label: target.name }))}
+            {...(usable.length < targets.length ? { description: t('mirrorForm.sshOnly') } : {})}
+            options={usable.map((target) => ({ id: String(target.id), label: target.name }))}
             value={draft.targetId === null ? null : String(draft.targetId)}
             onChange={(id) => {
               update({ targetId: id === null ? null : Number(id) });

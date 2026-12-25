@@ -14,7 +14,7 @@ import { useRealtime } from '../realtime/connection';
 import { now } from './sampleData';
 import type { ExtraAnswers } from './storageSample';
 
-// Sample data of the Backup app (D414, D415, D416, D420): two targets and a server, three box backups (one backing up
+// Sample data of the Backup app (D414, D415, D416, D420): three targets and a server, three box backups (one backing up
 // right now, one fine, one failed) and a server backup, the runs of the selected one and two weeks of history. Names of servers and folders are user data; keys and fingerprints are invented.
 
 // The Backup app counts its periods and day bars from the gallery's sample time, like the taskbar's clock.
@@ -40,6 +40,7 @@ export const sampleTargets: BackupTarget[] = [
     port: 23,
     user: 'u412',
     path: 'pithyx',
+    share: null,
     hostKey,
     publicKey:
       'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFh3kQ8vT2nYc5pW0bZ7xR4mL1sD9gK6aE3uJ2oN8iVf pithyx-backup@nas-living-room',
@@ -57,6 +58,7 @@ export const sampleTargets: BackupTarget[] = [
     port: 22,
     user: 'backup',
     path: '',
+    share: null,
     hostKey: { ...hostKey, fingerprint: 'SHA256:7bXc1nQpR8vW2eY5tZ0aL4mK9sD3gF6hJ1uI8oP2qRs' },
     publicKey:
       'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq9wE2rT5yU8iO1pA4sD7fG0hJ3kL6zX9cV2bN5mQ8w pithyx-backup@nas-living-room',
@@ -67,6 +69,23 @@ export const sampleTargets: BackupTarget[] = [
     createdAt: at(24 * 12),
   },
   {
+    id: 4,
+    kind: 'smb',
+    name: 'NAS in the attic',
+    host: '192.168.1.30',
+    port: 445,
+    user: 'pithyx-backup',
+    share: 'backup',
+    path: 'living-room',
+    hostKey: null,
+    publicKey: null,
+    lastTest: { succeeded: true, testedAt: at(20), errorCode: null, errorParams: null },
+    space: { totalBytes: 8_000_000_000_000, freeBytes: 5_100_000_000_000, measuredAt: at(20) },
+    purpose: 'target',
+    authorizedKeys: null,
+    createdAt: at(24 * 3),
+  },
+  {
     id: 3,
     kind: 'sftp',
     name: 'web01',
@@ -74,6 +93,7 @@ export const sampleTargets: BackupTarget[] = [
     port: 22,
     user: 'root',
     path: '/',
+    share: null,
     hostKey: { ...hostKey, fingerprint: 'SHA256:Lm4nB8vC2xZ6aS0dF3gH7jK1qW5eR9tY2uI4oP8sA6d' },
     publicKey: webKey,
     lastTest: { succeeded: true, testedAt: at(26), errorCode: null, errorParams: null },

@@ -10,6 +10,7 @@ import {
   IconCloudUpload,
   IconDeviceDesktop,
   IconFolder,
+  IconFolderShare,
   IconServer,
   IconServer2,
 } from '../../ui/icons';
@@ -34,7 +35,8 @@ import {
   type Draft,
 } from './JobDialogs';
 import type { Schedule } from './schedule';
-import { ServerPassword, useReplaceTarget, useScan } from './TargetDialogs';
+import { parseShare } from './share';
+import { ServerPassword, ShareFields, useReplaceTarget, useScan } from './TargetDialogs';
 import styles from './Backup.module.css';
 
 const STEPS = ['where', 'what', 'apps', 'when'] as const;
@@ -43,16 +45,17 @@ const OPEN_STEPS = ['where', 'which'] as const;
 type Step = (typeof STEPS)[number] | (typeof OPEN_STEPS)[number];
 
 /** Where a backup goes: a target the box has, or a new place. */
-type Place = 'existing' | 'storage' | 'box' | 'server';
+type Place = 'existing' | 'share' | 'storage' | 'box' | 'server';
 
 const PLACES = [
+  ['share', <IconFolderShare key="share" size={28} stroke={1.5} />],
   ['storage', <IconCloudUpload key="storage" size={28} stroke={1.5} />],
   ['box', <IconDeviceDesktop key="box" size={28} stroke={1.5} />],
   ['server', <IconServer2 key="server" size={28} stroke={1.5} />],
 ] as const;
 
 /** Rented storage often offers what the box needs on port 23 and something less on 22, so 23 is tried first. */
-const PORTS: Record<Exclude<Place, 'existing'>, readonly number[]> = {
+const PORTS: Record<Exclude<Place, 'existing' | 'share'>, readonly number[]> = {
   storage: [23, 22],
   box: [22],
   server: [22],
@@ -84,7 +87,7 @@ function ChoiceCard({
   onSelect: () => void;
 }) {
   return (
-    <label className={styles.chooserCard}>
+    <label className={`${styles.chooserCard} ${styles.guideCard}`}>
       <input
         type="radio"
         name={name}
@@ -130,9 +133,10 @@ export function GuideDialog({
   const queryClient = useQueryClient();
   const placeName = useId();
   const [step, setStep] = useState<Step>('where');
-  const [place, setPlace] = useState<Place>(targets.length > 0 ? 'existing' : 'storage');
+  const [place, setPlace] = useState<Place>(targets.length > 0 ? 'existing' : 'share');
   const [targetId, setTargetId] = useState<number | null>(targets[0]?.id ?? null);
   const [host, setHost] = useState('');
+  const [share, setShare] = useState('');
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [folders, setFolders] = useState<ReadonlySet<number>>(new Set());
@@ -150,7 +154,7 @@ export function GuideDialog({
   const replace = useReplaceTarget();
   const find = useMutation({
     mutationFn: async () => {
-      const ports = place === 'existing' ? [] : PORTS[place];
+      const ports = place === 'existing' || place === 'share' ? [] : PORTS[place];
       for (const candidate of ports) {
         try {
           await scan.mutateAsync({ host: host.trim(), port: candidate });
@@ -165,20 +169,24 @@ export function GuideDialog({
     },
     onSuccess: setPort,
   });
+  const shared = parseShare(share);
   const connect = useMutation({
-    mutationFn: () =>
-      backupsCall(app, 'internal.admin.backups.create', {
+    mutationFn: () => {
+      const server =
+        place === 'share'
+          ? { kind: 'smb' as const, ...(shared ?? { host: '' }) }
+          : { kind: 'sftp' as const, host: host.trim(), port: port ?? 22, hostKey: chosen };
+      return backupsCall(app, 'internal.admin.backups.create', {
+        ...server,
         name: freeName(
-          targetNameOf(host),
+          targetNameOf(server.host),
           targets.map((target) => target.name),
         ),
-        host: host.trim(),
         user: user.trim(),
-        port: port ?? 22,
-        hostKey: chosen,
         purpose: 'target',
         password,
-      }),
+      });
+    },
     onSuccess: (target) => {
       setPassword('');
       replace(target);
@@ -301,7 +309,10 @@ export function GuideDialog({
 
   const confirming = step === 'where' && port !== null;
   const isNew = place !== 'existing';
-  const filled = host.trim() !== '' && user.trim() !== '' && password !== '';
+  const filled =
+    (place === 'share' ? shared !== undefined : host.trim() !== '') &&
+    user.trim() !== '' &&
+    password !== '';
   const back = () => {
     connect.reset();
     create.reset();
@@ -360,9 +371,13 @@ export function GuideDialog({
     ) : isNew ? (
       <Button
         variant="primary"
-        isDisabled={!filled || find.isPending}
+        isDisabled={!filled || find.isPending || connect.isPending}
         onPress={() => {
-          find.mutate();
+          if (place === 'share') {
+            connect.mutate();
+          } else {
+            find.mutate();
+          }
         }}
       >
         {t('guide.connect')}
@@ -454,12 +469,29 @@ export function GuideDialog({
                   text={t(`guide.place.${id}.text`)}
                   checked={place === id}
                   onSelect={() => {
+                    connect.reset();
+                    find.reset();
                     setPlace(id);
                   }}
                 />
               ))}
             </fieldset>
-            {isNew ? (
+            {place === 'share' ? (
+              <>
+                <ShareFields share={share} user={user} onShare={setShare} onUser={setUser} />
+                <ServerPassword
+                  value={password}
+                  hint={t('share.passwordHint')}
+                  onChange={setPassword}
+                />
+                {connect.isPending && (
+                  <p className={styles.muted} role="status">
+                    {t('share.connecting')}
+                  </p>
+                )}
+                {connect.isError && <ErrorNotice error={describeProblem(connect.error)} />}
+              </>
+            ) : isNew ? (
               <>
                 <div className={styles.inline}>
                   <TextField

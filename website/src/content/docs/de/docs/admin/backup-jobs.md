@@ -1,6 +1,6 @@
 ---
 title: 'Box-Backups'
-description: 'Freigegebene Ordner, Home-Ordner und die Daten von Apps dieser Box nach Zeitplan auf ein Backup-Ziel sichern, mit Versionen, Aufbewahrung und Prüfung, mit restic über SFTP.'
+description: 'Freigegebene Ordner, Home-Ordner und die Daten von Apps dieser Box nach Zeitplan auf ein Backup-Ziel sichern, mit Versionen, Aufbewahrung und Prüfung, mit restic über SFTP oder in einen Netzwerkordner.'
 status: ready
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-Ein **Box-Backup** in der App **Backup** sichert Ordner aus freigegebenen Ordnern und Home-Ordnern und die Daten von [Apps](#apps) dieser Box nach Zeitplan auf ein [Backup-Ziel](/de/docs/admin/backup-targets/). Jeder Lauf nimmt zuerst einen ZFS-Snapshot, damit ein Backup einen einzigen Moment zeigt, auch wenn weitergearbeitet wird, und speichert mit [restic](https://restic.net/) über SFTP eine neue Version in das eigene Repository des Backups auf dem Ziel. Ältere Versionen dünnt die Aufbewahrung aus, und eine Prüfung liest das Repository nach einem eigenen Zeitplan zurück. Box-Backups sind für Administratoren; die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige Backups.
+Ein **Box-Backup** in der App **Backup** sichert Ordner aus freigegebenen Ordnern und Home-Ordnern und die Daten von [Apps](#apps) dieser Box nach Zeitplan auf ein [Backup-Ziel](/de/docs/admin/backup-targets/). Jeder Lauf nimmt zuerst einen ZFS-Snapshot, damit ein Backup einen einzigen Moment zeigt, auch wenn weitergearbeitet wird, und speichert mit [restic](https://restic.net/) über SFTP oder in einem Netzwerkordner (SMB) eine neue Version in das eigene Repository des Backups auf dem Ziel. Ältere Versionen dünnt die Aufbewahrung aus, und eine Prüfung liest das Repository nach einem eigenen Zeitplan zurück. Box-Backups sind für Administratoren; die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige Backups.
 
 Die App öffnet mit ihrer [Übersicht](/de/docs/admin/backup-overview/). Ihre Navigation ordnet Backups nach ihrer Richtung: **Von der Box weg** enthält die Box-Backups und ihre Ziele, und jedes Box-Backup trägt die Markierung **Von der Box**. Ein [Spiegel](/de/docs/admin/backup-mirrors/) hält statt Versionen eine einfache Kopie auf dem Ziel. Backups von Linux-Servern auf diese Box stehen unter **Auf die Box**: [Server-Backups](/de/docs/admin/backup-servers/). Was gerade läuft und jeder bisherige Lauf stehen unter [Aktivität](/de/docs/admin/backup-activity/).
 
@@ -60,9 +60,9 @@ Die Box speichert die Versionen nach jedem Lauf und nach jeder Änderung einer V
 
 **Box-Backup hinzufügen** unter **Box-Backups**, oder **Backup hinzufügen** in der Übersicht mit **Ordner und Apps dieser Box sichern**, stellt bis zu vier Fragen:
 
-![Der Assistent für ein neues Box-Backup, erste Frage: ein vorhandenes Ziel, gemieteter Speicher, eine zweite Pithyx-Box oder ein eigener Server, mit Adresse, Benutzer und Passwort](../../../../../assets/screenshots/backup-guide.de.webp)
+![Der Assistent für ein neues Box-Backup, erste Frage: ein vorhandenes Ziel, ein Netzwerkordner, gemieteter Speicher, eine zweite Pithyx-Box oder ein eigener Server, mit Adresse, Benutzer und Passwort](../../../../../assets/screenshots/backup-guide.de.webp)
 
-1. **Wohin?** Wähle ein Ziel, das die Box schon hat, oder einen neuen Ort: gemieteten Speicher, eine zweite Pithyx-Box oder einen eigenen Server. Für einen neuen Ort gibst du Adresse, Benutzer und das Passwort dort ein und wählst **Verbinden**. Die Box zeigt den Fingerabdruck des Servers; bestätige ihn mit **Das ist mein Server**. Dann meldet sich die Box einmal an, richtet ihren eigenen Zugang ein und testet ihn ([Ziele](/de/docs/admin/backup-targets/)). Das Passwort speichert sie nicht.
+1. **Wohin?** Wähle ein Ziel, das die Box schon hat, oder einen neuen Ort: einen [Netzwerkordner](/de/docs/admin/backup-targets/#ein-netzwerkordner-smb) auf einem anderen NAS oder PC, gemieteten Speicher, eine zweite Pithyx-Box oder einen eigenen Server. Für einen neuen Ort gibst du Adresse, Benutzer und das Passwort dort ein und wählst **Verbinden**. Ein Netzwerkordner ist damit fertig. Bei einem Server zeigt die Box seinen Fingerabdruck; bestätige ihn mit **Das ist mein Server**. Dann meldet sich die Box einmal an, richtet ihren eigenen Zugang ein und testet ihn ([Ziele](/de/docs/admin/backup-targets/)). Das Passwort speichert sie nicht.
 2. **Was?** Hake freigegebene Ordner und Home-Ordner an. Bei jedem steht, wie viel seine Dateien belegen.
 3. **Apps?** Hake die [Apps](#apps) an, deren Daten mitkommen. Die Frage kommt nur, wenn Apps installiert sind.
 4. **Wann?** Jede Nacht, jede Woche, jede Stunde oder **Andere Zeit**: zu einer Uhrzeit am Tag, in der Woche oder im Monat, oder ein Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag), in der Zeitzone der Box. Ändere den Namen, wenn du magst, sieh dir die Zusammenfassung an und wähle **Backup erstellen und starten**.

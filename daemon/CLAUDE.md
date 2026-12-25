@@ -40,6 +40,7 @@ Rules for `daemon/`; the root `CLAUDE.md` applies as well.
 /run/pithyx/backup/  a checked configuration backup's database until it is restored (tmpfs, never on a disk)
 /run/pithyx/docker-proxy/  <id>.sock: an app's Docker socket of the filtering proxy (D387), while its backend runs
 /run/pithyx/backup-stage  a backup run's tmpfs with its snapshots, only inside the run's private mount namespace (D415); empty on the host
+/run/pithyx/backup-smb/  network folders of backup targets, mounted per restic call or file operation (D437), root only
 /run/pithyx/usb-key/  where a USB stick with pool keys is mounted while its key files are read or written (D385), unmounted right after
 /<pool>/homes/<user>  a user's home (dataset <pool>/pithyx/homes/<user> on the home pool, setting homes.pool, D348); a deleted user's kept home is <user>.deleted-<uid>
 /<pool>/.pithyx/     app data, volumes

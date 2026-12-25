@@ -77,6 +77,7 @@ Die Box schickt keine Daten an das Pithyx-Projekt. Das sind die ausgehenden Verb
 - **Zeit**: Ist **Zeitserver** unter Einstellungen > **Regionale Einstellungen** leer, nutzt die Box die Debian-Vorgaben über systemd-timesyncd, das öffentliche Zeitserver kontaktiert.
 - **Benachrichtigungskanäle**: der E-Mail-Server und die Webhook-Adressen der [Benachrichtigungskanäle](/de/docs/admin/notifications/), wenn es etwas zu senden gibt oder bei **Test senden**.
 - **Let's Encrypt**: die ACME-Zertifizierungsstelle von Reverse-Proxy-Hosts mit einem Zertifikat von ihr, um es zu holen und zu erneuern ([Reverse Proxy](/de/docs/admin/reverse-proxy/#lets-encrypt)).
+- **Backups**: die [Ziele](/de/docs/admin/backup-targets/) und [Server](/de/docs/admin/backup-servers/), die du in der App Backup eingerichtet hast, nach ihren Zeitplänen. Backups mit Versionen sind verschlüsselt, bevor sie die Box verlassen; [Spiegel](/de/docs/admin/backup-mirrors/) sind gewöhnliche Dateien.
 - **USV**: der NUT-Server einer USV im Netzwerk, alle 5 Sekunden ([USV](/de/docs/admin/ups/)).
 - **Apps**, denen du die Berechtigung „Internet“ erlaubst, bekommen ein zweites Netzwerk mit ausgehendem Zugriff ins Internet; andere Apps haben keines. Geräte in deinem lokalen Netzwerk erreichen nur Apps mit der Berechtigung „Lokales Netzwerk“.
 

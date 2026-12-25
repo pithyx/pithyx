@@ -501,7 +501,7 @@ export const appScreens: ScreenDefinition[] = [
     group: 'apps',
     title: 'Backup guide: where to',
     description:
-      'The first question of a new backup: a target the box has, or rented storage, a second box or an own server with its address, user and password.',
+      'The first question of a new backup: a target the box has, or a network folder, rented storage, a second box or an own server with its address, user and password.',
     render: (context) => (
       <CoreAppScene
         context={context}
@@ -511,7 +511,7 @@ export const appScreens: ScreenDefinition[] = [
         script={[
           { press: 'backup:nav.jobs' },
           { press: 'backup:jobs.add' },
-          { check: 'backup:guide.place.storage.title' },
+          { check: 'backup:guide.place.share.title' },
           { show: 'backup:guide.where.title' },
         ]}
       />
@@ -623,7 +623,7 @@ export const appScreens: ScreenDefinition[] = [
     group: 'apps',
     title: 'Backup: targets',
     description:
-      'Two SFTP targets, each with its own key and the host key the administrator confirmed.',
+      'Two SFTP targets, each with its own key and the host key the administrator confirmed, and a network folder.',
     render: (context) => (
       <CoreAppScene
         context={context}
@@ -631,6 +631,27 @@ export const appScreens: ScreenDefinition[] = [
         Component={BackupApp}
         answers={backupAnswers}
         script={[{ press: 'backup:nav.targets' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-target-share',
+    group: 'apps',
+    title: 'Backup: add a network folder',
+    description:
+      'A new target over SMB: the address of the shared folder in one line, the user and the password the box keeps.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.targets' },
+          { press: 'backup:targets.add' },
+          { check: 'backup:share.kindSmb' },
+          { show: 'backup:add.title' },
+        ]}
       />
     ),
   },

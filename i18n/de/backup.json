@@ -3,9 +3,9 @@
     "title": "Ziele",
     "toolbar": "Ziele",
     "add": "Ziel hinzufügen",
-    "intro": "Ein Ziel ist ein Server, an den die Box Backups über SSH schickt, zum Beispiel eine gemietete Storage-Box oder ein anderer Linux-Server. Jedes Ziel bekommt einen eigenen Schlüssel, und die Box verbindet sich nur mit dem Server, dessen Host-Schlüssel du bestätigt hast.",
+    "intro": "Ein Ziel ist ein Ort außerhalb der Box, an den Backups gehen: ein Server, den die Box über SSH erreicht, zum Beispiel eine gemietete Storage-Box, oder ein Ordner, den ein anderes NAS oder ein PC in deinem Netzwerk freigibt (SMB).",
     "emptyTitle": "Noch kein Ziel",
-    "empty": "Füge den Server hinzu, auf den deine Backups sollen.",
+    "empty": "Füge den Server oder Netzwerkordner hinzu, auf den deine Backups sollen.",
     "loading": "Ziele werden geladen",
     "list": "Ziele",
     "status": {
@@ -28,7 +28,8 @@
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "checkHostKey": "Neuen Host-Schlüssel prüfen",
-    "testPassed": "Die Box hat sich angemeldet, den Ordner geöffnet und eine Testdatei geschrieben."
+    "testPassed": "Die Box hat sich angemeldet, den Ordner geöffnet und eine Testdatei geschrieben.",
+    "shareAddress": "{address} als {user}"
   },
   "form": {
     "name": "Name",
@@ -53,7 +54,7 @@
     "confirm": "Das ist mein Server",
     "saved": "{name} ist gespeichert. Trag seinen öffentlichen Schlüssel auf dem Server ein und teste dann die Verbindung.",
     "continue": "Weiter zum Backup",
-    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box. Danach wählst du Ordner und Zeitplan.",
+    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box, oder ein Netzwerkordner. Danach wählst du Ordner und Zeitplan.",
     "found": "Die Box hat {host} gefunden. Dieser Fingerabdruck weist den Server aus; vergleich ihn, falls dein Anbieter einen zeigt. Ab jetzt verbindet sich die Box unter dieser Adresse mit keinem anderen Server.",
     "fingerprintHelp": "Wo finde ich den Fingerabdruck?",
     "settingUp": "Der Zugang wird eingerichtet…",
@@ -678,7 +679,7 @@
     "out": {
       "title": "Ordner und Apps dieser Box sichern",
       "text": "Freigegebene Ordner und Home-Ordner gehen auf ein Ziel außerhalb der Box.",
-      "point1": "auf einen SFTP-Server oder eine zweite Box",
+      "point1": "in einen Netzwerkordner, auf einen SFTP-Server oder eine zweite Box",
       "point2": "verschlüsselt mit Versionen oder als einfacher Spiegel"
     },
     "in": {
@@ -702,7 +703,8 @@
     "deleteOn": "Auch auf dem Ziel gelöscht",
     "deleteOff": "Bleiben auf dem Ziel",
     "checkOn": "Die Kopie nach Zeitplan mit den Originalen vergleichen",
-    "checkHint": "Liest jede Datei auf beiden Seiten. Eine auf dem Ziel beschädigte Datei wird neu kopiert und gemeldet."
+    "checkHint": "Liest jede Datei auf beiden Seiten. Eine auf dem Ziel beschädigte Datei wird neu kopiert und gemeldet.",
+    "sshOnly": "Netzwerkordner fehlen hier: Ein Spiegel braucht ein Ziel über SSH."
   },
   "deleteJobMirror": {
     "text": "Die Box vergisst den Spiegel und seine Läufe. Die Kopie bleibt auf dem Ziel."
@@ -743,6 +745,10 @@
       "existing": {
         "title": "Ein vorhandenes Ziel",
         "text": "Eines, an das die Box schon Backups schickt"
+      },
+      "share": {
+        "title": "Netzwerkordner",
+        "text": "Auf einem anderen NAS, einem PC oder Router"
       },
       "storage": {
         "title": "Gemieteter Speicher",
@@ -801,5 +807,20 @@
     "name": "{name} (App)",
     "gone": "nicht mehr installiert",
     "picked": "{count, plural, =0 {Keine App angehakt} one {# App, {size}} other {# Apps, {size}}}"
+  },
+  "share": {
+    "kind": "Wie erreicht die Box es?",
+    "kindSftp": "Server über SSH (SFTP)",
+    "kindSmb": "Netzwerkordner (SMB)",
+    "address": "Adresse des Netzwerkordners",
+    "addressHint": "So, wie du sie in einen Dateimanager tippst: Server, Freigabe und, wenn du magst, ein Ordner darin. Die Box legt diesen Ordner an, wenn er fehlt.",
+    "addressExample": "\\\\nas\\backup",
+    "userHint": "Ein Benutzer, der in diesen Ordner schreiben darf",
+    "passwordHint": "Die Box behält dieses Passwort, weil sie sich damit bei jedem Backup anmeldet. Am besten nimmst du einen eigenen Benutzer für die Backups.",
+    "passwordKeep": "Leer lassen, um das Passwort zu behalten, das die Box hat.",
+    "passwordAgain": "Ein anderer Server oder Benutzer braucht das Passwort noch einmal.",
+    "newPassword": "Dieses Passwort nehmen",
+    "connecting": "Verbinde und schreibe eine Testdatei…",
+    "about": "Ein Netzwerkordner hat keinen Schlüssel: Die Box meldet sich mit dem Passwort des Benutzers an, das sie behält und nie anzeigt. Backups mit Versionen sind dort verschlüsselt; ein Spiegel braucht ein Ziel über SSH."
   }
 }

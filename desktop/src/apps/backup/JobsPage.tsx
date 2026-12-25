@@ -44,6 +44,7 @@ import { dayIndex, daysAgo, useActiveRuns, useBackupJobs, useHistory, type Board
 import { DirectionTag, Route, directionOf, type RouteParts } from './Direction';
 import { EmptyCard } from './EmptyCard';
 import { scheduleOf } from './schedule';
+import { targetAddress } from './share';
 import styles from './Backup.module.css';
 
 export { useBackupJobs } from './data';
@@ -625,11 +626,7 @@ export function PullFacts({
   return (
     <>
       <dt>{t('pulls.server')}</dt>
-      <dd>
-        {target === undefined
-          ? ''
-          : t('targets.address', { user: target.user, host: target.host, port: target.port })}
-      </dd>
+      <dd>{target === undefined ? '' : targetAddress(t, target)}</dd>
       <dt>{t('pulls.paths')}</dt>
       <dd>
         <ul className={styles.plainList}>
