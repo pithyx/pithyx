@@ -131,6 +131,7 @@ public sealed partial class BackupJobService
         var files = await ssh.GetRepositoryFilesAsync(location.Endpoint, location.RemotePath, cancellationToken);
         if (!files.ContainsKey("config") || files.Count < 2)
         {
+            LogRepositoryFilesMissing(row.Id);
             return;
         }
         await using var connection = await connections.OpenAsync(CancellationToken.None);
@@ -160,6 +161,9 @@ public sealed partial class BackupJobService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Repair of backup job {JobId}: the repository is intact again")]
     private partial void LogRepaired(long jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The config and key files of backup job {JobId} could not be copied to the box; the next run tries again")]
+    private partial void LogRepositoryFilesMissing(long jobId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Repair of backup job {JobId}: put {Files} back from the box's copy")]
     private partial void LogRepositoryFilesRestored(long jobId, string files);

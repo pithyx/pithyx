@@ -22,6 +22,15 @@ Nimmt ein Server keine Passwörter an, lass das Feld leer: Der letzte Schritt ze
 
 Die Box speichert für ein Ziel kein Passwort: Nach dem Einrichten meldet sie sich nur mit dem Schlüssel des Ziels an. Jedes Ziel hat einen eigenen Schlüssel, eine Zeile weniger in den `authorized_keys` eines Servers sperrt also genau ein Ziel aus.
 
+## Eine zweite Pithyx-Box
+
+Auch eine andere Pithyx-Box ist ein Ziel, bei Freunden oder in einem anderen Raum. Auf der anderen Box:
+
+1. Leg unter Einstellungen > **Benutzer und Gruppen** einen Benutzer für die Backups an und gib ihm das Recht für SFTP. Andere Rechte braucht er nicht.
+2. Schalte unter Einstellungen > **Dateidienste** **Freigegebene Ordner über SFTP anbieten** ein.
+
+Leg das Ziel dann auf dieser Box mit diesem Benutzer und seinem Passwort an. Die Box findet den Home-Ordner des Benutzers selbst und legt die Backups dort ab; ein Kontingent auf diesem Home-Ordner begrenzt, wie viel Platz sie nehmen dürfen. Sind die Boxen nicht im selben Netz, muss der SSH-Port der anderen erreichbar sein, zum Beispiel über ein VPN. Ein [Spiegel](/de/docs/admin/backup-mirrors/) braucht mehr: einen Benutzer, der sich über SSH mit einer Shell anmelden darf.
+
 ## Die Verbindung testen
 
 **Verbindung testen** meldet sich mit dem Schlüssel des Ziels an, legt den Ordner an, wenn er fehlt, schreibt eine Testdatei und entfernt sie wieder. Die Karte zeigt das Ergebnis als **Verbunden**, **Verbindung fehlgeschlagen** oder **Nicht getestet**, mit der Zeit des letzten Tests. Ein fehlgeschlagener Test nennt den Grund:

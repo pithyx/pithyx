@@ -172,6 +172,7 @@ public sealed class ResticTests
     [InlineData("error loading index 3ce032cc: LoadRaw(<index/3ce032cc8d>): invalid data returned", true)]
     [InlineData("Fatal: config or key 14003d77 is damaged: ciphertext verification failed", true)]
     [InlineData("tree 0ead4881: file \"foto.raw\" blob cbb774c4 not found in index", true)]
+    [InlineData("panic: runtime error: invalid memory address or nil pointer dereference\ngithub.com/restic/restic/internal/walker.walk({0x1143910}", true)]
     [InlineData("subprocess ssh: Connection closed by remote host", false)]
     [InlineData("open /tank/media/a.txt: permission denied", false)]
     public void DamageOnTheTargetIsToldFromATargetThatDoesNotAnswer(string message, bool damage) =>
