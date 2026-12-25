@@ -180,7 +180,7 @@
       "unsupported": "{action, select, check {Server backups have no integrity check here; the pool's scrub checks their data.} key {Server backups have no repository key.} edit {This backup is of the other kind; change it in its own dialog.} mirror {A mirror keeps only the current copy: it has no versions, no key and no restore test.} share {A mirror needs a target over SSH.} other {This kind of backup does not have that.}}"
     },
     "repository": {
-      "exists": "There is already a repository in {path}. To use it, connect it with its key instead of making a new one.",
+      "exists": "There is already a backup in the folder {path}. Give the new one another name, or choose Restore > Open an existing backup to go on with the old one and its key.",
       "locked": "Another program is using the repository right now. Try again later.",
       "not_found": "There is no repository in {path}.",
       "wrong_key": "The key does not open this repository.",

@@ -180,7 +180,7 @@
       "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keinen Wiederherstellungstest.} share {Ein Spiegel braucht ein Ziel über SSH.} other {Diese Art von Backup hat das nicht.}}"
     },
     "repository": {
-      "exists": "In {path} liegt schon ein Repository. Um es zu nutzen, verbinde es mit seinem Schlüssel, statt ein neues anzulegen.",
+      "exists": "Im Ordner {path} liegt schon ein Backup. Gib dem neuen einen anderen Namen, oder wähle Wiederherstellen > Vorhandenes Backup öffnen, um mit dem alten und seinem Schlüssel weiterzumachen.",
       "locked": "Ein anderes Programm nutzt das Repository gerade. Versuch es später noch einmal.",
       "not_found": "In {path} gibt es kein Repository.",
       "wrong_key": "Der Schlüssel öffnet dieses Repository nicht.",
