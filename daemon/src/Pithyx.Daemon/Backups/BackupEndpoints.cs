@@ -16,6 +16,7 @@ public static class BackupEndpoints
             .AddSingleton(browse)
             .AddSingleton<BackupBrowser>()
             .AddHostedService(provider => provider.GetRequiredService<BackupBrowser>())
+            .AddSingleton<BackupApps>()
             .AddSingleton<BackupJobService>()
             .AddSingleton<BackupScheduler>()
             .AddHostedService(provider => provider.GetRequiredService<BackupScheduler>());
@@ -73,7 +74,7 @@ public static class BackupEndpoints
         backups.MapGet("/sources", async Task<Ok<BackupSourceList>> (BackupJobService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.SourcesAsync(cancellationToken)))
             .WithName("ListBackupSources")
-            .WithDescription("Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot.");
+            .WithDescription("Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot. Also every installed app, whose data a versioned backup can hold.");
         backups.MapGet("/runs", async Task<Ok<BackupRunList>> (BackupJobService service, CancellationToken cancellationToken, long? jobId, string? kind, string? state, DateTimeOffset? since, DateTimeOffset? until, long? before, int? limit) =>
                 TypedResults.Ok(await service.HistoryAsync(new BackupRunQuery(jobId, Filter<BackupRunKind>(kind), Filter<BackupRunState>(state), since, until, before, limit ?? 200), cancellationToken)))
             .WithName("ListBackupHistory")

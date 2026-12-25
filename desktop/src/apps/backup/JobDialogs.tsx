@@ -26,6 +26,7 @@ import {
   type BackupTarget,
 } from '../sdk/backups';
 import { describeProblem } from '../storage/shared';
+import { AppPicker } from './AppPicker';
 import { cronOf, scheduleOf, switchKind, type Schedule } from './schedule';
 import styles from './Backup.module.css';
 
@@ -70,6 +71,8 @@ export interface Draft {
   existing: boolean;
   existingKey: string;
   sources: SourceDraft[];
+  /** The ids of the apps whose data is backed up. */
+  apps: string[];
   schedule: Schedule;
   enabled: boolean;
   retention: Record<RetentionKey, string>;
@@ -96,6 +99,7 @@ export function draftOf(job: BackupJob | undefined, targets: readonly BackupTarg
       existing: false,
       existingKey: '',
       sources: [{ shareId: null, path: '' }],
+      apps: [],
       schedule: NEW_SCHEDULE,
       enabled: true,
       retention: NEW_RETENTION,
@@ -120,6 +124,7 @@ export function draftOf(job: BackupJob | undefined, targets: readonly BackupTarg
     existing: false,
     existingKey: '',
     sources: settings.sources.map(({ shareId, path }) => ({ shareId, path })),
+    apps: [...(settings.apps ?? [])],
     schedule: scheduleOf(settings.schedule),
     enabled: settings.enabled,
     retention: Object.fromEntries(
@@ -182,10 +187,11 @@ export function settingsOf(draft: Draft): BackupJobSettings | undefined {
   const sources = draft.sources.flatMap(({ shareId, path }) =>
     shareId === null ? [] : [{ shareId, path: path.trim() }],
   );
+  const apps = mirror ? [] : draft.apps;
   if (
     draft.name.trim() === '' ||
     // A backup that was opened to restore from stays without folders until it gets some, and never runs until then.
-    (sources.length === 0 && (draft.sources.length > 0 || draft.enabled)) ||
+    (sources.length === 0 && apps.length === 0 && (draft.sources.length > 0 || draft.enabled)) ||
     schedule === undefined ||
     checkSchedule === undefined ||
     RETENTION_KEYS.some((key) => retention[key] === undefined) ||
@@ -201,6 +207,7 @@ export function settingsOf(draft: Draft): BackupJobSettings | undefined {
   return {
     name: draft.name.trim(),
     sources,
+    apps,
     schedule,
     enabled: draft.enabled,
     retention: retention as unknown as BackupRetention,
@@ -400,6 +407,34 @@ function SourcesField({
   );
 }
 
+/** The apps a job backs up; nothing to show while no app is installed or chosen. */
+function AppsField({
+  app,
+  apps,
+  onChange,
+}: {
+  app: PithyxApp;
+  apps: readonly string[];
+  onChange: (apps: string[]) => void;
+}) {
+  const { t } = useTranslation('backup');
+  const options = useQuery({
+    queryKey: sourcesKey,
+    queryFn: () => backupsCall(app, 'internal.admin.backups.sources', {}),
+  });
+  const list = options.data?.apps ?? [];
+  if (list.length === 0 && apps.length === 0) {
+    return null;
+  }
+  return (
+    <fieldset className={styles.fieldset}>
+      <legend className={styles.fieldLabel}>{t('apps.label')}</legend>
+      <p className={styles.hint}>{t('apps.hint')}</p>
+      <AppPicker options={list} picked={apps} onChange={onChange} />
+    </fieldset>
+  );
+}
+
 /** Patterns to leave out, one per line; the hint names the patterns of the tool that reads them. */
 export function Excludes({
   value,
@@ -588,6 +623,15 @@ export function JobDialog({
             update({ sources });
           }}
         />
+        {!mirror && (
+          <AppsField
+            app={app}
+            apps={draft.apps}
+            onChange={(apps) => {
+              update({ apps });
+            }}
+          />
+        )}
         {job === undefined && (
           <>
             <RadioGroup
@@ -818,7 +862,11 @@ export function JobDialog({
             />
             <Excludes
               value={draft.excludes}
-              {...(mirror ? { hint: t('mirrorForm.excludesHint') } : {})}
+              {...(mirror
+                ? { hint: t('mirrorForm.excludesHint') }
+                : draft.apps.length > 0
+                  ? { hint: `${t('jobForm.excludesHint')} ${t('apps.excludesHint')}` }
+                  : {})}
               onChange={(excludes) => {
                 update({ excludes });
               }}

@@ -806,7 +806,7 @@
     },
     "BackendBackup": {
       "title": "BackendBackup",
-      "description": "How a backup of the app's data should treat the backend's volumes (D391). Reserved for the app backup that is planned: the box and `pithyx validate` check it, but nothing uses it yet. Mapped storage folders belong to their shared folders and are never part of the app's backup.",
+      "description": "How a backup of the app's data should treat the backend's volumes (D391). A box backup with the app follows it. Mapped storage folders belong to their shared folders and are never part of the app's backup.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,

@@ -28,7 +28,7 @@ public sealed partial class BackupJobService
     private async Task<(BackupRunState State, PithyxException? Error)> TestAsync(JobRow row, ResticReport report, JobContext context)
     {
         var settings = Settings(row);
-        var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
+        var sources = await ResolveSourcesAsync(settings, context.Cancellation);
         var pool = sources.Count > 0 ? sources[0].Dataset.Split('/')[0] : FirstPool() ?? throw SourceUnavailable("", "unavailable", "");
         var root = await TestRootAsync(pool, context.Cancellation);
         var folder = Path.Combine(root, row.Id.ToString(CultureInfo.InvariantCulture));

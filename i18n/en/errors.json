@@ -173,7 +173,7 @@
     },
     "job": {
       "busy": "The backup {name} is running right now. Wait until it is done or cancel it.",
-      "invalid": "This setting of the backup is not valid: {field, select, name {name} sources {folders} schedule {schedule} checkSchedule {check schedule} retention {versions to keep} excludes {exclusions} checkReadPercent {share of data to read} testSchedule {restore test} testLimitGib {limit of a restore test} uploadLimitKib {upload limit} downloadLimitKib {download limit} overdueHours {overdue after} repository {repository folder} existingKey {repository key} paths {server folders} destination {destination} folder {folder name} mirror {deletions} other {{field}}}.",
+      "invalid": "This setting of the backup is not valid: {field, select, name {name} sources {folders} apps {apps} schedule {schedule} checkSchedule {check schedule} retention {versions to keep} excludes {exclusions} checkReadPercent {share of data to read} testSchedule {restore test} testLimitGib {limit of a restore test} uploadLimitKib {upload limit} downloadLimitKib {download limit} overdueHours {overdue after} repository {repository folder} existingKey {repository key} paths {server folders} destination {destination} folder {folder name} mirror {deletions} other {{field}}}.",
       "name_taken": "Another backup is already named {name}.",
       "not_found": "This backup no longer exists.",
       "unsupported": "{action, select, check {Server backups have no integrity check here; the pool's scrub checks their data.} key {Server backups have no repository key.} edit {This backup is of the other kind; change it in its own dialog.} mirror {A mirror keeps only the current copy: it has no versions, no key and no restore test.} other {This kind of backup does not have that.}}"
@@ -186,7 +186,7 @@
       "damaged": "The backup is damaged on the target, so files may be missing from a restore. Repair it in the Backup app."
     },
     "restore": {
-      "failed": "The restore did not finish ({reason, select, place {no shared folder or home holds {path} now; restore it into another folder} server {{user} may not write {count, plural, one {# file} damaged {{count, plural, one {# file is} other {# files are}} damaged in the backup: {files}. What could be read is beside the others with (damaged) in the name, no good file was replaced; the rest is in place. Repair the backup or try an older version} other {# files}} on the server; the rest is in place} file_system {{path} is on another file system than its shared folder} other {restic could not restore {count, plural, one {# entry} other {# entries}}; the rest is in place and the Log Center names them}})."
+      "failed": "The restore did not finish ({reason, select, place {no shared folder or home holds {path} now; restore it into another folder} server {{user} may not write {count, plural, one {# file} other {# files}} on the server; the rest is in place} damaged {{count, plural, one {# file is} other {# files are}} damaged in the backup: {files}. What could be read is beside the others with (damaged) in the name, no good file was replaced; the rest is in place. Repair the backup or try an older version} app_damaged {{count, plural, one {# file} other {# files}} of the app {id} are damaged in the backup, so it kept the data it has. Repair the backup or try an older version} app_errors {restic could not restore {count, plural, one {# entry} other {# entries}} of the app {id}, so it kept the data it has} app_start {the app {id} did not start with the restored data and has its data from before back} file_system {{path} is on another file system than its shared folder} other {restic could not restore {count, plural, one {# entry} other {# entries}}; the rest is in place and the Log Center names them}})."
     },
     "run": {
       "failed": "The backup failed ({reason, select, timeout {it took too long} output {restic's answer could not be read} mount {it could not be opened for browsing} rsync {rsync ended with code {exitCode}} other {restic ended with code {exitCode}}}). The Log Center has the details."
@@ -214,6 +214,10 @@
     },
     "mirror": {
       "repaired": "{count, plural, one {# file was} other {# files were}} damaged on the target. The box copied them again, so the copy is intact now. If this happens again, the target's storage may be failing."
+    },
+    "app": {
+      "not_installed": "The app {id} is not installed on this box, or its files are gone. Install it in the Store first, then restore its data.",
+      "partial": "A single file of the app {id} cannot go back into it, because its files belong together. Restore the whole app, or restore the file into another folder."
     }
   },
   "desktop": {

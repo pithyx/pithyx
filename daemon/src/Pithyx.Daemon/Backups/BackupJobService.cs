@@ -20,8 +20,8 @@ using Pithyx.Daemon.Users;
 namespace Pithyx.Daemon.Backups;
 
 /// <summary>
-/// Versioned backup jobs (#394, D415): folders of shared folders and homes, backed up with restic over SFTP into a
-/// repository of the job's own on a target. A run takes a ZFS snapshot of every source dataset, mounts each over its
+/// Versioned backup jobs (#394, D415): folders of shared folders and homes and the data of apps
+/// (<see cref="BackupApps"/>), backed up with restic over SFTP into a repository of the job's own on a target. A run takes a ZFS snapshot of every source dataset, mounts each over its
 /// live folder in a private mount namespace, so restic stores the live paths with owners, modes, ACLs and times, and
 /// drops the snapshots afterwards; a successful run applies the retention. Runs and checks are box jobs on the job
 /// board in a slot of their own, one at a time per job, and report their outcome as events of their own.
@@ -34,6 +34,7 @@ public sealed partial class BackupJobService(
     BackupBrowser browser,
     ShareService shares,
     LostShares lost,
+    BackupApps apps,
     PoolInventory pools,
     ICommandRunner commands,
     JobService jobs,
@@ -76,7 +77,7 @@ public sealed partial class BackupJobService(
             kind AS Kind, destination_share_id AS DestinationShareId, destination_folder AS DestinationFolder,
             destination_dataset AS DestinationDataset, remote_paths AS RemotePaths, delete_removed AS DeleteRemoved, pull_owners AS PullOwners,
             test_schedule AS TestSchedule, test_limit_gib AS TestLimitGib, test_position AS TestPosition, damage AS Damage,
-            repository_files AS RepositoryFiles
+            repository_files AS RepositoryFiles, apps AS Apps
         FROM backup_jobs
         """;
 
@@ -140,7 +141,7 @@ public sealed partial class BackupJobService(
             new BackupRepositoryFound(entry.Path, entry.Versions, used.TryGetValue(entry.Path, out var job) ? job : null))]);
     }
 
-    /// <summary>Every shared folder and home, and whether a job can back it up.</summary>
+    /// <summary>Every shared folder and home, and whether a job can back it up, and every installed app.</summary>
     public async Task<BackupSourceList> SourcesAsync(CancellationToken cancellationToken)
     {
         var roots = (await shares.ListIndexRootsAsync(cancellationToken)).ToDictionary(root => root.Id);
@@ -160,7 +161,7 @@ public sealed partial class BackupJobService(
             .OrderBy(source => source.Home)
             .ThenBy(source => source.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new BackupSourceList(result);
+        return new BackupSourceList(result, apps.Options());
     }
 
     /// <summary>
@@ -174,6 +175,7 @@ public sealed partial class BackupJobService(
         var repository = BackupJobRules.CheckRepository(request.Repository);
         var existingKey = request.ExistingKey is null ? null : BackupJobRules.CheckKey(request.ExistingKey);
         await CheckSourcesExistAsync(settings.Sources, cancellationToken);
+        CheckAppsExist(settings.Apps, []);
         var (endpoint, targetPath) = await targets.EndpointAsync(request.TargetId, cancellationToken);
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
@@ -220,10 +222,10 @@ public sealed partial class BackupJobService(
                     """
                     INSERT INTO backup_jobs (name, kind, target_id, repository, repository_key, sources, excludes, schedule, enabled,
                         keep_last, keep_hourly, keep_daily, keep_weekly, keep_monthly, keep_yearly, check_schedule, check_read_percent,
-                        upload_limit_kib, download_limit_kib, overdue_hours, created_at, updated_at, test_schedule, test_limit_gib)
+                        upload_limit_kib, download_limit_kib, overdue_hours, created_at, updated_at, test_schedule, test_limit_gib, apps)
                     VALUES (@Name, 'versioned', @targetId, @repository, @key, @sources, @excludes, @Schedule, @Enabled,
                         @keepLast, @keepHourly, @keepDaily, @keepWeekly, @keepMonthly, @keepYearly, @CheckSchedule, @CheckReadPercent,
-                        @UploadLimitKib, @DownloadLimitKib, @OverdueHours, @now, @now, @TestSchedule, @TestLimitGib)
+                        @UploadLimitKib, @DownloadLimitKib, @OverdueHours, @now, @now, @TestSchedule, @TestLimitGib, @apps)
                     RETURNING id
                     """,
                     Parameters(settings, new { targetId = request.TargetId, repository, key, now }),
@@ -254,12 +256,15 @@ public sealed partial class BackupJobService(
     public async Task<BackupJob> UpdateAsync(long id, BackupJobSettings request, CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
-        if ((await RowAsync(connection, id, cancellationToken)).Kind != VersionedKind)
+        var row = await RowAsync(connection, id, cancellationToken);
+        if (row.Kind != VersionedKind)
         {
             throw Unsupported("edit");
         }
-        var settings = BackupJobRules.Check(request, opened: Settings(await RowAsync(connection, id, cancellationToken)).Sources.Count == 0);
+        var before = Settings(row);
+        var settings = BackupJobRules.Check(request, opened: before.IsEmpty);
         await CheckSourcesExistAsync(settings.Sources, cancellationToken);
+        CheckAppsExist(settings.Apps, before.Apps);
         await EnsureNameFreeAsync(connection, settings.Name, id, cancellationToken);
         try
         {
@@ -269,7 +274,7 @@ public sealed partial class BackupJobService(
                     keep_last = @keepLast, keep_hourly = @keepHourly, keep_daily = @keepDaily, keep_weekly = @keepWeekly,
                     keep_monthly = @keepMonthly, keep_yearly = @keepYearly, check_schedule = @CheckSchedule,
                     check_read_percent = @CheckReadPercent, upload_limit_kib = @UploadLimitKib, download_limit_kib = @DownloadLimitKib,
-                    overdue_hours = @OverdueHours, test_schedule = @TestSchedule, test_limit_gib = @TestLimitGib, updated_at = @now
+                    overdue_hours = @OverdueHours, test_schedule = @TestSchedule, test_limit_gib = @TestLimitGib, apps = @apps, updated_at = @now
                 WHERE id = @id
                 """,
                 Parameters(settings, new { id, now = SessionService.Format(time.GetUtcNow()) }),
@@ -422,7 +427,7 @@ public sealed partial class BackupJobService(
         {
             throw Unsupported(row.Kind == MirrorKind ? "mirror" : Text(kind));
         }
-        if (kind == BackupRunKind.Backup && row.Kind != PullKind && Settings(row).Sources.Count == 0)
+        if (kind == BackupRunKind.Backup && row.Kind != PullKind && Settings(row).IsEmpty)
         {
             throw BackupJobRules.Invalid("sources");
         }
@@ -472,6 +477,24 @@ public sealed partial class BackupJobService(
             LogRecovered(count);
         }
         await SweepCachesAsync(connection, cancellationToken);
+        _ = RecoverAppsAsync(cancellationToken);
+    }
+
+    /// <summary>Beside the scheduler: the pools may come much later, or only once somebody unlocks them.</summary>
+    private async Task RecoverAppsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await apps.RecoverAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogAppsNotRecovered(exception);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down.
+        }
     }
 
     /// <summary>The enabled jobs' schedules, for the scheduler; server backups have no check schedule, only versioned ones a test.</summary>
@@ -603,18 +626,21 @@ public sealed partial class BackupJobService(
     private async Task<(BackupRunState State, PithyxException? Error)> BackupAsync(JobRow row, ResticReport report, JobContext context, bool repairing = false)
     {
         var settings = Settings(row);
-        var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
+        var sources = await ResolveSourcesAsync(settings, context.Cancellation);
         var pool = sources[0].Dataset.Split('/')[0];
         var location = await LocationAsync(row, await CacheDirAsync(pool, row.Id, context.Cancellation), context.Cancellation);
         var mounts = new List<SnapshotMount>();
         try
         {
-            await TakeSnapshotsAsync(sources, mounts, context.Cancellation);
+            await using (await apps.HoldAsync([.. sources.Select(source => source.AppId).OfType<string>()], context.Cancellation))
+            {
+                await TakeSnapshotsAsync(sources, mounts, context.Cancellation);
+            }
             var result = await restic.BackupAsync(
                 location,
                 mounts,
                 [.. sources.Select(source => source.Path)],
-                settings.Excludes ?? [],
+                Excludes(settings, sources),
                 report,
                 () =>
                 {
@@ -672,12 +698,7 @@ public sealed partial class BackupJobService(
     private async Task<(BackupRunState State, PithyxException? Error)> CheckAsync(JobRow row, ResticReport report, CancellationToken cancellationToken)
     {
         var settings = Settings(row);
-        string? cacheDir = null;
-        var sources = await shares.ListIndexRootsAsync(cancellationToken);
-        if (settings.Sources.Select(source => sources.FirstOrDefault(root => root.Id == source.ShareId)?.Dataset).FirstOrDefault(dataset => dataset is not null) is { } dataset)
-        {
-            cacheDir = await CacheDirAsync(dataset.Split('/')[0], row.Id, cancellationToken);
-        }
+        var cacheDir = await SourcePoolAsync(settings, cancellationToken) is { } pool ? await CacheDirAsync(pool, row.Id, cancellationToken) : null;
         var location = await LocationAsync(row, cacheDir, cancellationToken);
         var result = await restic.CheckAsync(location, (int)row.CheckReadPercent, report, cancellationToken);
         if (result.ExitCode == 0)
@@ -778,6 +799,26 @@ public sealed partial class BackupJobService(
         return new ResticRepository(endpoint, BackupJobRules.RemotePath(targetPath, row.Repository), row.RepositoryKey, (int)row.UploadLimitKib, (int)row.DownloadLimitKib, cacheDir);
     }
 
+    /// <summary>The pool of the job's first folder that is a dataset, or of its apps; null without one.</summary>
+    private async Task<string?> SourcePoolAsync(BackupJobSettings settings, CancellationToken cancellationToken)
+    {
+        var roots = await shares.ListIndexRootsAsync(cancellationToken);
+        return settings.Sources.Select(source => roots.FirstOrDefault(root => root.Id == source.ShareId)?.Dataset).FirstOrDefault(dataset => dataset is not null)?.Split('/')[0]
+            ?? (settings.Apps is { Count: > 0 } ? apps.Pool : null);
+    }
+
+    /// <summary>The job's own excludes and what its apps leave out.</summary>
+    private List<string> Excludes(BackupJobSettings settings, IReadOnlyList<ResolvedSource> sources)
+    {
+        var held = sources.Where(source => source.AppId is not null).ToList();
+        return held.Count == 0
+            ? [.. settings.Excludes ?? []]
+            : [
+                .. BackupJobRules.FolderExcludes(settings.Excludes ?? [], [.. sources.Where(source => source.AppId is null).Select(source => source.Path)]),
+                .. held.SelectMany(source => apps.Excludes(source.AppId!, source.Path)),
+            ];
+    }
+
     /// <summary>restic's cache of the job on the pool of its first source (dataset <c>&lt;pool&gt;/pithyx/backup-cache</c>); null when it cannot be made.</summary>
     private async Task<string?> CacheDirAsync(string pool, long jobId, CancellationToken cancellationToken)
     {
@@ -844,7 +885,7 @@ public sealed partial class BackupJobService(
         }
     }
 
-    private sealed record ResolvedSource(string Share, string Dataset, string Mountpoint, string Path, string Root);
+    private sealed record ResolvedSource(string Share, string Dataset, string Mountpoint, string Path, string Root, string? AppId = null);
 
     /// <summary>Rewrites the unreadable items from the live paths restic read to the share's name and the path below it.</summary>
     private static void ShareRelative(ResticReport report, IReadOnlyList<ResolvedSource> sources)
@@ -853,6 +894,23 @@ public sealed partial class BackupJobService(
         {
             report.WarningItems[index] = report.WarningItems[index] with { Item = ShareRelative(report.WarningItems[index].Item, sources) };
         }
+    }
+
+    /// <summary>The job's folders and apps. Throws when one cannot be backed up now, or when nothing is left of them.</summary>
+    private async Task<List<ResolvedSource>> ResolveSourcesAsync(BackupJobSettings settings, CancellationToken cancellationToken)
+    {
+        var result = await ResolveSourcesAsync(settings.Sources, cancellationToken);
+        foreach (var appId in settings.Apps ?? [])
+        {
+            if (apps.Locate(appId) is not { } app)
+            {
+                continue;
+            }
+            var name = BackupRestorePaths.AppName(appId);
+            var mountpoint = await MountpointAsync(app.Dataset, cancellationToken) ?? throw SourceUnavailable(name, "unavailable", "");
+            result.Add(new ResolvedSource(name, app.Dataset, mountpoint, app.Root, app.Root, appId));
+        }
+        return result.Count > 0 || settings.IsEmpty ? result : throw SourceUnavailable(BackupRestorePaths.AppName(settings.Apps![0]), "missing", "");
     }
 
     /// <summary>Each source's dataset, its mountpoint and the live folder. Throws when a source cannot be backed up now.</summary>
@@ -1008,6 +1066,15 @@ public sealed partial class BackupJobService(
         }
     }
 
+    /// <summary>Refuses an app that is not installed; one the job holds already may be gone since.</summary>
+    private void CheckAppsExist(IReadOnlyList<string>? wanted, IReadOnlyList<string>? held)
+    {
+        if ((wanted ?? []).Any(appId => !apps.IsInstalled(appId) && held?.Contains(appId) != true))
+        {
+            throw BackupJobRules.Invalid("apps");
+        }
+    }
+
     private static string DisplayName(string shareName) =>
         shareName.StartsWith(Homes.RowPrefix, StringComparison.Ordinal) ? Homes.AllName + "/" + shareName[Homes.RowPrefix.Length..] : shareName;
 
@@ -1107,7 +1174,8 @@ public sealed partial class BackupJobService(
         (int)row.DownloadLimitKib,
         (int?)row.OverdueHours,
         row.TestSchedule,
-        (int)row.TestLimitGib);
+        (int)row.TestLimitGib,
+        JsonSerializer.Deserialize<List<string>>(row.Apps, _json) ?? []);
 
     private static DynamicParameters Parameters(BackupJobSettings settings, object extra)
     {
@@ -1132,6 +1200,7 @@ public sealed partial class BackupJobService(
             settings.OverdueHours,
             settings.TestSchedule,
             settings.TestLimitGib,
+            apps = JsonSerializer.Serialize(settings.Apps ?? [], _json),
         });
         return parameters;
     }
@@ -1195,6 +1264,7 @@ public sealed partial class BackupJobService(
         public string? TestPosition { get; init; }
         public string? Damage { get; init; }
         public string? RepositoryFiles { get; init; }
+        public string Apps { get; init; } = "[]";
     }
 
     private sealed class DayRow
@@ -1265,6 +1335,9 @@ public sealed partial class BackupJobService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Backup job {JobId} had no successful run since {Since}")]
     private partial void LogOverdue(long jobId, DateTimeOffset since);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Looking for restores of apps that were cut off failed")]
+    private partial void LogAppsNotRecovered(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} backup runs were interrupted by a restart")]
     private partial void LogRecovered(int count);

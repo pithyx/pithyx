@@ -51,6 +51,8 @@ import type { BoardJob } from './data';
 import { directionOf } from './Direction';
 import { EmptyCard } from './EmptyCard';
 import { EntryPreview } from './EntryPreview';
+import { appOf } from './paths';
+import { useSourceNames } from './JobsPage';
 import { ServerPassword } from './TargetDialogs';
 import styles from './Backup.module.css';
 
@@ -116,6 +118,7 @@ export function RestorePage({
   const [restoring, setRestoring] = useState<string[] | null>(null);
   const [boardId, setBoardId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  const { appName } = useSourceNames(app);
 
   const job = jobs?.find((entry) => entry.id === jobId) ?? jobs?.[0];
   const versions = useQuery({
@@ -179,6 +182,11 @@ export function RestorePage({
 
   const entries = files.data?.entries ?? [];
   const full = (name: string) => (path === '' ? name : `${path}/${name}`);
+  // Only the top of a version holds apps, each as one folder named by its id.
+  const labelOf = (name: string, top: boolean) => {
+    const found = top ? appOf(name) : undefined;
+    return found === undefined ? name : appName(found.id);
+  };
   const picked = entries.filter((entry) => selected.has(entry.name));
   const single = picked.length === 1 ? picked[0] : undefined;
   const selectedBytes = picked.reduce((total, entry) => total + (entry.size ?? 0), 0);
@@ -299,7 +307,7 @@ export function RestorePage({
                 <span key={`${String(depth)}:${part}`} className={styles.breadcrumb}>
                   <IconChevronRight size={14} stroke={1.75} aria-hidden />
                   {depth === trail.length - 1 ? (
-                    <span aria-current="page">{part}</span>
+                    <span aria-current="page">{labelOf(part, depth === 0)}</span>
                   ) : (
                     <button
                       type="button"
@@ -308,7 +316,7 @@ export function RestorePage({
                         open(trail.slice(0, depth + 1));
                       }}
                     >
-                      {part}
+                      {labelOf(part, depth === 0)}
                     </button>
                   )}
                 </span>
@@ -324,6 +332,7 @@ export function RestorePage({
           {files.isError && <ErrorNotice error={describeProblem(files.error)} />}
           <FileTable
             entries={entries}
+            labelOf={(name) => labelOf(name, trail.length === 0)}
             pending={files.isPending}
             selected={selected}
             onSelect={setSelected}
@@ -338,6 +347,7 @@ export function RestorePage({
                   version={version}
                   entry={single}
                   path={full(single.name)}
+                  label={labelOf(single.name, trail.length === 0)}
                   onPickVersion={pickVersion}
                   onRestored={setBoardId}
                 />
@@ -404,6 +414,11 @@ function NameSearch({
 }) {
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
+  const { appName } = useSourceNames(app);
+  const sourceOf = (source: string) => {
+    const found = appOf(source);
+    return found === undefined ? source : appName(found.id);
+  };
   const wanted = useDeferredValue(query.trim());
   const found = useQuery({
     queryKey: [...jobsKey, jobId, 'names', wanted],
@@ -422,7 +437,7 @@ function NameSearch({
         <span className={styles.twoLines}>
           <span className={styles.name}>{lastPart(hit.path)}</span>
           <span className={styles.muted}>
-            {[hit.source, ...hit.path.split('/').slice(0, -1)].join(' / ')}
+            {[sourceOf(hit.source), ...hit.path.split('/').slice(0, -1)].join(' / ')}
           </span>
         </span>
       ),
@@ -565,6 +580,7 @@ function Timeline({
 /** The entries of a folder of a version, folders first, with what changed against the version before. */
 function FileTable({
   entries,
+  labelOf,
   pending,
   selected,
   onSelect,
@@ -572,6 +588,8 @@ function FileTable({
   details,
 }: {
   entries: readonly BackupFileEntry[];
+  /** What an entry is called here: an app by its name instead of its folder's. */
+  labelOf: (name: string) => string;
   pending: boolean;
   selected: ReadonlySet<string>;
   onSelect: (keys: ReadonlySet<string>) => void;
@@ -585,7 +603,8 @@ function FileTable({
       id: 'name',
       label: t('restore.name'),
       isRowHeader: true,
-      sortValue: (entry) => `${entry.kind === 'folder' ? '0' : '1'}${entry.name.toLowerCase()}`,
+      sortValue: (entry) =>
+        `${entry.kind === 'folder' ? '0' : '1'}${labelOf(entry.name).toLowerCase()}`,
       cell: (entry) => (
         <span className={styles.entryName}>
           {entry.kind === 'folder' ? (
@@ -593,7 +612,7 @@ function FileTable({
           ) : (
             <IconFile size={16} stroke={1.75} aria-hidden />
           )}
-          <span className={styles.breakable}>{entry.name}</span>
+          <span className={styles.breakable}>{labelOf(entry.name)}</span>
         </span>
       ),
     },
@@ -661,6 +680,7 @@ function EntryDetails({
   version,
   entry,
   path,
+  label,
   onPickVersion,
   onRestored,
 }: {
@@ -669,6 +689,7 @@ function EntryDetails({
   version: BackupVersion;
   entry: BackupFileEntry;
   path: string;
+  label: string;
   onPickVersion: (id: number) => void;
   onRestored: (boardId: number) => void;
 }) {
@@ -704,7 +725,7 @@ function EntryDetails({
   return (
     <div className={styles.details}>
       <div className={styles.detailsHead}>
-        <span className={`${styles.detailsName} ${styles.breakable}`}>{entry.name}</span>
+        <span className={`${styles.detailsName} ${styles.breakable}`}>{label}</span>
         <span className={`${styles.muted} ${styles.breakable}`}>{path}</span>
       </div>
       <div className={styles.row}>
@@ -722,16 +743,19 @@ function EntryDetails({
           <IconDownload size={16} stroke={1.75} aria-hidden />
           {t('restore.download')}
         </Button>
-        <Button
-          size="sm"
-          isDisabled={beside.isPending}
-          onPress={() => {
-            beside.mutate();
-          }}
-        >
-          <IconRestore size={16} stroke={1.75} aria-hidden />
-          {t('restore.beside')}
-        </Button>
+        {/* Nothing goes next to the data an app works with. */}
+        {appOf(path) === undefined && (
+          <Button
+            size="sm"
+            isDisabled={beside.isPending}
+            onPress={() => {
+              beside.mutate();
+            }}
+          >
+            <IconRestore size={16} stroke={1.75} aria-hidden />
+            {t('restore.beside')}
+          </Button>
+        )}
       </div>
       {beside.isError && <ErrorNotice error={describeProblem(beside.error)} />}
       {entry.kind === 'file' && (
@@ -826,7 +850,14 @@ function RestoreDialog({
 }) {
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
-  const [place, setPlace] = useState<Place>(server === undefined ? 'original' : 'server');
+  const { appName, appInstalled, loaded } = useSourceNames(app);
+  // An app's data goes back in place only as a whole and only while the app is installed (#468, D436).
+  const held = paths.flatMap((path) => appOf(path) ?? []);
+  const partOfApp = held.some((found) => !found.whole);
+  const missing = loaded ? held.filter((found) => !appInstalled(found.id)) : [];
+  const inPlace = !partOfApp && missing.length === 0;
+  const [chosenPlace, setPlace] = useState<Place>(server === undefined ? 'original' : 'server');
+  const place = chosenPlace === 'original' && !inPlace ? 'folder' : chosenPlace;
   const [user, setUser] = useState(server?.user ?? '');
   const [password, setPassword] = useState('');
   const [shareId, setShareId] = useState<number | null>(null);
@@ -898,6 +929,24 @@ function RestoreDialog({
             time: formatDate(version.time, locale),
           })}
         </p>
+        {!inPlace && (
+          <p className={styles.warning}>
+            {partOfApp
+              ? t('restore.apps.part')
+              : t('restore.apps.missing', {
+                  apps: missing.map((found) => found.id).join(', '),
+                  count: missing.length,
+                })}
+          </p>
+        )}
+        {place === 'original' && held.length > 0 && (
+          <p className={styles.warning}>
+            {t('restore.apps.replaced', {
+              apps: held.map((found) => appName(found.id)).join(', '),
+              count: held.length,
+            })}
+          </p>
+        )}
         <RadioGroup
           label={t('restore.place')}
           value={place}
@@ -913,7 +962,7 @@ function RestoreDialog({
               />
             </Radio>
           )}
-          <Radio value="original">
+          <Radio value="original" isDisabled={!inPlace}>
             <Choice
               label={t(
                 job.pull === null ? 'restore.places.original' : 'restore.places.pullOriginal',
@@ -968,7 +1017,8 @@ function RestoreDialog({
             />
           </>
         )}
-        {place !== 'server' && (
+        {/* Apps get their whole state back, so a file in place is a question only for the other entries. */}
+        {place !== 'server' && !(place === 'original' && held.length === paths.length) && (
           <RadioGroup
             label={t('restore.conflict')}
             value={conflict}

@@ -541,6 +541,31 @@ export const appScreens: ScreenDefinition[] = [
     ),
   },
   {
+    id: 'backup-guide-apps',
+    group: 'apps',
+    title: 'Backup guide: which apps',
+    description:
+      'The third question, with an app installed: the apps with the size of their data, one ticked.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
+          { show: 'backup:guide.apps.title' },
+        ]}
+      />
+    ),
+  },
+  {
     id: 'backup-guide-when',
     group: 'apps',
     title: 'Backup guide: when',
@@ -558,6 +583,8 @@ export const appScreens: ScreenDefinition[] = [
           { press: 'backup:form.next' },
           { check: 'Photos' },
           { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
           { press: 'backup:form.next' },
           { show: 'backup:guide.when.title' },
         ]}
@@ -582,6 +609,8 @@ export const appScreens: ScreenDefinition[] = [
           { press: 'backup:form.next' },
           { check: 'Photos' },
           { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
           { press: 'backup:form.next' },
           { press: 'backup:jobForm.advanced' },
           { show: 'backup:jobForm.addTitle' },

@@ -81,7 +81,7 @@ export function JobDetailPage({
 }) {
   const { t } = useTranslation('backup');
   const board = useActiveRuns();
-  const { route, sourcePath } = useSourceNames(app);
+  const { route, sourcePath, appName } = useSourceNames(app);
   const commands = useRunCommands(app);
   const running = runningOf(job);
   const pull = job.pull;
@@ -148,7 +148,9 @@ export function JobDetailPage({
           <Tab id="overview">{t('detail.tab.overview')}</Tab>
           {job.kind !== 'mirror' && <Tab id="versions">{t('detail.tab.versions')}</Tab>}
           <Tab id="schedule">{t('detail.tab.schedule')}</Tab>
-          <Tab id="sources">{t('detail.tab.sources')}</Tab>
+          <Tab id="sources">
+            {t(job.kind === 'versioned' ? 'jobs.contents' : 'detail.tab.sources')}
+          </Tab>
           <Tab id="settings">{t('detail.tab.settings')}</Tab>
           <Tab id="log">{t('detail.tab.log')}</Tab>
         </TabList>
@@ -160,6 +162,7 @@ export function JobDetailPage({
             board={board}
             route={route(job, target)}
             sourcePath={sourcePath}
+            appName={appName}
             withHead={false}
           />
         </TabPanel>
@@ -176,9 +179,9 @@ export function JobDetailPage({
           <dl className={styles.facts}>
             {pull === null ? (
               <>
-                <dt>{t('jobs.sources')}</dt>
+                <dt>{t(job.mirror === null ? 'jobs.contents' : 'jobs.sources')}</dt>
                 <dd>
-                  <SourceList job={job} sourcePath={sourcePath} />
+                  <SourceList job={job} sourcePath={sourcePath} appName={appName} />
                 </dd>
               </>
             ) : (

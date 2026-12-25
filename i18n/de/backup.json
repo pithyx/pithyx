@@ -95,9 +95,9 @@
     "add": "Box-Backup hinzufügen",
     "list": "Box-Backups",
     "loading": "Backups werden geladen",
-    "intro": "Kopien von Ordnern dieser Box auf einem anderen Server oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
+    "intro": "Kopien von Ordnern und Apps dieser Box auf einem anderen Server oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
     "emptyTitle": "Noch kein Box-Backup",
-    "empty": "Füge das erste Backup von freigegebenen Ordnern und Home-Ordnern auf ein Ziel hinzu.",
+    "empty": "Füge das erste Backup von freigegebenen Ordnern, Home-Ordnern und Apps auf ein Ziel hinzu.",
     "status": {
       "running": "Sichert",
       "checking": "Prüft",
@@ -157,7 +157,8 @@
     "open": "Öffnen",
     "restore": "Wiederherstellen",
     "testLeftOut": "{count, plural, one {# Datei ist} other {# Dateien sind}} größer als die Grenze eines Tests und {count, plural, one {wurde} other {wurden}} ausgelassen.",
-    "openedOnly": "Zum Wiederherstellen geöffnet"
+    "openedOnly": "Zum Wiederherstellen geöffnet",
+    "contents": "Ordner und Apps"
   },
   "runs": {
     "title": "Letzte Läufe",
@@ -590,7 +591,12 @@
     "serverUser": "Benutzer auf {name}",
     "serverUserHint": "Ein Benutzer, der dort schreiben darf. Die Box selbst kann auf dem Server nur lesen.",
     "serverPasswordHint": "Nur für diese Wiederherstellung. Die Box speichert es nicht.",
-    "openExisting": "Vorhandenes Backup öffnen"
+    "openExisting": "Vorhandenes Backup öffnen",
+    "apps": {
+      "part": "Eine einzelne Datei einer App kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg das hier in einen anderen Ordner.",
+      "missing": "{count, plural, one {{apps} ist auf dieser Box nicht installiert, oder die Dateien der App fehlen. Installier sie zuerst im Store, dann können ihre Daten zurück.} other {Diese Apps sind auf dieser Box nicht installiert, oder ihre Dateien fehlen: {apps}. Installier sie zuerst im Store, dann können ihre Daten zurück.}}",
+      "replaced": "{count, plural, one {{apps} hält für die Wiederherstellung an und hat danach den Stand dieser Version; was seitdem gespeichert wurde, wird ersetzt.} other {Diese Apps halten für die Wiederherstellung an und haben danach den Stand dieser Version; was seitdem gespeichert wurde, wird ersetzt: {apps}.}} Startet eine App damit nicht, bekommt sie ihre Daten von vorher zurück."
+    }
   },
   "pulls": {
     "title": "Server-Backups",
@@ -670,7 +676,7 @@
   "chooser": {
     "title": "Was möchtest du sichern?",
     "out": {
-      "title": "Ordner dieser Box sichern",
+      "title": "Ordner und Apps dieser Box sichern",
       "text": "Freigegebene Ordner und Home-Ordner gehen auf ein Ziel außerhalb der Box.",
       "point1": "auf einen SFTP-Server oder eine zweite Box",
       "point2": "verschlüsselt mit Versionen oder als einfacher Spiegel"
@@ -781,6 +787,19 @@
       "opening": "Öffne das Backup und lese seine Versionen…",
       "whereStep": "Wo?"
     },
-    "open": "Backup öffnen"
+    "open": "Backup öffnen",
+    "apps": {
+      "step": "Apps?",
+      "title": "Welche Apps möchtest du sichern?",
+      "text": "Alles, was eine App gespeichert hat, kommt mit: ihre Dateien, ihre Datenbanken und was sie sich für jeden Benutzer merkt."
+    }
+  },
+  "apps": {
+    "label": "Zu sichernde Apps",
+    "hint": "Die Dateien und Datenbanken einer App und was sie sich für jeden Benutzer merkt.",
+    "excludesHint": "Sie gelten für die Ordner, nicht für die Apps.",
+    "name": "{name} (App)",
+    "gone": "nicht mehr installiert",
+    "picked": "{count, plural, =0 {Keine App angehakt} one {# App, {size}} other {# Apps, {size}}}"
   }
 }

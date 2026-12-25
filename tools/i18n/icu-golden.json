@@ -466,6 +466,18 @@
       },
       "expected": "The user name root is reserved for the system."
     },
+    "backup.app.not_installed": {
+      "params": {
+        "id": "com.example.notes"
+      },
+      "expected": "The app com.example.notes is not installed on this box, or its files are gone. Install it in the Store first, then restore its data."
+    },
+    "backup.app.partial": {
+      "params": {
+        "id": "com.example.notes"
+      },
+      "expected": "A single file of the app com.example.notes cannot go back into it, because its files belong together. Restore the whole app, or restore the file into another folder."
+    },
     "backup.host_key.scan_failed": {
       "params": {
         "reason": "dns"

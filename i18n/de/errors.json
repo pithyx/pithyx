@@ -173,7 +173,7 @@
     },
     "job": {
       "busy": "Das Backup {name} läuft gerade. Warte, bis es fertig ist, oder brich es ab.",
-      "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} testSchedule {Wiederherstellungstest} testLimitGib {Grenze eines Wiederherstellungstests} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
+      "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} apps {Apps} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} testSchedule {Wiederherstellungstest} testLimitGib {Grenze eines Wiederherstellungstests} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
       "name_taken": "Ein anderes Backup heißt schon {name}.",
       "not_found": "Dieses Backup gibt es nicht mehr.",
       "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keinen Wiederherstellungstest.} other {Diese Art von Backup hat das nicht.}}"
@@ -186,7 +186,7 @@
       "damaged": "Das Backup ist auf dem Ziel beschädigt, beim Wiederherstellen könnten Dateien fehlen. Repariere es in der App Backup."
     },
     "restore": {
-      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} damaged {{count, plural, one {# Datei ist} other {# Dateien sind}} im Backup beschädigt: {files}. Was lesbar war, liegt mit (damaged) im Namen neben den anderen, keine heile Datei wurde ersetzt; der Rest ist an seinem Platz. Repariere das Backup oder nimm eine ältere Version} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
+      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} damaged {{count, plural, one {# Datei ist} other {# Dateien sind}} im Backup beschädigt: {files}. Was lesbar war, liegt mit (damaged) im Namen neben den anderen, keine heile Datei wurde ersetzt; der Rest ist an seinem Platz. Repariere das Backup oder nimm eine ältere Version} app_damaged {{count, plural, one {# Datei} other {# Dateien}} der App {id} sind im Backup beschädigt, deshalb behält sie ihre jetzigen Daten. Repariere das Backup oder nimm eine ältere Version} app_errors {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} der App {id} nicht wiederherstellen, deshalb behält sie ihre jetzigen Daten} app_start {die App {id} startete mit den wiederhergestellten Daten nicht und hat ihre Daten von vorher zurück} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
     },
     "run": {
       "failed": "Das Backup ist fehlgeschlagen ({reason, select, timeout {es hat zu lange gedauert} output {die Antwort von restic war nicht lesbar} mount {es ließ sich nicht zum Durchsuchen öffnen} rsync {rsync endete mit Code {exitCode}} other {restic endete mit Code {exitCode}}}). Details stehen im Log Center."
@@ -214,6 +214,10 @@
     },
     "mirror": {
       "repaired": "{count, plural, one {# Datei war} other {# Dateien waren}} auf dem Ziel beschädigt. Die Box hat sie neu kopiert, die Kopie ist jetzt in Ordnung. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt."
+    },
+    "app": {
+      "not_installed": "Die App {id} ist auf dieser Box nicht installiert, oder ihre Dateien fehlen. Installier sie zuerst im Store und stell dann ihre Daten wieder her.",
+      "partial": "Eine einzelne Datei der App {id} kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg die Datei in einen anderen Ordner."
     }
   },
   "desktop": {

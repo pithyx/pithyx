@@ -44,6 +44,7 @@
     "disabled": "Deaktiviert",
     "busy": "In Arbeit",
     "unavailable": "Pool nicht verfügbar",
+    "filesMissing": "Dateien fehlen",
     "unverified": "Nicht geprüft",
     "toolbar": "Installierte Apps"
   },
@@ -59,6 +60,8 @@
       "catalog": "Aus einem Katalog installiert",
       "fromCatalog": "Aus dem Katalog {catalog} installiert"
     },
+    "installAgain": "Neu installieren",
+    "filesMissing": "Die Dateien der App liegen nicht auf ihrem Pool, zum Beispiel weil der Pool neu angelegt wurde. Installier die App neu, aus dem Katalog oder aus ihrer Datei; danach kann ein Box-Backup ihre Daten zurückbringen.",
     "unavailable": "Der Pool mit den Daten der App ist nicht verfügbar. Niemand kann die App öffnen, bis er wieder da ist.",
     "facts": {
       "title": "Details",

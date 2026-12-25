@@ -192,9 +192,7 @@ public sealed partial class BackupJobService
     /// <summary>The folder of the job's index as the box last read its pools, so a search starts no process; null while the pool is away.</summary>
     private async Task<string?> NamesFolderAsync(JobRow row, CancellationToken cancellationToken)
     {
-        var roots = await shares.ListIndexRootsAsync(cancellationToken);
-        var dataset = Settings(row).Sources.Select(source => roots.FirstOrDefault(root => root.Id == source.ShareId)?.Dataset).FirstOrDefault(dataset => dataset is not null);
-        return dataset is not null && pools.Current.Datasets.FirstOrDefault(candidate => candidate.Name == dataset.Split('/')[0] + "/pithyx/backup-cache") is { Mounted: true, MountPoint: { } mount }
+        return await SourcePoolAsync(Settings(row), cancellationToken) is { } pool && pools.Current.Datasets.FirstOrDefault(candidate => candidate.Name == pool + "/pithyx/backup-cache") is { Mounted: true, MountPoint: { } mount }
             ? Path.Combine(mount, row.Id.ToString(CultureInfo.InvariantCulture))
             : null;
     }

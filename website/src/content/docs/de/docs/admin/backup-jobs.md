@@ -1,6 +1,6 @@
 ---
 title: 'Box-Backups'
-description: 'Freigegebene Ordner und Home-Ordner dieser Box nach Zeitplan auf ein Backup-Ziel sichern, mit Versionen, Aufbewahrung und Prüfung, mit restic über SFTP.'
+description: 'Freigegebene Ordner, Home-Ordner und die Daten von Apps dieser Box nach Zeitplan auf ein Backup-Ziel sichern, mit Versionen, Aufbewahrung und Prüfung, mit restic über SFTP.'
 status: ready
 audience: admin
 since: '1.4.0'
@@ -8,7 +8,7 @@ sidebar:
   order: 11
 ---
 
-Ein **Box-Backup** in der App **Backup** sichert Ordner aus freigegebenen Ordnern und Home-Ordnern dieser Box nach Zeitplan auf ein [Backup-Ziel](/de/docs/admin/backup-targets/). Jeder Lauf nimmt zuerst einen ZFS-Snapshot, damit ein Backup einen einzigen Moment zeigt, auch wenn weitergearbeitet wird, und speichert mit [restic](https://restic.net/) über SFTP eine neue Version in das eigene Repository des Backups auf dem Ziel. Ältere Versionen dünnt die Aufbewahrung aus, und eine Prüfung liest das Repository nach einem eigenen Zeitplan zurück. Box-Backups sind für Administratoren; die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige Backups.
+Ein **Box-Backup** in der App **Backup** sichert Ordner aus freigegebenen Ordnern und Home-Ordnern und die Daten von [Apps](#apps) dieser Box nach Zeitplan auf ein [Backup-Ziel](/de/docs/admin/backup-targets/). Jeder Lauf nimmt zuerst einen ZFS-Snapshot, damit ein Backup einen einzigen Moment zeigt, auch wenn weitergearbeitet wird, und speichert mit [restic](https://restic.net/) über SFTP eine neue Version in das eigene Repository des Backups auf dem Ziel. Ältere Versionen dünnt die Aufbewahrung aus, und eine Prüfung liest das Repository nach einem eigenen Zeitplan zurück. Box-Backups sind für Administratoren; die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige Backups.
 
 Die App öffnet mit ihrer [Übersicht](/de/docs/admin/backup-overview/). Ihre Navigation ordnet Backups nach ihrer Richtung: **Von der Box weg** enthält die Box-Backups und ihre Ziele, und jedes Box-Backup trägt die Markierung **Von der Box**. Ein [Spiegel](/de/docs/admin/backup-mirrors/) hält statt Versionen eine einfache Kopie auf dem Ziel. Backups von Linux-Servern auf diese Box stehen unter **Auf die Box**: [Server-Backups](/de/docs/admin/backup-servers/). Was gerade läuft und jeder bisherige Lauf stehen unter [Aktivität](/de/docs/admin/backup-activity/).
 
@@ -21,22 +21,22 @@ _Box-Backups listet jedes Backup mit seinem Ziel, dem letzten und nächsten Lauf
 **Box-Backups** ist eine Tabelle mit einer Zeile pro Backup:
 
 - **Name**, darunter die Art: **Versioniert** oder **Spiegel** für einen [Spiegel](/de/docs/admin/backup-mirrors/).
-- **Von → Nach**: die Ordner, oder die ersten Ordner, und das Ziel.
+- **Von → Nach**: die Ordner und Apps, oder die ersten davon, und das Ziel.
 - **Letzter Lauf**: sein Zustand (**Gesichert**, **Mit Warnungen gesichert**, **Fehlgeschlagen**, **Überfällig**, **Sichert** und weitere) und wann er begann.
 - **Nächster Lauf**, darunter der Zeitplan, oder **Läuft nur von Hand**.
 - **Größe**: die Größe der letzten Version.
 - **Letzte 14 Tage**: ein Balken pro Tag, grün für ein Backup ohne Probleme, orange für Warnungen, rot für einen Fehlschlag und grau für einen Tag ohne Backup. Ein Screenreader liest stattdessen die Anzahlen vor.
 
-Eine ausgewählte Zeile öffnet rechts ihre Details: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, den Zeitplan, den nächsten Lauf, das letzte erfolgreiche Backup, die Integritätsprüfung, das Repository, die Ordner und **Letzte Läufe**. Die Werkzeugleiste wirkt auf das ausgewählte Backup: **Öffnen**, **Jetzt sichern** (oder **Abbrechen**, während es läuft), **Wiederherstellen**, **Bearbeiten** und **Löschen**. **Wiederherstellen** öffnet die neueste Version auf der Seite [Wiederherstellen](/de/docs/admin/backup-restore/). **Öffnen**, ein Doppelklick oder Enter auf einer Zeile öffnet die eigene Seite des Backups.
+Eine ausgewählte Zeile öffnet rechts ihre Details: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, den Zeitplan, den nächsten Lauf, das letzte erfolgreiche Backup, die Integritätsprüfung, das Repository, die Ordner und Apps und **Letzte Läufe**. Die Werkzeugleiste wirkt auf das ausgewählte Backup: **Öffnen**, **Jetzt sichern** (oder **Abbrechen**, während es läuft), **Wiederherstellen**, **Bearbeiten** und **Löschen**. **Wiederherstellen** öffnet die neueste Version auf der Seite [Wiederherstellen](/de/docs/admin/backup-restore/). **Öffnen**, ein Doppelklick oder Enter auf einer Zeile öffnet die eigene Seite des Backups.
 
 ## Die Seite eines Backups
 
 Die Seite eines Backups zeigt im Titel seinen Namen, die Markierung **Von der Box** und seinen Zustand, darunter den Weg zurück zu **Box-Backups** und seinen Weg von den Ordnern zum Ziel. Die Werkzeugleiste hat **Jetzt sichern** (oder **Abbrechen**), **Jetzt prüfen**, **Wiederherstellung testen**, **Wiederherstellen**, **Bearbeiten**, **Löschen** und **Schlüssel**, und die Seite hat diese Reiter:
 
-- **Übersicht**: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, Zeitplan, nächsten Lauf, letztes Backup, Integritätsprüfung, Repository, Ordner und die letzten Läufe.
+- **Übersicht**: den Fortschritt eines laufenden Backups, den Fehler eines fehlgeschlagenen Laufs oder einer Prüfung, Zeitplan, nächsten Lauf, letztes Backup, Integritätsprüfung, Repository, Ordner und Apps und die letzten Läufe.
 - **Versionen**: jede Version im Repository (siehe unten).
 - **Zeitplan und Aufbewahrung**: wann es sichert, den nächsten Lauf, die Versionen, die es behält, die Integritätsprüfung und wann es als überfällig gilt.
-- **Ordner**: die Ordner, die es sichert, und seine Ausschlüsse.
+- **Ordner und Apps**: die Ordner und Apps, die es sichert, und seine Ausschlüsse.
 - **Einstellungen**: Ziel, Repository, ob es nach Zeitplan läuft, und die Grenzen der Bandbreite.
 - **Läufe**: seine Läufe und Prüfungen.
 
@@ -58,13 +58,14 @@ Die Box speichert die Versionen nach jedem Lauf und nach jeder Änderung einer V
 
 ## Ein Box-Backup hinzufügen
 
-**Box-Backup hinzufügen** unter **Box-Backups**, oder **Backup hinzufügen** in der Übersicht mit **Ordner dieser Box sichern**, stellt drei Fragen:
+**Box-Backup hinzufügen** unter **Box-Backups**, oder **Backup hinzufügen** in der Übersicht mit **Ordner und Apps dieser Box sichern**, stellt bis zu vier Fragen:
 
 ![Der Assistent für ein neues Box-Backup, erste Frage: ein vorhandenes Ziel, gemieteter Speicher, eine zweite Pithyx-Box oder ein eigener Server, mit Adresse, Benutzer und Passwort](../../../../../assets/screenshots/backup-guide.de.webp)
 
 1. **Wohin?** Wähle ein Ziel, das die Box schon hat, oder einen neuen Ort: gemieteten Speicher, eine zweite Pithyx-Box oder einen eigenen Server. Für einen neuen Ort gibst du Adresse, Benutzer und das Passwort dort ein und wählst **Verbinden**. Die Box zeigt den Fingerabdruck des Servers; bestätige ihn mit **Das ist mein Server**. Dann meldet sich die Box einmal an, richtet ihren eigenen Zugang ein und testet ihn ([Ziele](/de/docs/admin/backup-targets/)). Das Passwort speichert sie nicht.
 2. **Was?** Hake freigegebene Ordner und Home-Ordner an. Bei jedem steht, wie viel seine Dateien belegen.
-3. **Wann?** Jede Nacht, jede Woche, jede Stunde oder **Andere Zeit**: zu einer Uhrzeit am Tag, in der Woche oder im Monat, oder ein Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag), in der Zeitzone der Box. Ändere den Namen, wenn du magst, sieh dir die Zusammenfassung an und wähle **Backup erstellen und starten**.
+3. **Apps?** Hake die [Apps](#apps) an, deren Daten mitkommen. Die Frage kommt nur, wenn Apps installiert sind.
+4. **Wann?** Jede Nacht, jede Woche, jede Stunde oder **Andere Zeit**: zu einer Uhrzeit am Tag, in der Woche oder im Monat, oder ein Cron-Ausdruck mit fünf Feldern (Minute, Stunde, Tag des Monats, Monat, Wochentag), in der Zeitzone der Box. Ändere den Namen, wenn du magst, sieh dir die Zusammenfassung an und wähle **Backup erstellen und starten**.
 
 Die Box legt an dem Ort ein verschlüsseltes Repository an, startet das erste Backup und zeigt den Schlüssel des Repositorys (siehe unten). Bei gemietetem Speicher versucht die Box zuerst Port 23 und dann 22. Für jeden anderen Port füge zuerst das [Ziel](/de/docs/admin/backup-targets/) hinzu und wähle es hier aus.
 
@@ -75,6 +76,21 @@ Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchent
 Sichern lassen sich nur Ordner auf einem Pool, denn jeder Lauf beginnt mit einem Snapshot ([`backup.source.unsupported`](/de/docs/reference/errors/#backup.source.unsupported)). Ein Ordner, dessen Pool fehlt oder gesperrt ist, lässt den Lauf mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehlschlagen.
 
 Ziel und Repository eines Box-Backups bleiben, wie sie sind; für ein anderes Ziel oder Repository fügst du ein neues Box-Backup hinzu. Alles andere lässt sich mit **Bearbeiten** ändern.
+
+## Apps
+
+Ein Box-Backup mit Versionen kann die Daten installierter Apps enthalten, neben Ordnern oder allein. Pro App sichert es:
+
+- die Dateien und Datenbanken der App (ihren Ordner in [Apps](/de/docs/admin/shared-folders/#der-ordner-apps)),
+- was sich die App für jeden Benutzer merkt, zum Beispiel Einstellungen.
+
+Das Programm selbst wird nicht gesichert, denn der Store installiert es wieder, und auch nicht, was der Entwickler der App als neu erzeugbar markiert hat, etwa Vorschaubilder. Ordner aus freigegebenen Ordnern, die eine App benutzt, gehören zu diesen freigegebenen Ordnern: Hake sie unter **Was?** an.
+
+Ein Lauf sichert einen einzigen Moment der App, während sie weiterläuft. Eine App, deren Entwickler das so will, hält für den Snapshot ein paar Sekunden an und startet dann wieder. Ein Lauf wartet bis zu 30 Minuten, bis eine Installation, ein Update oder eine Wiederherstellung der App fertig ist.
+
+**Ausnahmen** gelten für die Ordner, nie für die Apps, ein Muster wie `*.db` kann den Daten einer App also nicht schaden. Eine App, die du mit ihren Daten deinstallierst, fehlt ab dann in den Läufen; ihre älteren Versionen bleiben. [Spiegel](/de/docs/admin/backup-mirrors/) enthalten keine Apps, weil auf eine einfache Kopie einer laufenden Datenbank kein Verlass ist.
+
+[Eine App wiederherstellen](/de/docs/admin/backup-restore/#apps) bringt ihren ganzen Stand zurück.
 
 ## Der Schlüssel des Repositorys
 
@@ -90,7 +106,7 @@ Um aus einem Repository wiederherzustellen, das es schon gibt, zum Beispiel nach
 
 ## Was ein Lauf sichert
 
-Ein Lauf nimmt einen ZFS-Snapshot von jedem Dataset, auf dem die Ordner liegen, und lässt restic den Snapshot an Stelle des laufenden Ordners lesen. Das Repository speichert die Ordner unter ihren Pfaden auf der Box, mit Eigentümern, Rechten, ACLs und Änderungszeiten. Datasets unterhalb der Ordner, etwa der Ordner eines [Server-Backups](/de/docs/admin/backup-servers/) in einem freigegebenen Ordner, werden mitgesichert; ist eins davon nicht eingehängt, obwohl es das sein sollte, zum Beispiel weil es gesperrt ist, schlägt der Lauf fehl, statt einen leeren Ordner zu sichern ([`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable)). Die Snapshots gibt es nur, solange der Lauf dauert; danach werden sie gelöscht. Jeder Lauf sichert als neue Version in das Repository des Backups; restic speichert nur, was sich seit der letzten geändert hat.
+Ein Lauf nimmt einen ZFS-Snapshot von jedem Dataset, auf dem die Ordner liegen, und lässt restic den Snapshot an Stelle des laufenden Ordners lesen. Das Repository speichert die Ordner und Apps unter ihren Pfaden auf der Box, mit Eigentümern, Rechten, ACLs und Änderungszeiten. Datasets unterhalb der Ordner, etwa der Ordner eines [Server-Backups](/de/docs/admin/backup-servers/) in einem freigegebenen Ordner, werden mitgesichert; ist eins davon nicht eingehängt, obwohl es das sein sollte, zum Beispiel weil es gesperrt ist, schlägt der Lauf fehl, statt einen leeren Ordner zu sichern ([`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable)). Die Snapshots gibt es nur, solange der Lauf dauert; danach werden sie gelöscht. Jeder Lauf sichert als neue Version in das Repository des Backups; restic speichert nur, was sich seit der letzten geändert hat.
 
 Läufe und Prüfungen sind Aufgaben der Box: Sie zeigen ihren Fortschritt in den Details des Backups, unter [Aktivität](/de/docs/admin/backup-activity/) und in der Aufgabenliste der Box, laufen pro Backup einzeln und lassen sich mit **Abbrechen** abbrechen. **Jetzt sichern** und **Jetzt prüfen** starten sofort einen. Eine Zeit, die die Box verpasst hat, weil sie aus war, wird nicht nachgeholt; die Warnung „überfällig“ deckt das ab.
 
@@ -141,7 +157,7 @@ Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lä
 - **Wiederherstellungstest**: wann das Backup zum Test wiederhergestellt wird und höchstens wie viel davon jedes Mal (siehe oben).
 - **Upload-Grenze in KiB/s** und **Download-Grenze in KiB/s**: begrenzen die Bandbreite, die restic zum Ziel nutzt; 0 für keine Grenze.
 - **Als überfällig melden nach Stunden**: wie lange das Backup ohne erfolgreichen Lauf bleiben darf, bevor es gemeldet wird. Leer heißt das Dreifache der Zeit zwischen zwei geplanten Läufen, mindestens zwei Tage.
-- **Ausnahmen**: ein restic-Muster pro Zeile, zum Beispiel `*.tmp` oder `**/cache`, bis zu 100.
+- **Ausnahmen**: ein restic-Muster pro Zeile, zum Beispiel `*.tmp` oder `**/cache`, bis zu 100. Sie gelten für die Ordner, nicht für die Apps.
 
 restic hält einen Cache des Index des Repositorys auf dem Pool des ersten Ordners des Backups, im Dataset `<pool>/pithyx/backup-cache`, damit nichts davon auf der Systemplatte landet.
 
@@ -162,4 +178,4 @@ Diese meldet die Box ihren Administratoren, auf dem Desktop und über die Kanäl
 
 ## Wiederherstellen
 
-Dateien und Ordner kommen aus jeder Version unter [Wiederherstellen](/de/docs/admin/backup-restore/) zurück; dort steht auch, wie restic allein ein Repository öffnet, wenn die Box weg ist.
+Dateien, Ordner und Apps kommen aus jeder Version unter [Wiederherstellen](/de/docs/admin/backup-restore/) zurück; dort steht auch, wie restic allein ein Repository öffnet, wenn die Box weg ist.

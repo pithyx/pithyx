@@ -49,6 +49,26 @@ public sealed class BackupJobRulesTests
         Assert.Equal(field, error.Parameters["field"]);
     }
 
+    [Fact]
+    public void AppsMayStandInForFoldersInAVersionedBackupOnly()
+    {
+        var apps = Valid with { Sources = [], Apps = ["com.example.chat", "com.example.chat"] };
+
+        Assert.Equal(["com.example.chat"], BackupJobRules.Check(apps).Apps!);
+        AssertField("sources", () => BackupJobRules.Check(apps with { Apps = [] }));
+        AssertField("apps", () => BackupJobRules.Check(apps with { Apps = ["../etc"] }));
+        AssertField("apps", () => BackupJobRules.CheckMirror(new BackupJobSettings("M", [new(1, "")], "0 2 * * *", true, new BackupRetention(0, 0, 0, 0, 0, 0), [], Apps: ["com.example.chat"])));
+        AssertField("apps", () => BackupJobRules.CheckPull(new BackupJobSettings("P", [], "0 2 * * *", true, BackupRetention.Default, [], Apps: ["com.example.chat"])));
+    }
+
+    [Fact]
+    public void ExcludesNextToAppsHoldOnlyForTheFolders()
+    {
+        Assert.Equal(
+            ["/tank/a\\[1]/**/*.log", "/tank/b/**/*.log", "/tank/a\\[1]/**/cache/x", "/tank/b/**/cache/x"],
+            BackupJobRules.FolderExcludes(["*.log", "**/cache/x"], ["/tank/a[1]", "/tank/b"]));
+    }
+
     [Theory]
     [InlineData("pithyx", "pithyx")]
     [InlineData("/nas/media/", "nas/media")]

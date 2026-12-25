@@ -47,6 +47,19 @@ public sealed class BackupRestorePathsTests
     }
 
     [Fact]
+    public void AnAppKeepsItsNameWhateverItsPoolIsCalledNow()
+    {
+        BackupShareRoot[] roots = [.. Roots, new(0, "Apps/com.example.chat", "/tank/.pithyx/apps/com.example.chat", "com.example.chat")];
+
+        Assert.Equal("Apps/com.example.chat/volumes/db", BackupRestorePaths.Name("/tank/.pithyx/apps/com.example.chat/volumes/db", roots));
+        Assert.Equal("Apps/com.example.chat", BackupRestorePaths.Name("/old/.pithyx/apps/com.example.chat", roots));
+        Assert.Equal(("com.example.chat", ""), BackupRestorePaths.App("/old/.pithyx/apps/com.example.chat"));
+        Assert.Equal(("com.example.chat", "volumes/db"), BackupRestorePaths.App("/old/.pithyx/apps/com.example.chat/volumes/db"));
+        Assert.Null(BackupRestorePaths.App("/old/.pithyx/apps"));
+        Assert.Null(BackupRestorePaths.App("/tank/shares/media/com.example.chat"));
+    }
+
+    [Fact]
     public void NamesAreCleanedAndTheLastPartIsTheBasename()
     {
         Assert.Equal("Media/a", BackupRestorePaths.Clean("/Media/a/"));

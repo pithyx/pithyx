@@ -37,9 +37,13 @@ public sealed class AppStorage(ICommandRunner commands, PoolInventory pools, Sys
     }
 
     /// <summary>Why <paramref name="pool"/> cannot take app data now, or null when it can.</summary>
-    public string? Unavailable(PoolList current, string pool)
+    public string? Unavailable(PoolList current, string pool) => Unavailable(current, options, pool);
+
+    /// <summary>Why <paramref name="pool"/> cannot take app data in <paramref name="current"/>, or null when it can.</summary>
+    public static string? Unavailable(PoolList current, AppStorageOptions options, string pool)
     {
         ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(options);
         var found = current.Pools.FirstOrDefault(candidate => candidate.Name == pool);
         if (found is null)
         {
@@ -82,6 +86,16 @@ public sealed class AppStorage(ICommandRunner commands, PoolInventory pools, Sys
         return dataset is { Mounted: true, MountPoint: { } mountPoint } ? mountPoint : null;
     }
 
+    /// <summary>Whether the app has a dataset in <paramref name="current"/>, mounted or not.</summary>
+    public static bool Exists(PoolList current, AppStorageOptions options, string pool, string appId)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(options);
+        return options.UseZfs
+            ? current.Datasets.Any(candidate => candidate.Name == ZfsPlans.AppDataset(pool, appId))
+            : Directory.Exists(FolderOf(options, pool, appId));
+    }
+
     /// <summary>Creates the app's dataset unless it exists (an uninstall that kept the data leaves it), and its folders.</summary>
     public async Task<string> EnsureAsync(string pool, string appId, CancellationToken cancellationToken)
     {
@@ -89,7 +103,7 @@ public sealed class AppStorage(ICommandRunner commands, PoolInventory pools, Sys
         string root;
         if (options.UseZfs)
         {
-            if (!pools.Current.Datasets.Any(candidate => candidate.Name == ZfsPlans.AppDataset(pool, appId)))
+            if (!Exists(pools.Current, options, pool, appId))
             {
                 await RunAsync(ZfsPlans.CreateAppDataset(pool, appId), cancellationToken);
                 await state.RefreshPoolsAsync(cancellationToken);

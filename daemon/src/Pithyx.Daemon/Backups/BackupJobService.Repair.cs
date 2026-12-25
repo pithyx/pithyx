@@ -38,7 +38,7 @@ public sealed partial class BackupJobService
             Require(row, location, await restic.RepairPacksAsync(location, found.BrokenPacks, folder.Path, context.Cancellation));
         }
         // A backup of another box has no originals here: only what is intact stays.
-        var (state, error) = Settings(row).Sources.Count == 0 ? (BackupRunState.Succeeded, null) : await BackupAsync(row, report, context, repairing: true);
+        var (state, error) = Settings(row).IsEmpty ? (BackupRunState.Succeeded, null) : await BackupAsync(row, report, context, repairing: true);
         if (state == BackupRunState.Failed)
         {
             return (state, error);

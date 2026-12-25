@@ -20,7 +20,9 @@ import {
   type BackupJob,
   type BackupTarget,
 } from '../sdk/backups';
+import { manifestText } from '../installed';
 import { describeProblem } from '../storage/shared';
+import { AppPicker } from './AppPicker';
 import { freeName, targetNameOf } from './guide';
 import {
   closeOn,
@@ -35,7 +37,7 @@ import type { Schedule } from './schedule';
 import { ServerPassword, useReplaceTarget, useScan } from './TargetDialogs';
 import styles from './Backup.module.css';
 
-const STEPS = ['where', 'what', 'when'] as const;
+const STEPS = ['where', 'what', 'apps', 'when'] as const;
 /** The steps to open a backup that is there already. */
 const OPEN_STEPS = ['where', 'which'] as const;
 type Step = (typeof STEPS)[number] | (typeof OPEN_STEPS)[number];
@@ -100,7 +102,7 @@ function ChoiceCard({
 }
 
 /**
- * A new box backup in three questions (#440, D427): where to, what and when. A new place is set up with the user's
+ * A new box backup in a few questions (#440, D427): where to, which folders, which apps (#468, D436) and when. A new place is set up with the user's
  * password there (D426); everything else has a default. **More settings** goes on in the full dialog with what was
  * answered so far. With `openExisting` it opens a backup that is there already, of another box or of this one before it was
  * installed again (D434): where it is, then which one of those the box finds there, with its key.
@@ -123,7 +125,7 @@ export function GuideDialog({
   onCreated: (job: BackupJob, key: string | null) => void;
   onMore: (draft: Partial<Draft>) => void;
 }) {
-  const { t } = useTranslation('backup');
+  const { t, i18n } = useTranslation('backup');
   const locale = useFormatLocale();
   const queryClient = useQueryClient();
   const placeName = useId();
@@ -134,12 +136,12 @@ export function GuideDialog({
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [folders, setFolders] = useState<ReadonlySet<number>>(new Set());
+  const [apps, setApps] = useState<string[]>([]);
   const [preset, setPreset] = useState<Preset>('daily');
   const [other, setOther] = useState<Schedule>(NEW_SCHEDULE);
   const [name, setName] = useState<string | null>(null);
   const [repository, setRepository] = useState<string | null>(null);
   const [key, setKey] = useState('');
-  const steps = openExisting ? OPEN_STEPS : STEPS;
   const afterPlace: Step = openExisting ? 'which' : 'what';
 
   // The server that answered, whose fingerprint waits to be confirmed.
@@ -196,12 +198,25 @@ export function GuideDialog({
     queryFn: () => backupsCall(app, 'internal.admin.backups.sources', {}),
   });
   const list = sources.data?.sources ?? [];
+  const appOptions = sources.data?.apps ?? [];
+  // Without an installed app there is nothing to ask.
+  const steps: readonly Step[] = openExisting
+    ? OPEN_STEPS
+    : STEPS.filter((entry) => entry !== 'apps' || appOptions.length > 0);
   const picked = list.filter((source) => folders.has(source.shareId));
-  const bytes = picked.reduce((total, source) => total + (source.sizeBytes ?? 0), 0);
+  const pickedApps = appOptions.filter((option) => apps.includes(option.id));
+  const appNames = pickedApps.map(
+    (option) => manifestText(option.name, i18n.language) || option.id,
+  );
+  const sizeOf = (entries: readonly { sizeBytes?: number | null }[]) =>
+    entries.reduce((total, entry) => total + (entry.sizeBytes ?? 0), 0);
+  const bytes = sizeOf(picked);
   const target = targets.find((entry) => entry.id === targetId) ?? connect.data;
   const schedule = preset === 'other' ? other : PRESET_SCHEDULES[preset];
   const suggested = freeName(
-    picked.length === 1 ? (picked[0]?.name.split('/').at(-1) ?? '') : t('guide.name'),
+    picked.length + pickedApps.length === 1
+      ? (picked[0]?.name.split('/').at(-1) ?? appNames[0] ?? '')
+      : t('guide.name'),
     jobs.map((job) => job.settings.name),
   );
   const jobName = name ?? suggested;
@@ -210,6 +225,7 @@ export function GuideDialog({
     repository: repositoryFor(jobName) || 'backup',
     targetId: target?.id ?? null,
     sources: picked.map(({ shareId }) => ({ shareId, path: '' })),
+    apps: pickedApps.map(({ id }) => id),
     schedule,
   };
   const settings = settingsOf({ ...draftOf(undefined, targets), ...answers });
@@ -263,6 +279,7 @@ export function GuideDialog({
           ),
           // Without folders and switched off: it is only there to restore from.
           sources: [],
+          apps: [],
           schedule: '0 2 * * *',
           enabled: false,
           retention: { last: 0, hourly: 0, daily: 0, weekly: 0, monthly: 0, yearly: 0 },
@@ -292,7 +309,7 @@ export function GuideDialog({
     if (step === 'where') {
       setPort(null);
     } else {
-      setStep(step === 'when' ? 'what' : 'where');
+      setStep(steps[steps.indexOf(step) - 1] ?? 'where');
     }
   };
 
@@ -317,12 +334,15 @@ export function GuideDialog({
       >
         {t('guide.create')}
       </Button>
-    ) : step === 'what' ? (
+    ) : step === 'what' || step === 'apps' ? (
       <Button
         variant="primary"
-        isDisabled={picked.length === 0}
+        // Only apps is fine too, so the folders may stay empty while the apps are still to come.
+        isDisabled={
+          picked.length + pickedApps.length === 0 && !(step === 'what' && steps.includes('apps'))
+        }
         onPress={() => {
-          setStep('when');
+          setStep(steps[steps.indexOf(step) + 1] ?? 'when');
         }}
       >
         {t('form.next')}
@@ -390,11 +410,7 @@ export function GuideDialog({
             <li
               key={entry}
               data-state={
-                entry === step
-                  ? 'current'
-                  : index < (steps as readonly Step[]).indexOf(step)
-                    ? 'done'
-                    : undefined
+                entry === step ? 'current' : index < steps.indexOf(step) ? 'done' : undefined
               }
               aria-current={entry === step ? 'step' : undefined}
             >
@@ -613,6 +629,18 @@ export function GuideDialog({
           </>
         )}
 
+        {step === 'apps' && (
+          <>
+            <AppPicker options={appOptions} picked={apps} onChange={setApps} />
+            <p className={styles.muted} role="status">
+              {t('apps.picked', {
+                count: pickedApps.length,
+                size: formatBytes(sizeOf(pickedApps), locale),
+              })}
+            </p>
+          </>
+        )}
+
         {step === 'when' && (
           <>
             <RadioGroup
@@ -640,10 +668,22 @@ export function GuideDialog({
             <dl className={styles.guideSummary}>
               <dt>{t('guide.where.step')}</dt>
               <dd>{target?.name}</dd>
-              <dt>{t('guide.what.step')}</dt>
-              <dd>
-                {picked.map((source) => source.name).join(', ')} ({formatBytes(bytes, locale)})
-              </dd>
+              {picked.length > 0 && (
+                <>
+                  <dt>{t('guide.what.step')}</dt>
+                  <dd>
+                    {picked.map((source) => source.name).join(', ')} ({formatBytes(bytes, locale)})
+                  </dd>
+                </>
+              )}
+              {pickedApps.length > 0 && (
+                <>
+                  <dt>{t('guide.apps.step')}</dt>
+                  <dd>
+                    {appNames.join(', ')} ({formatBytes(sizeOf(pickedApps), locale)})
+                  </dd>
+                </>
+              )}
               <dt>{t('guide.versions')}</dt>
               <dd>{t('guide.versionsValue')}</dd>
             </dl>

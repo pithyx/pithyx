@@ -149,6 +149,7 @@ public sealed record AppList(IReadOnlyList<AppSummary> Apps);
 /// <param name="UpdatedAt">The last install or update (UTC).</param>
 /// <param name="Busy">An install, update or removal runs.</param>
 /// <param name="Available">Its data is reachable: the app pool is imported, unlocked and mounted.</param>
+/// <param name="FilesMissing">Its pool is there but has no files of the app, as on a new pool after a restored configuration; installing it again brings it back.</param>
 /// <param name="LogLevel">Whether its debug log entries reach the daemon.</param>
 /// <param name="Storage">The folders mapped to the storage requests of its manifest; a request without one is not mapped.</param>
 /// <param name="Catalog">The catalog it was installed or last updated from; null for a sideload.</param>
@@ -169,6 +170,7 @@ public sealed record AppDetails(
     DateTimeOffset UpdatedAt,
     bool Busy,
     bool Available,
+    bool FilesMissing,
     AppLogLevel LogLevel,
     IReadOnlyList<AppStorageMapping> Storage,
     string? Catalog,

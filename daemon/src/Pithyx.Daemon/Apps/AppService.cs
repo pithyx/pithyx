@@ -109,9 +109,12 @@ public sealed partial class AppService(
         }
         // Read under the app's lock, so a removal or install that finished meanwhile is seen.
         InstalledApp? installed;
+        bool lost;
         try
         {
             installed = registry.Find(appId);
+            // An app whose files are gone is put back like a new one: there is no version to return to.
+            lost = registry.FilesMissing(appId);
             package = packages.Take(userId, packageId);
         }
         catch
@@ -139,7 +142,7 @@ public sealed partial class AppService(
                             await backends.StopAsync(appId, pool, context.Cancellation);
                             backendStates.SetStatus(appId, Proxy.AppBackends.Updating);
                         }
-                        await AppVersions.InstallAsync(storage, pool, appId, package.Package, package.Version, update: installed is not null,
+                        await AppVersions.InstallAsync(storage, pool, appId, package.Package, package.Version, update: installed is not null && !lost,
                             async (snapshot, token) =>
                             {
                                 var next = await NextBackendAsync(package, installed, grantElevated, token);
@@ -151,7 +154,7 @@ public sealed partial class AppService(
                                     {
                                         await backends.StartAsync(pool, next, context.Report, token);
                                     }
-                                    granted = await CommitAsync(package, pool, access, installed, snapshot, grantElevated, caller?.Identity?.Name, token);
+                                    granted = await CommitAsync(package, pool, access, installed, lost, snapshot, grantElevated, caller?.Identity?.Name, token);
                                 }
                                 catch
                                 {
@@ -890,7 +893,7 @@ public sealed partial class AppService(
     /// <summary>The registry change of an install or update, in one transaction: the last step of <see cref="AppVersions"/>.</summary>
     /// <returns>The elevated rights it granted newly.</returns>
     private async Task<IReadOnlyList<string>> CommitAsync(
-        CheckedPackage package, string pool, AppAccess access, InstalledApp? installed, string? snapshot, bool grantElevated, string? by, CancellationToken cancellationToken)
+        CheckedPackage package, string pool, AppAccess access, InstalledApp? installed, bool lost, string? snapshot, bool grantElevated, string? by, CancellationToken cancellationToken)
     {
         var appId = package.AppId;
         var now = SessionService.Format(time.GetUtcNow());
@@ -932,7 +935,7 @@ public sealed partial class AppService(
         {
             var oldIcon = await connection.ExecuteScalarAsync<byte[]>("SELECT icon FROM apps WHERE id = @appId", new { appId }, transaction);
             // The version that ran until now, for "back to version x" with the snapshot (D329).
-            var previous = JsonSerializer.Serialize(
+            var previous = lost ? null : JsonSerializer.Serialize(
                 new AppPrevious(installed.Version, installed.Manifest, Convert.ToBase64String(oldIcon ?? []), installed.Sha256, installed.Source, installed.CatalogId, snapshot, time.GetUtcNow()),
                 AppRegistry.PreviousJson);
             await connection.ExecuteAsync(

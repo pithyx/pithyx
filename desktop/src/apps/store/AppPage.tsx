@@ -92,7 +92,7 @@ export function AppPage({
 }) {
   const { t, i18n } = useTranslation('store');
   const locale = useFormatLocale();
-  const [updating, setUpdating] = useState<'file' | 'catalog' | null>(null);
+  const [updating, setUpdating] = useState<'file' | 'catalog' | 'again' | null>(null);
   // The version is kept while the dialog is open: the rollback clears it on the app before the dialog closes.
   const [rollingBack, setRollingBack] = useState<string | null>(null);
   const facts = manifestFacts(details.manifest);
@@ -106,6 +106,9 @@ export function AppPage({
     details.source === 'catalog' ? details.catalog : null,
     appId,
   );
+  // The version that puts an app back whose files are gone: the one its catalog offers now.
+  const again =
+    details.filesMissing && catalog.data?.app.incompatible === null ? catalog.data.app : undefined;
   const enabled = useAppChange(
     appId,
     (value: boolean) => storeCall(app, 'internal.admin.apps.setEnabled', { appId, enabled: value }),
@@ -174,7 +177,19 @@ export function AppPage({
               <IconExternalLink size={16} stroke={1.75} aria-hidden />
               {t('detail.open')}
             </Button>
-            {update !== undefined && (
+            {again !== undefined && (
+              <Button
+                variant="primary"
+                isDisabled={details.busy}
+                onPress={() => {
+                  setUpdating('again');
+                }}
+              >
+                <IconDownload size={16} stroke={1.75} aria-hidden />
+                {t('detail.installAgain')}
+              </Button>
+            )}
+            {update !== undefined && again === undefined && (
               <Button
                 variant="primary"
                 isDisabled={details.busy}
@@ -195,7 +210,7 @@ export function AppPage({
               <IconUpload size={16} stroke={1.75} aria-hidden />
               {t('detail.update')}
             </Button>
-            {details.previousVersion !== null && (
+            {details.previousVersion !== null && !details.filesMissing && (
               <Button
                 isDisabled={details.busy}
                 onPress={() => {
@@ -219,7 +234,11 @@ export function AppPage({
           </div>
         </header>
         {description !== null && description !== '' && <p>{description}</p>}
-        {!details.available && <p className={styles.warning}>{t('detail.unavailable')}</p>}
+        {!details.available && (
+          <p className={styles.warning}>
+            {details.filesMissing ? t('detail.filesMissing') : t('detail.unavailable')}
+          </p>
+        )}
         {catalog.data !== undefined && catalog.data.screenshots.length > 0 ? (
           <CatalogScreenshots details={catalog.data} name={name} />
         ) : (
@@ -380,6 +399,21 @@ export function AppPage({
         <InstallDialog
           app={app}
           updating={name}
+          onClose={() => {
+            setUpdating(null);
+          }}
+        />
+      )}
+      {updating === 'again' && again !== undefined && (
+        <InstallDialog
+          app={app}
+          updating={name}
+          catalog={{
+            catalog: again.catalog,
+            appId,
+            version: again.version,
+            verified: again.kind !== 'custom',
+          }}
           onClose={() => {
             setUpdating(null);
           }}

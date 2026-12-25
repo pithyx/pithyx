@@ -44,6 +44,7 @@
     "disabled": "Disabled",
     "busy": "In progress",
     "unavailable": "Pool not available",
+    "filesMissing": "Files gone",
     "unverified": "Unverified",
     "toolbar": "Installed apps"
   },
@@ -59,6 +60,8 @@
       "catalog": "Installed from a catalog",
       "fromCatalog": "Installed from the catalog {catalog}"
     },
+    "installAgain": "Install again",
+    "filesMissing": "The app's files are not on its pool, for example because the pool was made anew. Install the app again, from the catalog or from its file; then a box backup can put its data back.",
     "unavailable": "The pool with the app's data is not available. Nobody can open the app until it is back.",
     "facts": {
       "title": "Details",
