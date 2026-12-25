@@ -318,7 +318,7 @@ public static partial class ResticOutput
     /// <summary>
     /// Whether restic's message says that data on the target is damaged or gone, as against a target that did not answer.
     /// </summary>
-    public static bool IsDamage(string message) => Damage().IsMatch(message);
+    public static bool IsDamage(string message) => Damage().IsMatch(message) || Crash().IsMatch(message);
 
     /// <summary>The start of the id of a version whose file on the target cannot be read, from restic's message; null without one.</summary>
     public static string? DamagedSnapshot(string message) =>
@@ -326,6 +326,10 @@ public static partial class ResticOutput
 
     [GeneratedRegex(@"invalid data returned|file is too short|returned invalid hash|does not match|ciphertext verification failed|is damaged|unexpected pack id|unexpected file size|not found in (index|repository)|: does not exist|no such file or directory|file does not exist|contains \d+ errors|repository contains (errors|damaged)")]
     private static partial Regex Damage();
+
+    // restic 0.18 crashes when it lists a version with a folder it cannot read.
+    [GeneratedRegex(@"panic: runtime error[\s\S]*restic/internal/walker")]
+    private static partial Regex Crash();
 
     [GeneratedRegex(@"LoadRaw\(<snapshot/(?<id>[0-9a-f]{8,64})>\)")]
     private static partial Regex UnreadableSnapshot();

@@ -147,7 +147,8 @@ public sealed partial class BackupSsh(ICommandRunner commands)
         var local = Path.Combine(folder.Path, "files");
         Directory.CreateDirectory(Path.Combine(local, "keys"));
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (await BatchAsync(folder, endpoint, $"get \"{repository}/config\" \"{local}/config\"\nget \"{repository}/keys/*\" \"{local}/keys/\"\n", cancellationToken) is not { ExitCode: 0 })
+        // The pattern stays outside the quotes: sftp takes one inside them by its letter.
+        if (await BatchAsync(folder, endpoint, $"get \"{repository}/config\" \"{local}/config\"\nget \"{repository}/keys\"/* \"{local}/keys/\"\n", cancellationToken) is not { ExitCode: 0 })
         {
             return files;
         }

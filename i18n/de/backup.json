@@ -743,7 +743,7 @@
       "box": {
         "title": "Zweite Pithyx-Box",
         "text": "Bei Freunden oder in einem anderen Raum",
-        "hint": "Der Benutzer dort braucht das Recht, sich über SSH mit einer Shell anzumelden, und in den Dateidiensten der anderen Box müssen SSH-Anmeldungen an sein."
+        "hint": "Leg auf der anderen Box einen Benutzer für die Backups an, erlaube ihm SFTP und schalte SFTP unter Einstellungen > Dateidienste ein. Die Backups landen im Home-Ordner dieses Benutzers."
       },
       "server": {
         "title": "Eigener Server",

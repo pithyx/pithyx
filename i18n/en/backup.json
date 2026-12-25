@@ -743,7 +743,7 @@
       "box": {
         "title": "Second Pithyx box",
         "text": "At a friend's or in another room",
-        "hint": "The user there needs the right to sign in over SSH with a shell, and SSH logins have to be on in that box's file services."
+        "hint": "On that box, make a user for the backups and allow SFTP for it, and switch SFTP on under Settings > File services. The backups land in that user's home folder."
       },
       "server": {
         "title": "Your own server",

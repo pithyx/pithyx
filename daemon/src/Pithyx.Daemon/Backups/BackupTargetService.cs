@@ -75,8 +75,12 @@ public sealed partial class BackupTargetService(
         var (privateKey, publicKey) = await ssh.KeygenAsync($"pithyx-backup@{Environment.MachineName}", cancellationToken);
         if (password is not null)
         {
-            await ssh.AuthorizeAsync(
+            var home = await ssh.AuthorizeAsync(
                 new SshEndpoint(target.Host, target.Port, target.User, target.HostKey.Key, privateKey), password, KeyLine(target.Purpose, target.Path, publicKey), cancellationToken);
+            if (home.Length > 0 && !target.Path.StartsWith('/') && !(target.Path + "/").StartsWith(home, StringComparison.Ordinal))
+            {
+                target = target with { Path = (home + target.Path).TrimEnd('/') };
+            }
         }
         var now = SessionService.Format(time.GetUtcNow());
         long id;

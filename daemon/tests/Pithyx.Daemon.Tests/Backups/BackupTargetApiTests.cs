@@ -30,6 +30,9 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
     private string? _authorizedKeys;
     private readonly List<string> _passwords = [];
 
+    /// <summary>The server is a Pithyx box: over SFTP the top takes no files, the user's own are below home.</summary>
+    private bool _pithyx;
+
     public async ValueTask InitializeAsync()
     {
         _commands.Handler = Answer;
@@ -156,6 +159,18 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OnAnotherPithyxBoxTheKeyAndTheBackupsGoIntoTheUsersHome()
+    {
+        _pithyx = true;
+
+        var target = await CreateAsync("Second box", password: Password);
+        var below = await CreateAsync("Below", path: "copies", password: Password);
+
+        Assert.Equal(target.GetProperty("publicKey").GetString() + "\n" + below.GetProperty("publicKey").GetString() + "\n", _authorizedKeys);
+        Assert.Equal(("home", "home/copies"), (target.GetProperty("path").GetString(), below.GetProperty("path").GetString()));
+    }
+
+    [Fact]
     public async Task AServersKeyMayOnlyReadAndAWrongPasswordSavesNothing()
     {
         _signIn = new CommandResult(255, "", "u1@pithyx-target: Permission denied (publickey,password).\nConnection closed\n", TimeSpan.Zero);
@@ -271,6 +286,10 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
         foreach (var line in request.StandardInput!.Split('\n'))
         {
             var parts = line.Split('"');
+            if (_pithyx && line.StartsWith("put", StringComparison.Ordinal) && !parts[3].StartsWith("home/", StringComparison.Ordinal))
+            {
+                return new CommandResult(1, "sftp> " + line + "\n", "dest open \"/.ssh/authorized_keys\": No such file or directory\n", TimeSpan.Zero);
+            }
             if (line.StartsWith("-get", StringComparison.Ordinal))
             {
                 if (_authorizedKeys is null)

@@ -4,7 +4,10 @@ Match Group pithyx-sftp
     ChrootDirectory /run/pithyx/sftp/%u
     ForceCommand internal-sftp -u 0007
     PasswordAuthentication yes
-    PubkeyAuthentication no
+    PubkeyAuthentication yes
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand /usr/bin/setpriv --reuid=%U --regid=65534 --clear-groups --no-new-privs /usr/bin/head --quiet --bytes=1M -- %h/.ssh/authorized_keys
+    AuthorizedKeysCommandUser root
     AllowTcpForwarding no
     AllowAgentForwarding no
     AllowStreamLocalForwarding no
@@ -15,6 +18,9 @@ Match Group pithyx-sftp
 Match Group pithyx-ssh
     PasswordAuthentication yes
     PubkeyAuthentication yes
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand /usr/bin/setpriv --reuid=%U --regid=65534 --clear-groups --no-new-privs /usr/bin/head --quiet --bytes=1M -- %h/.ssh/authorized_keys
+    AuthorizedKeysCommandUser root
     AllowTcpForwarding no
     AllowAgentForwarding no
     AllowStreamLocalForwarding no

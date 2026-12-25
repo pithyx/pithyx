@@ -22,6 +22,15 @@ Without a password, for a server that takes none, leave the field empty: the las
 
 The box stores no password for a target: after the setup it signs in only with the target's key. Each target has a key of its own, so removing one line from a server's `authorized_keys` locks out exactly one target.
 
+## A second Pithyx box
+
+Another Pithyx box, at a friend's or in another room, is a target as well. On that box:
+
+1. Under Settings > **Users and groups** add a user for the backups and give it the right for SFTP. The user needs no other rights.
+2. Under Settings > **File services** switch on **Offer shared folders over SFTP**.
+
+Then add the target on this box with that user and its password. The box finds the user's home folder by itself and puts the backups there; a quota on that home limits how much room they may take. If the two boxes are not in the same network, the SSH port of the other one has to be reachable, for example over a VPN. A [mirror](/docs/admin/backup-mirrors/) needs more: a user who may sign in over SSH with a shell.
+
 ## Testing the connection
 
 **Test connection** signs in with the target's key, creates the folder if it is missing, writes a test file and removes it. The card shows the outcome as **Connected**, **Connection failed** or **Not tested**, with the time of the last test. A failed test names the reason:

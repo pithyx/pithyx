@@ -12,7 +12,10 @@ public sealed partial class BackupSsh
 {
     public const int MaxPasswordLength = 1024;
 
-    private const string KeysFile = ".ssh/authorized_keys";
+    private const string KeysFolder = ".ssh";
+
+    /// <summary>Where a user of another Pithyx box finds their home over SFTP; the top of what they see takes no files.</summary>
+    public const string PithyxHome = "home/";
 
     /// <summary>An authorized_keys file is a few lines; a larger one is none.</summary>
     private const long MaxKeysFile = 1024 * 1024;
@@ -20,17 +23,42 @@ public sealed partial class BackupSsh
     /// <summary>
     /// Adds <paramref name="line"/> to the user's authorized_keys over SFTP, which every kind of target offers, unless
     /// the file has it. The file is only ever appended to, so a connection that breaks cannot take other keys away.
-    /// Throws a connection error, <see cref="ErrorCodes.BackupTargetPasswordRefused"/> or
+    /// On another Pithyx box the file is in <see cref="PithyxHome"/>, D433. Returns the folder the user's files go below:
+    /// empty, or that one. Throws a connection error, <see cref="ErrorCodes.BackupTargetPasswordRefused"/> or
     /// <see cref="ErrorCodes.BackupTargetNotWritable"/>.
     /// </summary>
-    public async Task AuthorizeAsync(SshEndpoint endpoint, string password, string line, CancellationToken cancellationToken)
+    public async Task<string> AuthorizeAsync(SshEndpoint endpoint, string password, string line, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentException.ThrowIfNullOrEmpty(password);
         ArgumentException.ThrowIfNullOrEmpty(line);
+        try
+        {
+            await AddKeyAsync(endpoint, password, line, "", cancellationToken);
+            return "";
+        }
+        catch (PithyxException error) when (error.Code == ErrorCodes.BackupTargetNotWritable)
+        {
+            try
+            {
+                await AddKeyAsync(endpoint, password, line, PithyxHome, cancellationToken);
+                return PithyxHome;
+            }
+            catch (PithyxException)
+            {
+                // No Pithyx box: what the user's own folder said counts.
+                throw error;
+            }
+        }
+    }
+
+    private async Task AddKeyAsync(SshEndpoint endpoint, string password, string line, string home, CancellationToken cancellationToken)
+    {
+        var keysFolder = home + KeysFolder;
+        var keysFile = keysFolder + "/authorized_keys";
         using var folder = new KeyFolder();
         var held = Path.Combine(folder.Path, "held");
-        var read = await SftpWithPasswordAsync(folder, endpoint, password, $"-mkdir \".ssh\"\n-chmod 700 \".ssh\"\n-get \"{KeysFile}\" \"{held}\"\n", cancellationToken);
+        var read = await SftpWithPasswordAsync(folder, endpoint, password, $"-mkdir \"{keysFolder}\"\n-chmod 700 \"{keysFolder}\"\n-get \"{keysFile}\" \"{held}\"\n", cancellationToken);
         var exists = File.Exists(held);
         if (!exists && !read.StandardError.Contains("not found", StringComparison.Ordinal) && !read.StandardError.Contains("No such file", StringComparison.Ordinal))
         {
@@ -54,7 +82,7 @@ public sealed partial class BackupSsh
             folder.Write("held", line + "\n");
         }
         // -a goes on where the server's file ends: only the new line is sent.
-        await SftpWithPasswordAsync(folder, endpoint, password, exists ? $"put -a \"{held}\" \"{KeysFile}\"\n" : $"put \"{held}\" \"{KeysFile}\"\n-chmod 600 \"{KeysFile}\"\n", cancellationToken);
+        await SftpWithPasswordAsync(folder, endpoint, password, exists ? $"put -a \"{held}\" \"{keysFile}\"\n" : $"put \"{held}\" \"{keysFile}\"\n-chmod 600 \"{keysFile}\"\n", cancellationToken);
     }
 
     private async Task<CommandResult> SftpWithPasswordAsync(KeyFolder folder, SshEndpoint endpoint, string password, string script, CancellationToken cancellationToken)

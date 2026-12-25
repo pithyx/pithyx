@@ -48,7 +48,18 @@ public sealed partial class BackupJobService
         var folder = Path.Combine(root, "files");
         // The box's cache would hide damage on the target. A new one still spares fetching every folder alone.
         var location = await LocationAsync(row, Path.Combine(root, "cache"), context.Cancellation);
-        var newest = (await restic.SnapshotsAsync(location, context.Cancellation)).MaxBy(snapshot => snapshot.Time)
+        var listing = await restic.ListVersionsAsync(location, context.Cancellation);
+        if (ResticOutput.DamagedSnapshot(listing.StandardError) is { } unreadable)
+        {
+            // restic only leaves such a version out of the list; the newest one may be the damaged one.
+            LogVersionUnreadable(row.Id, unreadable);
+            throw new PithyxException(ErrorCodes.BackupRepositoryDamaged);
+        }
+        if (ResticOutput.Failure(listing.ExitCode, listing.StandardError, location.RemotePath) is { } failure)
+        {
+            throw failure;
+        }
+        var newest = (ResticVersions.Snapshots(listing.StandardOutput) ?? []).MaxBy(snapshot => snapshot.Time)
             ?? throw new PithyxException(ErrorCodes.BackupVersionNotFound, new Dictionary<string, object?> { ["id"] = 0 });
         report.Snapshot = newest.Id;
         report.Compared = 0;
@@ -412,6 +423,9 @@ public sealed partial class BackupJobService
         await using var connection = await connections.OpenAsync(CancellationToken.None);
         await connection.ExecuteAsync("UPDATE backup_jobs SET damage = NULL WHERE id = @id", new { id });
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Restore test of backup job {JobId}: the file of version {Snapshot} cannot be read")]
+    private partial void LogVersionUnreadable(long jobId, string snapshot);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Restore test of backup job {JobId}, version {Snapshot}: {Files} files came back, {Compared} the same as the originals")]
     private partial void LogTestPassed(long jobId, string snapshot, long files, long compared);

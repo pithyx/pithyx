@@ -42,6 +42,7 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 ### Fixed
 
+- **Backup** to a second Pithyx box works with a user who may only use SFTP: Pithyx users can now sign in with a key over SFTP and SSH, which sshd refused because of the rights of home folders, and the box finds the user's home folder there (D433, #462).
 - **Restore** never puts a file with damaged data in the place of a good one: it goes beside it with **(damaged)** in its name, and the error names the files (D431, #457).
 - **Backup**: the integrity check no longer reads the box's own copy of the repository's index and folders, which hid that they were damaged on the target; a damaged backup warns on every run until it is repaired (D431, #458).
 - **Backup**: a scheduled check that meets a running backup waits for it instead of being skipped until the next time (D432).
