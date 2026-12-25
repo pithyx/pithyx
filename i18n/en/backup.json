@@ -156,7 +156,8 @@
     "check": "Integrity check",
     "open": "Open",
     "restore": "Restore",
-    "testLeftOut": "{count, plural, one {# file is} other {# files are}} larger than the limit of a test and {count, plural, one {was} other {were}} left out."
+    "testLeftOut": "{count, plural, one {# file is} other {# files are}} larger than the limit of a test and {count, plural, one {was} other {were}} left out.",
+    "openedOnly": "Opened to restore from it"
   },
   "runs": {
     "title": "Recent runs",
@@ -588,7 +589,8 @@
     },
     "serverUser": "User on {name}",
     "serverUserHint": "A user who may write there. The box itself can only read on the server.",
-    "serverPasswordHint": "Only for this restore. The box does not store it."
+    "serverPasswordHint": "Only for this restore. The box does not store it.",
+    "openExisting": "Open an existing backup"
   },
   "pulls": {
     "title": "Server backups",
@@ -763,6 +765,22 @@
     },
     "versions": "Earlier versions",
     "versionsValue": "You can go back up to 12 months.",
-    "keyNote": "Your backup is encrypted. The box shows its key next: keep it outside the box, because without it nobody can read the backup."
+    "keyNote": "Your backup is encrypted. The box shows its key next: keep it outside the box, because without it nobody can read the backup.",
+    "which": {
+      "step": "Which backup?",
+      "title": "Which backup do you want to open?",
+      "text": "The box looked for backups at this place. Every backup needs its own key.",
+      "whereTitle": "Where is the backup?",
+      "whereText": "For example the backups of a box that broke, or of your other box. Opening one changes nothing in it.",
+      "searching": "Looking for backups…",
+      "none": "There is no backup at this place. Check the folder of the target.",
+      "allOpen": "This box already has every backup at this place.",
+      "found": "Backups on {target}",
+      "entry": "{name} ({count, plural, one {# version} other {# versions}})",
+      "keyHint": "The key the box showed when it made the backup, for example from the text file you stored.",
+      "opening": "Opening the backup and reading its versions…",
+      "whereStep": "Where?"
+    },
+    "open": "Open backup"
   }
 }

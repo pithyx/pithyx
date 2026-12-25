@@ -467,6 +467,8 @@ public static partial class ResticOutput
             _ when standardError.Contains("config file already exists", StringComparison.Ordinal) =>
                 new PithyxException(ErrorCodes.BackupRepositoryExists, new Dictionary<string, object?> { ["path"] = remotePath }),
             _ when IsDamage(standardError) => new PithyxException(ErrorCodes.BackupRepositoryDamaged),
+            // restic went on without a connection until its retries ran out.
+            _ when standardError.Contains(": connection lost", StringComparison.Ordinal) => BackupSsh.Unreachable("lost"),
             _ => new PithyxException(ErrorCodes.BackupRunFailed, new Dictionary<string, object?> { ["reason"] = "exit", ["exitCode"] = exitCode }),
         };
     }

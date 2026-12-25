@@ -46,6 +46,10 @@ public static class BackupEndpoints
                 TypedResults.Ok(await service.SetHostKeyAsync(context.User, id, request, cancellationToken)))
             .WithName("SetBackupTargetHostKey")
             .WithDescription("Administrators only. Pins a new host key after the administrator compared its fingerprint, for example after the server was reinstalled.");
+        targets.MapGet("/{id:long}/repositories", async Task<Ok<BackupRepositoryList>> (long id, BackupJobService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.RepositoriesAsync(id, cancellationToken)))
+            .WithName("ListBackupRepositories")
+            .WithDescription("Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off.");
         targets.MapPost("/{id:long}/test", async Task<Ok<BackupTarget>> (long id, BackupTargetService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.TestAsync(id, cancellationToken)))
             .WithName("TestBackupTarget")

@@ -27,6 +27,7 @@ import {
   IconEye,
   IconFile,
   IconFolder,
+  IconFolderOpen,
   IconHistory,
   IconRestore,
 } from '../../ui/icons';
@@ -94,12 +95,15 @@ export function RestorePage({
   servers,
   start,
   onAddJob,
+  onOpenExisting,
 }: {
   app: PithyxApp;
   jobs: readonly BackupJob[] | undefined;
   servers: readonly BackupTarget[];
   start: RestoreStart | null;
   onAddJob: () => void;
+  /** Opens a backup that is on a target already, of another box or of this one before it was installed again. */
+  onOpenExisting: () => void;
 }) {
   const { t } = useTranslation('backup');
   const locale = useFormatLocale();
@@ -163,6 +167,12 @@ export function RestorePage({
           action={t('jobs.add')}
           onAction={onAddJob}
         />
+        <div className={styles.row}>
+          <Button onPress={onOpenExisting}>
+            <IconFolderOpen size={18} stroke={1.75} aria-hidden />
+            {t('restore.openExisting')}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -177,7 +187,13 @@ export function RestorePage({
 
   return (
     <div className={styles.page}>
-      <p className={styles.intro}>{t('restore.intro')}</p>
+      <div className={styles.introRow}>
+        <p className={styles.intro}>{t('restore.intro')}</p>
+        <Button size="sm" onPress={onOpenExisting}>
+          <IconFolderOpen size={16} stroke={1.75} aria-hidden />
+          {t('restore.openExisting')}
+        </Button>
+      </div>
       <Toolbar aria-label={t('restore.toolbar')} className={styles.restoreToolbar}>
         <Select
           label={t('restore.backup')}

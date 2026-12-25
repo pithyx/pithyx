@@ -80,6 +80,11 @@ interface BackupMethods {
     result: BackupTarget;
   };
   'internal.admin.backups.delete': { params: { id: number }; result: null };
+  /** The backups on a target, of this box or another. */
+  'internal.admin.backups.repositories': {
+    params: { id: number };
+    result: { repositories: components['schemas']['BackupRepositoryFound'][] };
+  };
   /** The shared folders and homes a job can back up. */
   'internal.admin.backups.sources': {
     params: Record<string, never>;
@@ -437,6 +442,17 @@ export function backupsHost(): HostExtensions {
             }),
           );
         }),
+    },
+    'internal.admin.backups.repositories': {
+      validate: hasId,
+      handle: (params) =>
+        daemon(async () =>
+          unwrap(
+            await api.GET('/api/backups/targets/{id}/repositories', {
+              params: { path: { id: (params as { id: number }).id } },
+            }),
+          ),
+        ),
     },
     'internal.admin.backups.test': {
       validate: hasId,

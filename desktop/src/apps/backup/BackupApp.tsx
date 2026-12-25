@@ -72,7 +72,7 @@ type Opened =
   | { kind: 'add'; purpose: Purpose; forBackup?: boolean }
   | { kind: 'edit' | 'hostKey' | 'delete'; target: BackupTarget }
   | { kind: 'choose' }
-  | { kind: 'addJob' | 'addPull' }
+  | { kind: 'addJob' | 'openExisting' | 'addPull' }
   | { kind: 'addJobMore'; initial: Partial<Draft> }
   | { kind: 'editJob' | 'deleteJob'; job: BackupJob }
   | { kind: 'key'; job: BackupJob; key: string }
@@ -301,6 +301,9 @@ export function BackupApp({ app }: SdkAppProps) {
               setPage('jobs');
               addJob();
             }}
+            onOpenExisting={() => {
+              setOpened({ kind: 'openExisting' });
+            }}
           />
         ) : shown !== undefined ? (
           <JobDetailPage
@@ -402,20 +405,29 @@ export function BackupApp({ app }: SdkAppProps) {
           onClose={close}
         />
       )}
-      {opened?.kind === 'addJob' && targetList !== undefined && (
-        <GuideDialog
-          app={app}
-          jobs={jobs.data?.jobs ?? []}
-          targets={targetList}
-          onClose={close}
-          onCreated={(job, key) => {
-            setOpened({ kind: 'key', job, key });
-          }}
-          onMore={(initial) => {
-            setOpened({ kind: 'addJobMore', initial });
-          }}
-        />
-      )}
+      {(opened?.kind === 'addJob' || opened?.kind === 'openExisting') &&
+        targetList !== undefined && (
+          <GuideDialog
+            app={app}
+            jobs={jobs.data?.jobs ?? []}
+            targets={targetList}
+            onClose={close}
+            openExisting={opened.kind === 'openExisting'}
+            onCreated={(job, key) => {
+              if (key === null) {
+                close();
+                setShownId(null);
+                setPage('restore');
+                setRestoreStart({ jobId: job.id });
+              } else {
+                setOpened({ kind: 'key', job, key });
+              }
+            }}
+            onMore={(initial) => {
+              setOpened({ kind: 'addJobMore', initial });
+            }}
+          />
+        )}
       {(opened?.kind === 'addJobMore' ||
         (opened?.kind === 'editJob' && opened.job.kind !== 'pull')) && (
         <JobDialog

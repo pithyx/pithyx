@@ -1364,6 +1364,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/targets/{id}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off. */
+        get: operations["ListBackupRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/targets/{id}/test": {
         parameters: {
             query?: never;
@@ -5247,7 +5264,7 @@ export type components = {
             retention: components["schemas"]["BackupRetention"];
             /** @description When it runs: five cron fields in the box's time zone, as app schedules. */
             schedule: string;
-            /** @description 1 to 32 folders of shared folders or homes on a pool. */
+            /** @description 1 to 32 folders of shared folders or homes on a pool; none for a backup of another box that was only opened to restore from it, which stays switched off. */
             sources: components["schemas"]["BackupSource"][];
             /**
              * Format: int32
@@ -5368,6 +5385,25 @@ export type components = {
         BackupPullUpdateRequest: {
             pull: components["schemas"]["BackupPullSettings"];
             settings: components["schemas"]["BackupJobSettings"];
+        };
+        /** @description A backup the box found on a target. */
+        BackupRepositoryFound: {
+            /**
+             * Format: int64
+             * @description The job of this box that uses it; null when none does.
+             */
+            jobId: null | number;
+            /** @description Its folder below the target's path, for a new job with the backup's key. */
+            repository: string;
+            /**
+             * Format: int32
+             * @description How many versions it holds.
+             */
+            versions: number;
+        };
+        /** @description The backups on a target, by folder. */
+        BackupRepositoryList: {
+            repositories: components["schemas"]["BackupRepositoryFound"][];
         };
         /**
          * @description What a restore does with a file that is already in place.
@@ -13522,6 +13558,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRepositoryList"];
                 };
             };
             /** @description Problem details with a stable error code. */

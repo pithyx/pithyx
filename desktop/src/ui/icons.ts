@@ -51,6 +51,7 @@ export { default as IconFileTypePdf } from '@tabler/icons-react/dist/esm/icons/I
 export { default as IconFileZip } from '@tabler/icons-react/dist/esm/icons/IconFileZip.mjs';
 export { default as IconFolder } from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs';
 export { default as IconFolderFilled } from '@tabler/icons-react/dist/esm/icons/IconFolderFilled.mjs';
+export { default as IconFolderOpen } from '@tabler/icons-react/dist/esm/icons/IconFolderOpen.mjs';
 export { default as IconFolderSearch } from '@tabler/icons-react/dist/esm/icons/IconFolderSearch.mjs';
 export { default as IconFolderPlus } from '@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs';
 export { default as IconFolderShare } from '@tabler/icons-react/dist/esm/icons/IconFolderShare.mjs';

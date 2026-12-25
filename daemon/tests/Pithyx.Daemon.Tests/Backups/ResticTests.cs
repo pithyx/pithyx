@@ -109,6 +109,7 @@ public sealed class ResticTests
     [InlineData(12, "Fatal: wrong password or no key found", ErrorCodes.BackupRepositoryWrongKey)]
     [InlineData(70, "", ErrorCodes.BackupSourceUnavailable)]
     [InlineData(1, "Fatal: create repository at sftp:pithyx-target:r failed: config file already exists", ErrorCodes.BackupRepositoryExists)]
+    [InlineData(1, "Save(<data/7fdb0a665b>) returned error, retrying after 1.4s: Write r/data/7f/7fdb-restic-temp-f2: connection lost\nFatal: unable to save snapshot", ErrorCodes.BackupTargetUnreachable)]
     [InlineData(1, "Fatal: unexpected", ErrorCodes.BackupRunFailed)]
     public void ExitCodesMapToErrors(int exitCode, string standardError, string? code)
     {

@@ -12,6 +12,7 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 ### Added
 
+- **Open an existing backup** on **Restore** (D434, #464) restores from a backup of another box, or of this one before it was installed again: the box finds the backups on a target by itself, and the key opens one. It changes nothing there and never runs by itself. `GET /api/backups/targets/{id}/repositories`; `POST /api/backups/jobs` with `existingKey` takes a backup without folders that is switched off.
 - **Restore test** for box backups (D432, #459): by hand with **Test restore** and on a schedule the box downloads the newest version from the target, restores it for a test, compares it byte by byte with the originals, removes it and ticks the version off. New backups are tested every month with up to 50 GB; a larger one bit by bit. `POST /api/backups/jobs/{id}/test`, `backup.test.failed`, event **Restore test failed**, migration 0052.
 - **Repair** for a backup that is damaged on its target (D431, #458): the box heals it from the originals, older versions included, and puts back the repository's configuration and key files, of which it keeps a copy. `POST /api/backups/jobs/{id}/repair`, `backup.repository.damaged`, `backup.repair.incomplete`.
 - The check of a mirror compares the copy with the originals by content and copies damaged files again (D431, #458, `backup.mirror.repaired`).
@@ -42,6 +43,9 @@ Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets t
 
 ### Fixed
 
+- A version whose shared folder is gone can be browsed and restored again (#464); its folders were listed but answered `fs.entry.not_found`.
+- Files restored into another shared folder or home, or from another box, get the owner and the rights of the folder they go into (D434, #464). They kept the groups of the folder they came from, so the new folder's users could not open them.
+- A backup that loses its connection for minutes says so (`backup.target.unreachable`) instead of naming restic's exit code (#464).
 - **Backup** to a second Pithyx box works with a user who may only use SFTP: Pithyx users can now sign in with a key over SFTP and SSH, which sshd refused because of the rights of home folders, and the box finds the user's home folder there (D433, #462).
 - **Restore** never puts a file with damaged data in the place of a good one: it goes beside it with **(damaged)** in its name, and the error names the files (D431, #457).
 - **Backup**: the integrity check no longer reads the box's own copy of the repository's index and folders, which hid that they were damaged on the target; a damaged backup warns on every run until it is repaired (D431, #458).

@@ -12,11 +12,11 @@ public sealed record BackupVersionSource(string Name, string Path);
 /// </summary>
 public static class BackupRestorePaths
 {
-    /// <summary>A stored path as the app shows it; unchanged when no share holds it now.</summary>
+    /// <summary>A stored path as the app shows it; without its slash in front when no share holds it now, as for a deleted share or another box's backup.</summary>
     public static string Name(string path, IReadOnlyList<BackupShareRoot> roots)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Place(path, roots) is { } place ? (place.Root.Name + "/" + place.Relative).TrimEnd('/') : path;
+        return Place(path, roots) is { } place ? (place.Root.Name + "/" + place.Relative).TrimEnd('/') : path.Trim('/');
     }
 
     /// <summary>The share that holds a stored path now and the path below its folder (empty for the folder itself); null when none does.</summary>

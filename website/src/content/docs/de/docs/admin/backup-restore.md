@@ -43,7 +43,7 @@ Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Ein
 
 Eine Datei, deren Daten im Backup beschädigt sind, nimmt nie den Platz einer heilen ein: Was davon lesbar war, liegt als `<name> (damaged) (version ...)<endung>` neben den anderen, egal was du oben gewählt hast, und die Wiederherstellung endet mit [`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) und den Namen der Dateien. Der Rest wird wiederhergestellt. [Repariere](/de/docs/admin/backup-jobs/#schäden-und-reparatur) das Backup oder nimm die Datei aus einer älteren Version.
 
-Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Eine Wiederherstellung ist eine Aufgabe der Box: Ihr Fortschritt steht in der Aufgabenliste und auf der Seite, und am Ende sagt die Seite, wie viele Einträge sie wiederhergestellt, ersetzt, daneben gelegt und ausgelassen hat. Eine Wiederherstellung wartet, solange ein Lauf oder eine Prüfung desselben Backups läuft ([`backup.job.busy`](/de/docs/reference/errors/#backup.job.busy)).
+Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Kommen sie in einen anderen freigegebenen Ordner oder ein anderes Home als das, aus dem sie stammen, oder stammen sie von einer anderen Box, bekommen sie stattdessen den Besitzer und die Rechte des Ordners, in den sie kommen, damit dessen Benutzer sie öffnen können. Eine Wiederherstellung ist eine Aufgabe der Box: Ihr Fortschritt steht in der Aufgabenliste und auf der Seite, und am Ende sagt die Seite, wie viele Einträge sie wiederhergestellt, ersetzt, daneben gelegt und ausgelassen hat. Eine Wiederherstellung wartet, solange ein Lauf oder eine Prüfung desselben Backups läuft ([`backup.job.busy`](/de/docs/reference/errors/#backup.job.busy)).
 
 Die Box stellt in einen versteckten Ordner `.pithyx-restore-<nummer>` in dem Ordner wieder her, in den die Einträge kommen (an ihren Ort: im freigegebenen Ordner), und verschiebt die Einträge von dort, darum braucht eine Wiederherstellung dort Platz für das, was sie zurückholt. Ein freigegebener Ordner oder Home, den es nicht mehr gibt, kann die Einträge nicht an ihren Ort zurücknehmen ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) mit dem Grund place); stelle sie stattdessen in einen anderen Ordner wieder her.
 
@@ -58,6 +58,17 @@ Der Dialog bietet drei Orte an:
 - **Zurück auf den Server** legt jeden Eintrag an seinen alten Platz. Gib einen Benutzer ein, der dort schreiben darf, und das Passwort; die Box nutzt es nur für diese Wiederherstellung und speichert es nicht, denn ihr eigener Schlüssel kann auf dem Server nur lesen. Eine ersetzte Datei bleibt neben der wiederhergestellten, mit `.before-restore-<Zeit>` hinter dem Namen, Ordner werden zusammengeführt, und gelöscht wird nichts. Eine Datei, die der Benutzer nicht schreiben darf, bleibt, wie sie ist, und die Seite sagt, wie viele es waren ([`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed)). Systemdateien wie die in `/etc` brauchen `root`, den viele Server nicht mit Passwort hereinlassen; stell sie in einem anderen Ordner wieder her und kopiere sie selbst dorthin.
 - **In den Ordner des Backups auf dieser Box** legt die Einträge dorthin zurück, wo das Backup sie aufbewahrt. Der nächste Lauf holt dann bei einer Datei, die sich unterscheidet, wieder die Fassung des Servers und entfernt Dateien, die der Server nicht hat, falls das Backup entfernt, was der Server entfernt hat.
 - **In einen anderen Ordner** behält wiederhergestellte Dateien dauerhaft auf dieser Box. Dort bleiben setuid- und setgid-Bits und Datei-Capabilities weg, die ein Server gesetzt hat, damit nichts vom Server auf der Box mit mehr Rechten läuft.
+
+## Backups einer anderen Box
+
+**Vorhandenes Backup öffnen** öffnet ein Box-Backup, das schon auf einem Ziel liegt: von einer Box, die kaputtging, von dieser vor einer Neuinstallation oder von deiner anderen Box.
+
+1. **Wo?** Wähle ein Ziel, das die Box schon hat, oder richte den Ort mit Benutzer und Passwort ein, wie bei einem [neuen Box-Backup](/de/docs/admin/backup-jobs/).
+2. **Welches Backup?** Die Box durchsucht den Ordner des Ziels, zwei Ordner tief, und listet die Backups auf, die sie findet, mit der Zahl ihrer Versionen. Wähle eins und gib seinen Schlüssel ein, den die alte Box beim Anlegen des Backups gezeigt hat.
+
+Die Seite zeigt dann seine Versionen, und du stellst wie gewohnt wieder her. Ordner, die diese Box nicht kennt, erscheinen mit ihrem Pfad auf der alten Box, etwa `tank/photos`, und können nur **in einen anderen Ordner**; liegt wieder ein freigegebener Ordner am selben Pfad, geht auch **An den ursprünglichen Ort**. Das Öffnen ändert nichts an den Versionen des Backups, und es läuft nie von selbst: Unter **Box-Backups** steht dabei **Zum Wiederherstellen geöffnet**. Willst du darin weitersichern, zum Beispiel auf der neu installierten Box, füge unter **Bearbeiten** Ordner hinzu und schalte es ein.
+
+Spiegel bestehen aus gewöhnlichen Dateien und müssen nicht geöffnet werden: Lies sie direkt auf dem Ziel.
 
 ## Ohne die Box
 

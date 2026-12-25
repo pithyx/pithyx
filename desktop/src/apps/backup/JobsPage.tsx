@@ -134,7 +134,9 @@ export function useSourceNames(app: PithyxApp) {
       job.pull === null
         ? {
             direction: 'out',
-            from: job.settings.sources.map(sourcePath).join(', '),
+            from: opensOnly(job)
+              ? t('jobs.openedOnly')
+              : job.settings.sources.map(sourcePath).join(', '),
             to: target?.name ?? '',
           }
         : {
@@ -222,6 +224,32 @@ export function useCronText() {
         return schedule.cron;
     }
   };
+}
+
+/** A backup of another box, opened to restore from it: it has no folders, so it cannot run. */
+export const opensOnly = (job: BackupJob): boolean =>
+  job.kind === 'versioned' && job.settings.sources.length === 0;
+
+export function SourceList({
+  job,
+  sourcePath,
+}: {
+  job: BackupJob;
+  sourcePath: (source: { shareId: number; path: string }) => string;
+}) {
+  const { t } = useTranslation('backup');
+  if (opensOnly(job)) {
+    return t('jobs.openedOnly');
+  }
+  return (
+    <ul className={styles.plainList}>
+      {job.settings.sources.map((source) => (
+        <li key={`${String(source.shareId)}/${source.path}`} className={styles.mono}>
+          {sourcePath(source)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** A job's schedule in words, or that it runs only by hand. */
@@ -484,13 +512,7 @@ export function JobDetails({
             </dd>
             <dt>{t('jobs.sources')}</dt>
             <dd>
-              <ul className={styles.plainList}>
-                {job.settings.sources.map((source) => (
-                  <li key={`${String(source.shareId)}/${source.path}`} className={styles.mono}>
-                    {sourcePath(source)}
-                  </li>
-                ))}
-              </ul>
+              <SourceList job={job} sourcePath={sourcePath} />
             </dd>
           </>
         ) : (
@@ -657,7 +679,7 @@ export function RunButtons({
         </Button>
       ) : (
         <Button
-          isDisabled={job === undefined || start.isPending}
+          isDisabled={job === undefined || opensOnly(job) || start.isPending}
           onPress={() => {
             if (job !== undefined) {
               start.mutate({ job, kind: 'run' });
@@ -683,7 +705,11 @@ export function RunButtons({
       )}
       {withCheck && job?.kind === 'versioned' && (
         <Button
-          isDisabled={running !== undefined || start.isPending || job.lastSuccessAt === null}
+          isDisabled={
+            running !== undefined ||
+            start.isPending ||
+            (job.lastSuccessAt === null && !opensOnly(job))
+          }
           onPress={() => {
             start.mutate({ job, kind: 'test' });
           }}

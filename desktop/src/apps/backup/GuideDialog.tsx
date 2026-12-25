@@ -36,7 +36,9 @@ import { ServerPassword, useReplaceTarget, useScan } from './TargetDialogs';
 import styles from './Backup.module.css';
 
 const STEPS = ['where', 'what', 'when'] as const;
-type Step = (typeof STEPS)[number];
+/** The steps to open a backup that is there already. */
+const OPEN_STEPS = ['where', 'which'] as const;
+type Step = (typeof STEPS)[number] | (typeof OPEN_STEPS)[number];
 
 /** Where a backup goes: a target the box has, or a new place. */
 type Place = 'existing' | 'storage' | 'box' | 'server';
@@ -100,12 +102,14 @@ function ChoiceCard({
 /**
  * A new box backup in three questions (#440, D427): where to, what and when. A new place is set up with the user's
  * password there (D426); everything else has a default. **More settings** goes on in the full dialog with what was
- * answered so far.
+ * answered so far. With `openExisting` it opens a backup that is there already, of another box or of this one before it was
+ * installed again (D434): where it is, then which one of those the box finds there, with its key.
  */
 export function GuideDialog({
   app,
   jobs,
   targets,
+  openExisting = false,
   onClose,
   onCreated,
   onMore,
@@ -113,8 +117,10 @@ export function GuideDialog({
   app: PithyxApp;
   jobs: readonly BackupJob[];
   targets: readonly BackupTarget[];
+  openExisting?: boolean;
   onClose: () => void;
-  onCreated: (job: BackupJob, key: string) => void;
+  /** A new backup with its key, or one that was opened, without. */
+  onCreated: (job: BackupJob, key: string | null) => void;
   onMore: (draft: Partial<Draft>) => void;
 }) {
   const { t } = useTranslation('backup');
@@ -131,6 +137,10 @@ export function GuideDialog({
   const [preset, setPreset] = useState<Preset>('daily');
   const [other, setOther] = useState<Schedule>(NEW_SCHEDULE);
   const [name, setName] = useState<string | null>(null);
+  const [repository, setRepository] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const steps = openExisting ? OPEN_STEPS : STEPS;
+  const afterPlace: Step = openExisting ? 'which' : 'what';
 
   // The server that answered, whose fingerprint waits to be confirmed.
   const { scan, chosen } = useScan(app);
@@ -175,7 +185,7 @@ export function GuideDialog({
       if (target.lastTest?.succeeded === true) {
         setPlace('existing');
         setPort(null);
-        setStep('what');
+        setStep(afterPlace);
       }
     },
   });
@@ -231,12 +241,54 @@ export function GuideDialog({
     },
   });
 
+  const found = useQuery({
+    queryKey: ['backups', 'repositories', target?.id],
+    queryFn: () => backupsCall(app, 'internal.admin.backups.repositories', { id: target?.id ?? 0 }),
+    enabled: step === 'which' && target !== undefined,
+    retry: false,
+  });
+  const repositories = found.data?.repositories ?? [];
+  const openable = repositories.filter((entry) => entry.jobId === null);
+  const chosenRepository = repository ?? openable[0]?.repository ?? null;
+  const openBackup = useMutation({
+    mutationFn: () =>
+      backupsCall(app, 'internal.admin.backups.createJob', {
+        targetId: target?.id ?? 0,
+        repository: chosenRepository ?? '',
+        existingKey: key.trim(),
+        settings: {
+          name: freeName(
+            chosenRepository?.split('/').at(-1) ?? '',
+            jobs.map((job) => job.settings.name),
+          ),
+          // Without folders and switched off: it is only there to restore from.
+          sources: [],
+          schedule: '0 2 * * *',
+          enabled: false,
+          retention: { last: 0, hourly: 0, daily: 0, weekly: 0, monthly: 0, yearly: 0 },
+          checkSchedule: null,
+          checkReadPercent: 0,
+          testSchedule: null,
+          testLimitGib: 0,
+          uploadLimitKib: 0,
+          downloadLimitKib: 0,
+          overdueHours: null,
+          excludes: [],
+        },
+      }),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: jobsKey });
+      onCreated(created.job, null);
+    },
+  });
+
   const confirming = step === 'where' && port !== null;
   const isNew = place !== 'existing';
   const filled = host.trim() !== '' && user.trim() !== '' && password !== '';
   const back = () => {
     connect.reset();
     create.reset();
+    openBackup.reset();
     if (step === 'where') {
       setPort(null);
     } else {
@@ -245,7 +297,17 @@ export function GuideDialog({
   };
 
   const next =
-    step === 'when' ? (
+    step === 'which' ? (
+      <Button
+        variant="primary"
+        isDisabled={chosenRepository === null || key.trim() === '' || openBackup.isPending}
+        onPress={() => {
+          openBackup.mutate();
+        }}
+      >
+        {t('guide.open')}
+      </Button>
+    ) : step === 'when' ? (
       <Button
         variant="primary"
         isDisabled={settings === undefined || create.isPending}
@@ -290,7 +352,7 @@ export function GuideDialog({
         variant="primary"
         isDisabled={target === undefined}
         onPress={() => {
-          setStep('what');
+          setStep(afterPlace);
         }}
       >
         {t('form.next')}
@@ -301,7 +363,13 @@ export function GuideDialog({
     <Dialog
       isOpen
       onOpenChange={closeOn(onClose)}
-      title={t(confirming ? 'guide.confirm.title' : `guide.${step}.title`)}
+      title={t(
+        confirming
+          ? 'guide.confirm.title'
+          : openExisting && step === 'where'
+            ? 'guide.which.whereTitle'
+            : `guide.${step}.title`,
+      )}
       size="large"
       actions={
         <>
@@ -318,22 +386,32 @@ export function GuideDialog({
     >
       <div className={styles.form}>
         <ol className={styles.guideSteps} aria-label={t('guide.steps')}>
-          {STEPS.map((entry, index) => (
+          {steps.map((entry, index) => (
             <li
               key={entry}
               data-state={
-                entry === step ? 'current' : index < STEPS.indexOf(step) ? 'done' : undefined
+                entry === step
+                  ? 'current'
+                  : index < (steps as readonly Step[]).indexOf(step)
+                    ? 'done'
+                    : undefined
               }
               aria-current={entry === step ? 'step' : undefined}
             >
               <span className={styles.guideNumber} aria-hidden>
                 {index + 1}
               </span>
-              {t(`guide.${entry}.step`)}
+              {t(
+                openExisting && entry === 'where' ? 'guide.which.whereStep' : `guide.${entry}.step`,
+              )}
             </li>
           ))}
         </ol>
-        {!confirming && <p className={styles.muted}>{t(`guide.${step}.text`)}</p>}
+        {!confirming && (
+          <p className={styles.muted}>
+            {t(openExisting && step === 'where' ? 'guide.which.whereText' : `guide.${step}.text`)}
+          </p>
+        )}
 
         {step === 'where' && !confirming && (
           <>
@@ -433,6 +511,56 @@ export function GuideDialog({
                   })}
                 />
                 <p className={styles.muted}>{t('guide.savedAnyway')}</p>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 'which' && (
+          <>
+            {found.isPending && (
+              <p className={styles.muted} role="status">
+                {t('guide.which.searching')}
+              </p>
+            )}
+            {found.isError && <ErrorNotice error={describeProblem(found.error)} />}
+            {found.isSuccess && openable.length === 0 && (
+              <p role="status">
+                {t(repositories.length === 0 ? 'guide.which.none' : 'guide.which.allOpen')}
+              </p>
+            )}
+            {openable.length > 0 && (
+              <>
+                <RadioGroup
+                  label={t('guide.which.found', { target: target?.name ?? '' })}
+                  value={chosenRepository ?? ''}
+                  onChange={setRepository}
+                >
+                  {openable.map((entry) => (
+                    <Radio key={entry.repository} value={entry.repository}>
+                      {t('guide.which.entry', {
+                        name: entry.repository,
+                        count: entry.versions,
+                      })}
+                    </Radio>
+                  ))}
+                </RadioGroup>
+                <TextField
+                  label={t('jobForm.existingKey')}
+                  description={t('guide.which.keyHint')}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck="false"
+                  value={key}
+                  onChange={setKey}
+                  isRequired
+                />
+                {openBackup.isPending && (
+                  <p className={styles.muted} role="status">
+                    {t('guide.which.opening')}
+                  </p>
+                )}
+                {openBackup.isError && <ErrorNotice error={describeProblem(openBackup.error)} />}
               </>
             )}
           </>

@@ -117,6 +117,28 @@ public sealed partial class BackupJobService(
         return await ViewAsync(connection, await RowAsync(connection, id, cancellationToken), cancellationToken);
     }
 
+    /// <summary>The backups on a target, of this box or another, for opening one with its key.</summary>
+    public async Task<BackupRepositoryList> RepositoriesAsync(long targetId, CancellationToken cancellationToken)
+    {
+        var (endpoint, path) = await targets.EndpointAsync(targetId, cancellationToken);
+        IReadOnlyList<(string Path, int Versions)> found;
+        try
+        {
+            found = await ssh.FindRepositoriesAsync(endpoint, path, cancellationToken);
+        }
+        catch (PithyxException error) when (error.Code.StartsWith("backup.target.", StringComparison.Ordinal))
+        {
+            await NoteConnectionFailureAsync(targetId, error, CancellationToken.None);
+            throw;
+        }
+        await using var connection = await connections.OpenAsync(cancellationToken);
+        var used = (await connection.QueryAsync<(string Repository, long Id)>(new CommandDefinition(
+            "SELECT repository, id FROM backup_jobs WHERE target_id = @targetId AND kind = 'versioned'", new { targetId }, cancellationToken: cancellationToken)))
+            .ToDictionary(job => job.Repository, job => job.Id, StringComparer.Ordinal);
+        return new BackupRepositoryList([.. found.Where(entry => entry.Path.Length > 0).Select(entry =>
+            new BackupRepositoryFound(entry.Path, entry.Versions, used.TryGetValue(entry.Path, out var job) ? job : null))]);
+    }
+
     /// <summary>Every shared folder and home, and whether a job can back it up.</summary>
     public async Task<BackupSourceList> SourcesAsync(CancellationToken cancellationToken)
     {
@@ -147,7 +169,7 @@ public sealed partial class BackupJobService(
     public async Task<BackupJobCreated> CreateAsync(ClaimsPrincipal caller, BackupJobCreateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var settings = BackupJobRules.Check(request.Settings);
+        var settings = BackupJobRules.Check(request.Settings, opened: request.ExistingKey is not null);
         var repository = BackupJobRules.CheckRepository(request.Repository);
         var existingKey = request.ExistingKey is null ? null : BackupJobRules.CheckKey(request.ExistingKey);
         await CheckSourcesExistAsync(settings.Sources, cancellationToken);
@@ -218,6 +240,11 @@ public sealed partial class BackupJobService(
             ["connected"] = existingKey is null ? "false" : "true",
         }, cancellationToken);
         LogCreated(id, repository, existingKey is not null);
+        if (existingKey is not null)
+        {
+            // Its versions show at once; a run would only bring them later.
+            await SyncVersionsAsync(await JobRowAsync(id), location, null, null, [], cancellationToken);
+        }
         Changed?.Invoke();
         return new BackupJobCreated(await GetAsync(id, cancellationToken), existingKey is null ? key : null);
     }
@@ -230,7 +257,7 @@ public sealed partial class BackupJobService(
         {
             throw Unsupported("edit");
         }
-        var settings = BackupJobRules.Check(request);
+        var settings = BackupJobRules.Check(request, opened: Settings(await RowAsync(connection, id, cancellationToken)).Sources.Count == 0);
         await CheckSourcesExistAsync(settings.Sources, cancellationToken);
         await EnsureNameFreeAsync(connection, settings.Name, id, cancellationToken);
         try
@@ -393,6 +420,10 @@ public sealed partial class BackupJobService(
         if (kind != BackupRunKind.Backup && row.Kind != VersionedKind && !(kind == BackupRunKind.Check && row.Kind == MirrorKind))
         {
             throw Unsupported(row.Kind == MirrorKind ? "mirror" : Text(kind));
+        }
+        if (kind == BackupRunKind.Backup && row.Kind != PullKind && Settings(row).Sources.Count == 0)
+        {
+            throw BackupJobRules.Invalid("sources");
         }
         if (!_active.TryAdd(id, 0))
         {
