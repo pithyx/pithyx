@@ -70,7 +70,7 @@ public sealed class BackupSshTests
     {
         var space = BackupSsh.ParseSpace(Sftp("ok", 0).StandardOutput);
 
-        Assert.Equal(new SftpSpace(63_253_188L * 1024, 15_718_360L * 1024), space);
+        Assert.Equal(new TargetSpace(63_253_188L * 1024, 15_718_360L * 1024), space);
         // A server without statvfs@openssh.com prints no table; sftp goes on after -df.
         Assert.Null(BackupSsh.ParseSpace("sftp> rm \"t\"\nsftp> -df\n"));
         Assert.Null(BackupSsh.ParseSpace(""));

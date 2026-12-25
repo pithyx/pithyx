@@ -36,7 +36,7 @@ public sealed class BackupTargetApiTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _commands.Handler = Answer;
-        _daemon = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(new BackupSsh(_commands))));
+        _daemon = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(new BackupSsh(_commands)).AddSingleton(SmbShare.Client(_commands, _factory.DataDirectory))));
         _admin = _daemon.CreateClient();
         _admin.DefaultRequestHeaders.Add("X-Pithyx-Request", "1");
         await _admin.SetupAdminAsync();

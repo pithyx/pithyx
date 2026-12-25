@@ -117,6 +117,7 @@ export const errorCodes = [
   'backup.target.not_writable',
   'backup.target.password_refused',
   'backup.target.rsync_missing',
+  'backup.target.share_not_found',
   'backup.target.unreachable',
   'backup.test.failed',
   'backup.version.not_found',

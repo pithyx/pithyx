@@ -5,19 +5,20 @@ using Pithyx.Daemon.Jobs;
 namespace Pithyx.Daemon.Backups;
 
 /// <summary>Where a job's repository is and how it is opened.</summary>
-/// <param name="Endpoint">The target's server and keys.</param>
+/// <param name="Endpoint">The target's server and how the box signs in.</param>
 /// <param name="RemotePath">The repository's folder on the server.</param>
 /// <param name="Key">The repository's key.</param>
 /// <param name="UploadLimitKib">0 for none.</param>
 /// <param name="DownloadLimitKib">0 for none.</param>
 /// <param name="CacheDir">restic's cache on a pool; null for none.</param>
-public sealed record ResticRepository(SshEndpoint Endpoint, string RemotePath, string Key, int UploadLimitKib = 0, int DownloadLimitKib = 0, string? CacheDir = null);
+public sealed record ResticRepository(TargetEndpoint Endpoint, string RemotePath, string Key, int UploadLimitKib = 0, int DownloadLimitKib = 0, string? CacheDir = null);
 
 /// <summary>
 /// Runs restic through <see cref="ICommandRunner"/> (D415). The target's key, its known_hosts line and the repository's
-/// key go to restic in a <see cref="KeyFolder"/>, removed after each call; nothing secret is on a command line.
+/// key go to restic in a <see cref="KeyFolder"/>, removed after each call; nothing secret is on a command line. A target's
+/// share is mounted for the call.
 /// </summary>
-public sealed class BackupRestic(ICommandRunner commands)
+public sealed class BackupRestic(ICommandRunner commands, BackupSmb smb)
 {
     public static readonly TimeSpan SetupTimeout = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan BackupTimeout = TimeSpan.FromDays(7);
@@ -227,16 +228,21 @@ public sealed class BackupRestic(ICommandRunner commands)
         CommandRequest? pipeTo = null,
         string? workingFolder = null)
     {
+        await using var share = repository.Endpoint is SmbEndpoint endpoint ? await smb.MountAsync(endpoint, cancellationToken) : null;
+        if (share is { Result.ExitCode: not 0 })
+        {
+            return share.Result;
+        }
         using var folder = new KeyFolder();
-        var password = folder.Write("repository", repository.Key);
         var global = ResticCommands.Global(
-            repository.RemotePath,
-            password,
-            BackupSsh.Options(folder, repository.Endpoint),
+            share is null
+                ? ResticCommands.OverSftp(repository.RemotePath, BackupSsh.Options(folder, (SshEndpoint)repository.Endpoint))
+                : ResticCommands.InFolder(share.Path, repository.RemotePath),
+            folder.Write("repository", repository.Key),
             repository.UploadLimitKib,
             repository.DownloadLimitKib,
             repository.CacheDir);
-        var env = ResticCommands.Env(command(global));
+        var env = ResticCommands.Env(command(global), inShare: share is not null);
         if (workingFolder is not null)
         {
             env = ["--chdir=" + workingFolder, .. env];
@@ -248,7 +254,7 @@ public sealed class BackupRestic(ICommandRunner commands)
         if (result.ExitCode == ResticCommands.Locked)
         {
             // A run that was cut off leaves its lock behind for good. Only stale locks go, one in use stays.
-            var unlock = await commands.RunAsync(new CommandRequest("env", ResticCommands.Env(ResticCommands.Unlock(global)), SetupTimeout, Interruptible: true), cancellationToken);
+            var unlock = await commands.RunAsync(new CommandRequest("env", ResticCommands.Env(ResticCommands.Unlock(global), inShare: share is not null), SetupTimeout, Interruptible: true), cancellationToken);
             if (unlock.ExitCode == 0)
             {
                 result = await commands.RunAsync(request, cancellationToken);

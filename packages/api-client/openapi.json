@@ -8133,7 +8133,7 @@
         "tags": [
           "Backups"
         ],
-        "description": "Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection.",
+        "description": "Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection. With kind smb a shared folder: share and password are required, the target is saved only after a test that passed, and the password is stored.",
         "operationId": "CreateBackupTarget",
         "requestBody": {
           "content": {
@@ -8215,7 +8215,7 @@
         "tags": [
           "Backups"
         ],
-        "description": "Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays.",
+        "description": "Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays. For an smb target a new host, port or user needs the password again; otherwise it stays when left out.",
         "operationId": "UpdateBackupTarget",
         "parameters": [
           {
@@ -15953,7 +15953,8 @@
           "lastTest",
           "space",
           "purpose",
-          "authorizedKeys"
+          "authorizedKeys",
+          "share"
         ],
         "type": "object",
         "properties": {
@@ -15976,7 +15977,7 @@
           },
           "port": {
             "type": "integer",
-            "description": "The SSH port.",
+            "description": "The SSH or SMB port.",
             "format": "int32"
           },
           "user": {
@@ -15985,15 +15986,26 @@
           },
           "path": {
             "type": "string",
-            "description": "The folder on the server, relative to the user's login folder or absolute; empty for the login folder."
+            "description": "The folder on the server, relative to the user's login folder or absolute; empty for the login folder. Over SMB the\nfolder in the share; empty for the share itself."
           },
           "hostKey": {
-            "description": "The host key the administrator confirmed; the box accepts no other.",
-            "$ref": "#/components/schemas/BackupHostKey"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The host key the administrator confirmed; the box accepts no other. Null over SMB.",
+                "$ref": "#/components/schemas/BackupHostKey"
+              }
+            ],
+            "description": "A host key of a server."
           },
           "publicKey": {
-            "type": "string",
-            "description": "The public half of the target's own SSH key, the line for the server's `authorized_keys`."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The public half of the target's own SSH key, the line for the server's `authorized_keys`. Null over SMB."
           },
           "createdAt": {
             "type": "string",
@@ -16022,7 +16034,7 @@
                 "$ref": "#/components/schemas/BackupTargetSpace"
               }
             ],
-            "description": "The space of the file system the target's folder is on, as the server reported it over SFTP."
+            "description": "The space of the file system the target's folder is on, as the server reported it."
           },
           "purpose": {
             "description": "A target backups go to, or a server the box pulls from.",
@@ -16034,15 +16046,23 @@
               "string"
             ],
             "description": "For a server: the line for its `authorized_keys`, which lets the key only read below Path\n(`restrict` and rsync's `rrsync -ro`); null for a target."
+          },
+          "share": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Over SMB: the shared folder's name on the server; null over SFTP."
           }
         },
         "description": "A place backups go to."
       },
       "BackupTargetKind": {
         "enum": [
-          "sftp"
+          "sftp",
+          "smb"
         ],
-        "description": "How the box reaches a backup target. Only SFTP for now (#393); more kinds come later (#398)."
+        "description": "How the box reaches a backup target; more kinds come later (#398)."
       },
       "BackupTargetList": {
         "required": [
@@ -16069,7 +16089,7 @@
             "type": "string"
           }
         },
-        "description": "The user's password on a target's server, used for one sign-in and not stored."
+        "description": "The user's password on a target's server: used for one sign-in and not stored, or kept for an SMB target."
       },
       "BackupTargetPurpose": {
         "enum": [
@@ -16096,14 +16116,14 @@
           },
           "user": {
             "type": "string",
-            "description": "The user on the server."
+            "description": "The user on the server; over SMB also `DOMAIN\\name`."
           },
           "port": {
             "type": [
               "null",
               "integer"
             ],
-            "description": "The SSH port; 22 when left out.",
+            "description": "The port; 22, or 445 over SMB, when left out.",
             "format": "int32"
           },
           "path": {
@@ -16111,7 +16131,7 @@
               "null",
               "string"
             ],
-            "description": "The folder on the server; empty or left out for the login folder. For a server, the absolute folder its key may read\nbelow, `/` when left out."
+            "description": "The folder on the server; empty or left out for the login folder. For a server, the absolute folder its key may read\nbelow, `/` when left out. Over SMB the folder in the share."
           },
           "hostKey": {
             "type": [
@@ -16129,7 +16149,18 @@
               "null",
               "string"
             ],
-            "description": "For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the\nconnection; nothing is saved when that fails. It is not stored, and a change ignores it."
+            "description": "For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the\nconnection; nothing is saved when that fails. It is not stored, and a change ignores it. Over SMB it is required and\nstored, because every connection needs it; a change without one keeps it unless the server or the user changes."
+          },
+          "kind": {
+            "description": "SFTP or SMB; set when it is added, a change keeps it.",
+            "$ref": "#/components/schemas/BackupTargetKind"
+          },
+          "share": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Over SMB: the shared folder's name on the server."
           }
         },
         "description": "A new target, or the changes to one."
@@ -16158,7 +16189,7 @@
             "format": "date-time"
           }
         },
-        "description": "The space of the file system the target's folder is on, as the server reported it over SFTP."
+        "description": "The space of the file system the target's folder is on, as the server reported it."
       },
       "BackupTargetTest": {
         "required": [
@@ -16183,7 +16214,7 @@
               "null",
               "string"
             ],
-            "description": "Why it failed: `backup.target.unreachable`, `backup.target.host_key_changed`, `backup.target.auth_failed` or `backup.target.not_writable`."
+            "description": "Why it failed: `backup.target.unreachable`, `backup.target.host_key_changed`, `backup.target.auth_failed`, `backup.target.not_writable` or, over SMB, `backup.target.password_refused` and `backup.target.share_not_found`."
           },
           "errorParams": {
             "oneOf": [
@@ -17795,6 +17826,7 @@
           "backup.target.not_writable",
           "backup.target.password_refused",
           "backup.target.rsync_missing",
+          "backup.target.share_not_found",
           "backup.target.unreachable",
           "backup.test.failed",
           "backup.version.not_found",

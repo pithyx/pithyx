@@ -57,7 +57,8 @@ public sealed class BackupPullApiTests : IAsyncLifetime
         _daemon = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(new BackupSsh(_commands));
-            services.AddSingleton(new BackupRestic(_commands));
+            services.AddSingleton(SmbShare.Client(_commands, _factory.DataDirectory));
+            services.AddSingleton(provider => new BackupRestic(_commands, provider.GetRequiredService<BackupSmb>()));
             services.AddSingleton(provider => ActivatorUtilities.CreateInstance<BackupBrowser>(provider, (ICommandRunner)_commands));
             services.AddSingleton(provider => ActivatorUtilities.CreateInstance<BackupJobService>(provider, (ICommandRunner)_commands));
         }));

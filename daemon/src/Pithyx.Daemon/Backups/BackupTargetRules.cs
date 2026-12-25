@@ -7,12 +7,14 @@ using Pithyx.Daemon.Errors;
 namespace Pithyx.Daemon.Backups;
 
 /// <summary>A target's settings after <see cref="BackupTargetRules.Check"/>.</summary>
-public sealed record CheckedTarget(string Name, string Host, int Port, string User, string Path, BackupHostKey? HostKey, BackupTargetPurpose Purpose);
+public sealed record CheckedTarget(string Name, string Host, int Port, string User, string Path, BackupHostKey? HostKey, BackupTargetPurpose Purpose, BackupTargetKind Kind, string? Share);
 
 /// <summary>What an administrator may enter for a backup target. Throws <see cref="ErrorCodes.BackupTargetInvalid"/> with the field.</summary>
 public static partial class BackupTargetRules
 {
     public const int DefaultPort = 22;
+
+    public const int DefaultSmbPort = 445;
 
     public const int MaxNameLength = 64;
 
@@ -27,6 +29,13 @@ public static partial class BackupTargetRules
             throw Invalid("name");
         }
         var host = CheckHost(request.Host);
+        if (request.Kind == BackupTargetKind.Smb)
+        {
+            // A server is read with rsync over SSH.
+            return request.Purpose == BackupTargetPurpose.Target
+                ? new CheckedTarget(name, host, CheckPort(request.Port ?? DefaultSmbPort), CheckSmbUser(request.User), CheckSmbPath(request.Path), null, request.Purpose, request.Kind, CheckShare(request.Share))
+                : throw Invalid("kind");
+        }
         var port = CheckPort(request.Port);
         var user = CheckUser(request.User);
         var path = request.Purpose == BackupTargetPurpose.Server ? CheckServerPath(request.Path) : CheckPath(request.Path);
@@ -35,7 +44,7 @@ public static partial class BackupTargetRules
         {
             hostKey = SshHostKeys.Parse(request.HostKey) ?? throw Invalid("hostKey");
         }
-        return new CheckedTarget(name, host, port, user, path, hostKey, request.Purpose);
+        return new CheckedTarget(name, host, port, user, path, hostKey, request.Purpose, request.Kind, null);
     }
 
     /// <summary>A host name (lowercased), an IPv4 address or an IPv6 address without brackets.</summary>
@@ -105,6 +114,38 @@ public static partial class BackupTargetRules
         var name = (user ?? "").Trim();
         return UserName().IsMatch(name) ? name : throw Invalid("user");
     }
+
+    /// <summary>A shared folder's name: what SMB allows, without the comma that ends an option of <c>mount</c>.</summary>
+    public static string CheckShare(string? input)
+    {
+        var share = (input ?? "").Trim();
+        return share.Length is > 0 and <= 80 && share is not ("." or "..") && !share.Any(character => char.IsControl(character) || "\"/\\[]:|<>+=;,*?".Contains(character, StringComparison.Ordinal))
+            ? share
+            : throw Invalid("share");
+    }
+
+    /// <summary>The folder in a share, with <c>/</c> or <c>\</c> between its parts and none at the ends; empty for the share itself.</summary>
+    public static string CheckSmbPath(string? input)
+    {
+        var path = CheckPath((input ?? "").Trim().Replace('\\', '/').Trim('/'));
+        return path.Split('/').Any(part => part.EndsWith('.') || part.EndsWith(' ') || part.Any(character => ":*?<>|".Contains(character, StringComparison.Ordinal)))
+            ? throw Invalid("path")
+            : path;
+    }
+
+    /// <summary>A user of an SMB server: <c>name</c>, <c>DOMAIN\name</c> or <c>name@domain</c>.</summary>
+    public static string CheckSmbUser(string? user)
+    {
+        var name = (user ?? "").Trim();
+        return name.Length is > 0 and <= 200 && name.Split('\\') is { Length: <= 2 } parts && parts.All(part => part.Length > 0)
+            && !name.Any(character => char.IsControl(character) || "\"/[]:|<>+=;,*?%".Contains(character, StringComparison.Ordinal))
+            ? name
+            : throw Invalid("user");
+    }
+
+    /// <summary>A password <c>mount.cifs</c> can take: one line of at most 512 bytes.</summary>
+    public static string CheckSmbPassword(string? password) =>
+        password is { Length: > 0 } && !password.Any(char.IsControl) && System.Text.Encoding.UTF8.GetByteCount(password) <= 512 ? password : throw Invalid("password");
 
     /// <summary>A password ssh can take: one line of at most <see cref="BackupSsh.MaxPasswordLength"/> characters.</summary>
     public static string CheckPassword(string? password) =>

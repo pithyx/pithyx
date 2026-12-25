@@ -13,19 +13,19 @@ public sealed class ResticTests
     [Fact]
     public void EveryCallOpensTheRepositoryOverTheTargetsSsh()
     {
-        var global = ResticCommands.Global("backups/media", "/tmp/k/repository", SshOptions, 500, 0, "/tank/.pithyx/backup-cache/3");
+        var global = ResticCommands.Global(ResticCommands.OverSftp("backups/media", SshOptions), "/tmp/k/repository", 500, 0, "/tank/.pithyx/backup-cache/3");
 
         Assert.Equal(
             [
                 "-r", "sftp:pithyx-target:backups/media",
-                "--password-file", "/tmp/k/repository",
                 "-o", "sftp.command=ssh -F /dev/null -i /tmp/k/key -o HostName=u1.example.de pithyx-target -s sftp",
+                "--password-file", "/tmp/k/repository",
                 "--json",
                 "--limit-upload", "500",
                 "--cache-dir", "/tank/.pithyx/backup-cache/3",
             ],
             global);
-        Assert.Contains("--no-cache", ResticCommands.Global("/srv/r", "p", SshOptions, 0, 0, null));
+        Assert.Contains("--no-cache", ResticCommands.Global(ResticCommands.OverSftp("/srv/r", SshOptions), "p", 0, 0, null));
         var env = ResticCommands.Env(["snapshots"]);
         Assert.Equal(["-i", "PATH=/usr/bin:/bin", "LC_ALL=C.UTF-8", "HOME=/nonexistent", "RESTIC_PROGRESS_FPS=0.5", "restic", "snapshots"], env);
     }

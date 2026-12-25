@@ -52,7 +52,7 @@ public sealed partial class BackupJobService
             LogRepaired(row.Id);
             return (state, error);
         }
-        if (BackupSsh.ConnectionFailure(check.StandardError) is { } lost)
+        if (BackupTargetAccess.ConnectionFailure(check.StandardError) is { } lost)
         {
             throw lost;
         }
@@ -90,7 +90,7 @@ public sealed partial class BackupJobService
         {
             var files = JsonSerializer.Deserialize<Dictionary<string, string>>(row.RepositoryFiles) ?? [];
             LogRepositoryFilesRestored(row.Id, string.Join(", ", files.Keys));
-            await ssh.PutFilesAsync(location.Endpoint, location.RemotePath, files.ToDictionary(file => file.Key, file => Convert.FromBase64String(file.Value)), cancellationToken);
+            await access.PutFilesAsync(location.Endpoint, location.RemotePath, files.ToDictionary(file => file.Key, file => Convert.FromBase64String(file.Value)), cancellationToken);
             await restic.VerifyAsync(location, cancellationToken);
         }
     }
@@ -114,7 +114,7 @@ public sealed partial class BackupJobService
                 return;
             }
             LogVersionDamaged(row.Id, id);
-            if (!await ssh.MoveVersionAwayAsync(location.Endpoint, location.RemotePath, id, cancellationToken))
+            if (!await access.MoveVersionAwayAsync(location.Endpoint, location.RemotePath, id, cancellationToken))
             {
                 Require(row, location, result);
                 return;
@@ -129,7 +129,7 @@ public sealed partial class BackupJobService
         {
             return;
         }
-        var files = await ssh.GetRepositoryFilesAsync(location.Endpoint, location.RemotePath, cancellationToken);
+        var files = await access.GetRepositoryFilesAsync(location.Endpoint, location.RemotePath, cancellationToken);
         if (!files.ContainsKey("config") || files.Count < 2)
         {
             LogRepositoryFilesMissing(row.Id);

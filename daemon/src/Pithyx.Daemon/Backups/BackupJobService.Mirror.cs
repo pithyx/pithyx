@@ -29,7 +29,7 @@ public sealed partial class BackupJobService
         var folder = BackupJobRules.CheckRepository(request.Folder);
         var mirror = request.Mirror ?? throw BackupJobRules.Invalid("mirror");
         await CheckSourcesExistAsync(settings.Sources, cancellationToken);
-        var (endpoint, targetPath) = await targets.EndpointAsync(request.TargetId, cancellationToken);
+        var (endpoint, targetPath) = await targets.ServerAsync(request.TargetId, cancellationToken);
         var remote = BackupJobRules.RemotePath(targetPath, folder);
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
@@ -123,7 +123,7 @@ public sealed partial class BackupJobService
     /// </summary>
     private async Task ProbeMirrorAsync(SshEndpoint endpoint, string remote, CancellationToken cancellationToken)
     {
-        if ((await ssh.ProbeAsync(endpoint, remote, cancellationToken)).Error is { } error)
+        if ((await access.ProbeAsync(endpoint, remote, cancellationToken)).Error is { } error)
         {
             throw error;
         }
@@ -153,7 +153,7 @@ public sealed partial class BackupJobService
     {
         var settings = Settings(row);
         var sources = await ResolveSourcesAsync(settings.Sources, context.Cancellation);
-        var (endpoint, targetPath) = await targets.EndpointAsync(row.TargetId, context.Cancellation);
+        var (endpoint, targetPath) = await targets.ServerAsync(row.TargetId, context.Cancellation);
         var remote = BackupJobRules.RemotePath(targetPath, row.Repository);
         var mounts = new List<SnapshotMount>();
         try

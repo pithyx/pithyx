@@ -9,8 +9,12 @@ namespace Pithyx.Daemon.Backups;
 /// <summary>The backup app's API (#392, D414). Administrators only.</summary>
 public static class BackupEndpoints
 {
-    public static IServiceCollection AddPithyxBackups(this IServiceCollection services, BackupBrowserOptions browse) =>
+    public static IServiceCollection AddPithyxBackups(this IServiceCollection services, BackupBrowserOptions browse, BackupSmbOptions shares) =>
         services.AddSingleton<BackupSsh>()
+            .AddSingleton(shares)
+            .AddSingleton<BackupSmb>()
+            .AddHostedService(provider => provider.GetRequiredService<BackupSmb>())
+            .AddSingleton<BackupTargetAccess>()
             .AddSingleton<BackupTargetService>()
             .AddSingleton<BackupRestic>()
             .AddSingleton(browse)
@@ -38,11 +42,11 @@ public static class BackupEndpoints
                 return TypedResults.Created($"/api/backups/targets/{target.Id}", target);
             })
             .WithName("CreateBackupTarget")
-            .WithDescription("Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection.");
+            .WithDescription("Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection. With kind smb a shared folder: share and password are required, the target is saved only after a test that passed, and the password is stored.");
         targets.MapPut("/{id:long}", async Task<Ok<BackupTarget>> (long id, BackupTargetRequest request, BackupTargetService service, HttpContext context, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.UpdateAsync(context.User, id, request, cancellationToken)))
             .WithName("UpdateBackupTarget")
-            .WithDescription("Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays.");
+            .WithDescription("Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays. For an smb target a new host, port or user needs the password again; otherwise it stays when left out.");
         targets.MapPut("/{id:long}/host-key", async Task<Ok<BackupTarget>> (long id, BackupHostKeyRequest request, BackupTargetService service, HttpContext context, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.SetHostKeyAsync(context.User, id, request, cancellationToken)))
             .WithName("SetBackupTargetHostKey")

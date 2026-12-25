@@ -517,6 +517,10 @@
       },
       "expected": "The box signed in but cannot use the folder backups/pithyx on the server (it does not exist and could not be made)."
     },
+    "backup.target.share_not_found": {
+      "params": {},
+      "expected": "The server has no shared folder with this name."
+    },
     "backup.target.unreachable": {
       "params": {
         "reason": "refused"

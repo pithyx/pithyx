@@ -536,7 +536,7 @@ public static class ErrorCodes
 
     /// <summary>
     /// The backup cannot do this: <c>params.action</c> is <c>check</c>, <c>browse</c>, <c>restore</c> or <c>key</c>,
-    /// which only versioned backups have, or <c>edit</c> for a change meant for the other kind. The versions of a server
+    /// which only versioned backups have, <c>edit</c> for a change meant for the other kind, or <c>share</c> for a mirror to a target over SMB. The versions of a server
     /// backup are restored in Files.
     /// </summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
@@ -644,11 +644,16 @@ public static class ErrorCodes
     public const string BackupTargetAuthFailed = "backup.target.auth_failed";
 
     /// <summary>
-    /// The one sign-in with a password failed; <c>params.reason</c> is <c>wrong</c> (the user or the password) or
-    /// <c>off</c> (the server takes no passwords, so the box's key has to be added there by hand).
+    /// A sign-in with a password failed; <c>params.reason</c> is <c>wrong</c> (the user or the password), <c>off</c> (the
+    /// server takes no passwords, so the box's key has to be added there by hand) or, over SMB, <c>share</c> (the user,
+    /// the password, or this user may not open the shared folder).
     /// </summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string BackupTargetPasswordRefused = "backup.target.password_refused";
+
+    /// <summary>The server of a target over SMB has no shared folder with the target's name for it.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetShareNotFound = "backup.target.share_not_found";
 
     /// <summary>
     /// The server answered with another host key than the one confirmed for the target, so the box did not connect;
@@ -661,7 +666,7 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupTargetInUse = "backup.target.in_use";
 
-    /// <summary>A setting of a backup target is not valid; <c>params.field</c> names it (name, host, port, user, path, hostKey).</summary>
+    /// <summary>A setting of a backup target is not valid; <c>params.field</c> names it (name, kind, host, port, user, path, share, password, hostKey).</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string BackupTargetInvalid = "backup.target.invalid";
 
@@ -683,7 +688,7 @@ public static class ErrorCodes
 
     /// <summary>
     /// The box could not reach the target's server; <c>params.reason</c> is <c>dns</c>, <c>refused</c>, <c>timeout</c>,
-    /// <c>network</c> or <c>failed</c>.
+    /// <c>network</c>, <c>lost</c>, <c>protocol</c> (the server does not speak SMB 2 or newer) or <c>failed</c>.
     /// </summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string BackupTargetUnreachable = "backup.target.unreachable";
