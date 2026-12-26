@@ -502,9 +502,9 @@
     },
     "backup.target.name_taken": {
       "params": {
-        "name": "Storage box"
+        "name": "Second box"
       },
-      "expected": "Another target is already named Storage box."
+      "expected": "Another target is already named Second box."
     },
     "backup.target.not_found": {
       "params": {},
