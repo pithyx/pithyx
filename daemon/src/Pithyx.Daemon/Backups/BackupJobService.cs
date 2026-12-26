@@ -98,7 +98,7 @@ public sealed partial class BackupJobService(
     /// <summary>Snapshots runs hold now, so two runs never take the same name and a run never drops another's.</summary>
     private readonly HashSet<string> _snapshotsInUse = new(StringComparer.Ordinal);
 
-    /// <summary>Raised when a job was added, changed or deleted, for the scheduler.</summary>
+    /// <summary>Raised when a job was added, changed or deleted or a run ended, for the scheduler.</summary>
     public event Action? Changed;
 
     public async Task<BackupJobList> ListAsync(CancellationToken cancellationToken)
@@ -497,13 +497,42 @@ public sealed partial class BackupJobService(
         }
     }
 
-    /// <summary>The enabled jobs' schedules, for the scheduler; server backups have no check schedule, only versioned ones a test.</summary>
-    public async Task<IReadOnlyList<(long Id, string Schedule, string? CheckSchedule, string? TestSchedule)>> SchedulesAsync(CancellationToken cancellationToken)
+    /// <summary>The enabled jobs for the scheduler; server backups have no check schedule, only versioned ones a test.</summary>
+    public async Task<IReadOnlyList<BackupSchedule>> SchedulesAsync(CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
-        return [.. await connection.QueryAsync<(long, string, string?, string?)>(new CommandDefinition(
-            "SELECT id, schedule, check_schedule, test_schedule FROM backup_jobs WHERE enabled = 1", cancellationToken: cancellationToken))];
+        var rows = await connection.QueryAsync<(long Id, string Schedule, string? CheckSchedule, string? TestSchedule, string UpdatedAt)>(new CommandDefinition(
+            "SELECT id, schedule, check_schedule, test_schedule, updated_at FROM backup_jobs WHERE enabled = 1", cancellationToken: cancellationToken));
+        var started = (await connection.QueryAsync<(long Id, string Kind, string StartedAt)>(new CommandDefinition(
+            "SELECT job_id, CASE kind WHEN 'repair' THEN 'backup' ELSE kind END, max(started_at) FROM backup_runs GROUP BY 1, 2", cancellationToken: cancellationToken)))
+            .ToDictionary(run => (run.Id, Enum.Parse<BackupRunKind>(run.Kind, ignoreCase: true)), run => SessionService.Parse(run.StartedAt));
+        var result = new List<BackupSchedule>();
+        foreach (var row in rows)
+        {
+            var changed = SessionService.Parse(row.UpdatedAt);
+            var cron = new Dictionary<BackupRunKind, string>();
+            var since = new Dictionary<BackupRunKind, DateTimeOffset>();
+            foreach (var (kind, schedule) in new[] { (BackupRunKind.Backup, row.Schedule), (BackupRunKind.Check, row.CheckSchedule), (BackupRunKind.Test, row.TestSchedule) })
+            {
+                if (schedule is not null)
+                {
+                    cron[kind] = schedule;
+                    since[kind] = started.TryGetValue((row.Id, kind), out var last) && last > changed ? last : changed;
+                }
+            }
+            result.Add(new BackupSchedule(row.Id, cron, since, await RetryAtAsync(connection, row.Id, cancellationToken)));
+        }
+        return result;
     }
+
+    /// <summary>When the job's failed backup is tried again; null when it is not or the job is at work.</summary>
+    private async Task<DateTimeOffset?> RetryAtAsync(SqliteConnection connection, long id, CancellationToken cancellationToken) =>
+        _active.ContainsKey(id) ? null : BackupRetries.Next(await PastRunsAsync(connection, id, cancellationToken));
+
+    private static async Task<IReadOnlyList<BackupPastRun>> PastRunsAsync(SqliteConnection connection, long id, CancellationToken cancellationToken) =>
+        [.. (await connection.QueryAsync<RunRow>(new CommandDefinition(
+            SelectRun + " WHERE job_id = @id AND kind IN ('backup', 'repair') ORDER BY id DESC LIMIT 10", new { id }, cancellationToken: cancellationToken)))
+            .Select(View).Select(run => new BackupPastRun(run.Trigger, run.State, run.ErrorCode, run.StartedAt, run.FinishedAt))];
 
     /// <summary>
     /// Tells administrators once about each enabled job without a successful run for longer than its limit, until it
@@ -553,6 +582,8 @@ public sealed partial class BackupJobService(
         finally
         {
             _active.TryRemove(id, out _);
+            // A run that failed may be tried again.
+            Changed?.Invoke();
         }
     }
 
@@ -717,6 +748,7 @@ public sealed partial class BackupJobService(
 
     private async Task FinishAsync(JobRow row, long runId, BackupRunKind kind, BackupRunState state, PithyxException? error, ResticReport report)
     {
+        var known = false;
         await using (var connection = await connections.OpenAsync(CancellationToken.None))
         {
             await connection.ExecuteAsync(
@@ -745,6 +777,10 @@ public sealed partial class BackupJobService(
                         ? null
                         : JsonSerializer.Serialize(report.WarningItems.Where(item => item.Item.Length > 0).Select(item => new BackupUnreadable(item.Item, item.Reason)), _json),
                 });
+            if (kind == BackupRunKind.Backup && await PastRunsAsync(connection, row.Id, CancellationToken.None) is [var run, var before, ..])
+            {
+                known = BackupRetries.Known(row.Schedule, run, before, TimeZoneInfo.Local);
+            }
         }
         LogRunFinished(row.Id, runId, state, error?.Code);
         if (error is not null && error.Code.StartsWith("backup.target.", StringComparison.Ordinal))
@@ -766,7 +802,7 @@ public sealed partial class BackupJobService(
             BackupRunState.Warning => RunWarningCode,
             _ => null,
         };
-        if (code is not null)
+        if (code is not null && !known)
         {
             await notifications.CreateForAdministratorsAsync(new NotificationDraft(code, new Dictionary<string, object?>
             {
@@ -1136,6 +1172,11 @@ public sealed partial class BackupJobService(
             "SELECT repository_bytes FROM backup_runs WHERE job_id = @id AND repository_bytes IS NOT NULL ORDER BY id DESC LIMIT 1",
             new { id = row.Id },
             cancellationToken: cancellationToken));
+        var next = settings.Enabled ? CronSchedule.Parse(settings.Schedule).Next(now, TimeZoneInfo.Local) : null;
+        if (settings.Enabled && await RetryAtAsync(connection, row.Id, cancellationToken) is { } retry && retry > now && !(next <= retry))
+        {
+            next = retry;
+        }
         return new BackupJob(
             row.Id,
             KindOf(row),
@@ -1143,7 +1184,7 @@ public sealed partial class BackupJobService(
             row.Repository,
             settings,
             SessionService.Parse(row.CreatedAt),
-            settings.Enabled ? CronSchedule.Parse(settings.Schedule).Next(now, TimeZoneInfo.Local) : null,
+            next,
             settings.Enabled && settings.CheckSchedule is not null ? CronSchedule.Parse(settings.CheckSchedule).Next(now, TimeZoneInfo.Local) : null,
             lastRun is null ? null : View(lastRun),
             lastCheck is null ? null : View(lastCheck),

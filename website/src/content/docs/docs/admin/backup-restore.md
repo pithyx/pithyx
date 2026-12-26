@@ -45,7 +45,7 @@ A file whose data is damaged in the backup never takes the place of a good one: 
 
 Files come back with their owner, group, permissions, ACLs and times. When they go into another shared folder or home than the one they came from, or come from another box, they get the owner and the rights of the folder they go into instead, so its users can open them. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
 
-The box restores into a hidden folder `.pithyx-restore-<number>` in the folder the entries go to (back where they were: in the shared folder) and moves them from there, so a restore needs space there for what it restores. A shared folder or home that is gone cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
+The box restores into a hidden folder `.pithyx-restore-<number>` in the folder the entries go to (back where they were: in the shared folder) and moves them from there, so a restore needs space there for what it restores. A shared folder or home that was deleted in Pithyx cannot take the entries back where they were ([`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) with the reason place); restore them into another folder instead.
 
 Every restore and download is recorded in the Log Center's source **audit**, and so is every previewed file, once for as long as you keep looking at it.
 

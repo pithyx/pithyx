@@ -7,7 +7,7 @@ sidebar:
   order: 11
 ---
 
-Settings > **Backup and restore** saves the configuration of the box (users, shared folders, file services, schedules and more) into one password-protected file and restores it later. It does not back up the files on your pools or the data of apps; the **Backup** app sends those to other servers on a schedule ([Box backups](/docs/admin/backup-jobs/)). Configuration backups are manual: there is no schedule.
+Settings > **Backup and restore** saves the configuration of the box (users, shared folders, file services, schedules and more) into one password-protected file and restores it later. It does not back up the files on your pools or the data of apps; the **Backup** app sends those to another device or rented storage on a schedule ([Box backups](/docs/admin/backup-jobs/)). Configuration backups are manual: there is no schedule.
 
 ## Creating a backup
 

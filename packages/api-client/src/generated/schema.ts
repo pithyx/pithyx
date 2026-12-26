@@ -5186,7 +5186,7 @@ export type components = {
             nextCheckAt: null | string;
             /**
              * Format: date-time
-             * @description When the schedule runs it next; null when it is disabled.
+             * @description When it runs next: at its scheduled time, or before that when a failed run is tried again; null when it is disabled.
              */
             nextRunAt: null | string;
             /**
@@ -5547,7 +5547,7 @@ export type components = {
             startedAt: string;
             /** @description How it ended, or that it runs. */
             state: components["schemas"]["BackupRunState"];
-            /** @description The schedule or an administrator. */
+            /** @description The schedule, also for a missed run and another try, or an administrator. */
             trigger: components["schemas"]["BackupRunTrigger"];
             /** @description The first 100 files and folders it could not read; empty when it read everything. */
             unreadable: components["schemas"]["BackupUnreadable"][];

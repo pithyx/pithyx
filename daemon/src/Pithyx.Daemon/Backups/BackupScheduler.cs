@@ -5,8 +5,8 @@ namespace Pithyx.Daemon.Backups;
 
 /// <summary>
 /// Starts the enabled jobs' runs and checks on their schedules (cron in the box's time zone) and tells administrators
-/// about overdue jobs (D415). It sleeps until the next time something is due or a job changes; a time missed while
-/// the box was off is not caught up, the overdue warning covers it.
+/// about overdue jobs (D415). It sleeps until the next time something is due or a job changes. What the box missed while
+/// it was off runs soon after the start, and a backup that failed for a reason that may pass is tried again (D438).
 /// </summary>
 public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider time, ILogger<BackupScheduler> logger) : BackgroundService
 {
@@ -16,7 +16,8 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
     /// <summary>How long a check or a restore test waits when the job runs already.</summary>
     public static readonly TimeSpan BusyRetry = TimeSpan.FromMinutes(15);
 
-    private readonly Dictionary<(long Id, BackupRunKind Kind), (string Cron, DateTimeOffset Next)> _next = [];
+    /// <summary>What is due when; <c>Tried</c> is the last retry that was started, so it is not started twice.</summary>
+    private readonly Dictionary<(long Id, BackupRunKind Kind), (string Cron, DateTimeOffset Next, DateTimeOffset? Tried)> _next = [];
     private readonly Lock _wakeLock = new();
     private readonly SemaphoreSlim _ticking = new(1, 1);
     private CancellationTokenSource _wake = new();
@@ -86,25 +87,30 @@ public sealed partial class BackupScheduler(BackupJobService jobs, TimeProvider 
         {
             var schedules = await jobs.SchedulesAsync(cancellationToken);
             var seen = new HashSet<(long, BackupRunKind)>();
-            foreach (var (id, schedule, checkSchedule, testSchedule) in schedules)
+            foreach (var schedule in schedules)
             {
-                foreach (var (kind, cron) in new[] { (BackupRunKind.Backup, schedule), (BackupRunKind.Check, checkSchedule), (BackupRunKind.Test, testSchedule) })
+                foreach (var (kind, cron) in schedule.Cron)
                 {
-                    if (cron is null)
-                    {
-                        continue;
-                    }
-                    var key = (id, kind);
+                    var key = (schedule.Id, kind);
                     seen.Add(key);
+                    var retry = kind == BackupRunKind.Backup ? schedule.RetryAt : null;
+                    var regular = CronSchedule.Parse(cron).Next(now, TimeZoneInfo.Local) ?? DateTimeOffset.MaxValue;
                     if (!_next.TryGetValue(key, out var entry) || entry.Cron != cron)
                     {
-                        entry = (cron, CronSchedule.Parse(cron).Next(now, TimeZoneInfo.Local) ?? DateTimeOffset.MaxValue);
+                        // The first look since the box started or the schedule changed.
+                        var soon = now + BackupRetries.StartDelay;
+                        var late = BackupRetries.Missed(cron, schedule.Since[kind], now, TimeZoneInfo.Local) || retry <= soon;
+                        entry = (cron, late && soon < regular ? soon : regular, late ? retry : null);
                     }
-                    else if (entry.Next <= now)
+                    if (retry is { } at && at != entry.Tried && at < entry.Next)
                     {
+                        entry = (cron, at, at);
+                    }
+                    if (entry.Next <= now)
+                    {
+                        var started = await StartAsync(schedule.Id, kind, cancellationToken);
                         // A backup comes again soon; a check or test that meets a run would be gone for weeks, so it waits.
-                        var started = await StartAsync(id, kind, cancellationToken);
-                        entry = (cron, started || kind == BackupRunKind.Backup ? CronSchedule.Parse(cron).Next(now, TimeZoneInfo.Local) ?? DateTimeOffset.MaxValue : now + BusyRetry);
+                        entry = (cron, started || kind == BackupRunKind.Backup ? regular : now + BusyRetry, entry.Tried);
                     }
                     _next[key] = entry;
                     due = entry.Next < due ? entry.Next : due;
