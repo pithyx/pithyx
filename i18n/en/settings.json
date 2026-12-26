@@ -68,7 +68,28 @@
       "everybody": "every user",
       "effective": "ends up with: {access}",
       "webdav": "Offer over WebDAV",
-      "ftp": "Offer over FTP"
+      "ftp": "Offer over FTP",
+      "keeping": "Recycle bin and previous versions",
+      "previousVersions": "Show previous versions",
+      "previousVersionsHint": "Files and SMB clients offer the daily restore points of this folder as previous versions. Switched off, the restore points stay, and Advanced storage can still roll the folder back to one.",
+      "trashRetention": "Keep deleted items for (days)",
+      "trashRetentionHint": "0 keeps them until the recycle bin is emptied. Applies to items already in it.",
+      "trashRetentionInvalid": "Enter a whole number of days from 0 to {max, number}."
+    },
+    "quotas": {
+      "title": "Quotas",
+      "intro": "How much each user may store in this folder. A quota counts the files the user owns, also those written over SMB or SFTP, and the box notices it a few seconds late.",
+      "empty": "Nobody but administrators may write to this folder.",
+      "usage": "uses {used} of {quota}",
+      "unknown": "unknown",
+      "none": "No limit",
+      "limited": "Quota",
+      "edit": "Quota",
+      "editLabel": "Quota of {name}",
+      "dialogTitle": "Quota of {name} in this folder",
+      "size": "Quota",
+      "sizeHint": "At least {min}.",
+      "save": "Save"
     },
     "deleteDialog": {
       "title": "Delete {name}",
@@ -85,7 +106,16 @@
       "gone": "These are deleted for good:",
       "run": "Delete shared folder"
     },
-    "toolbar": "Shared folder actions"
+    "toolbar": "Shared folder actions",
+    "apps": {
+      "badge": "System",
+      "description": "The data of every app, one folder per app. Only administrators reach it unless you give it to others.",
+      "noRestorePoints": "None",
+      "editIntro": "Apps is made by the box: one folder per app with the app's data. Its name, its description and its protocols other than SMB cannot be changed, and it has no recycle bin and no previous versions.",
+      "rightsIntro": "Changes apply right away. Administrators always have Apps. Whoever else gets it sees the data of every app, which may include personal data of every user, and the other administrators are told.",
+      "rightsSmb": "Files warns before a file of a running app is changed. Over SMB nothing can warn: a change there goes straight into the app's data.",
+      "smbOnly": "Apps is offered over SMB only, never over SFTP, WebDAV or FTP."
+    }
   },
   "overview": {
     "title": "Settings",
@@ -231,7 +261,14 @@
     "uptime": "Running for",
     "unknown": "Not reported",
     "uptimeValue": "{days, plural, =0 {} one {# day, } other {# days, }}{hours, plural, one {# hour} other {# hours}}, {minutes, plural, one {# minute} other {# minutes}}",
-    "section": "This box"
+    "section": "This box",
+    "support": {
+      "section": "Support",
+      "intro": "When you ask someone for help with a problem, a support bundle gives them what they need to find it.",
+      "label": "Support bundle",
+      "hint": "Created and downloaded in the Log Center. Passwords and keys never go into it.",
+      "open": "Open in the Log Center"
+    }
   },
   "fileServices": {
     "intro": "File services let other computers open your shared folders over the network. Users sign in with their Pithyx user name and password.",
@@ -809,6 +846,10 @@
       "reverseProxy": {
         "title": "Reverse proxy",
         "description": "Proxy hosts, redirect hosts, streams and what unknown names get; uploaded certificates come with the certificates"
+      },
+      "backups": {
+        "title": "Backup app",
+        "description": "The targets of the Backup app with their SSH keys and confirmed host keys, and its jobs with their repository keys and runs"
       }
     },
     "steps": {
@@ -1166,6 +1207,11 @@
             "blocked": "Repeated failed sign-ins"
           }
         },
+        "shares": {
+          "apps": {
+            "granted": "Access to Apps given"
+          }
+        },
         "apps": {
           "elevated": {
             "critical": "App got root access"
@@ -1196,6 +1242,16 @@
             "failed": "Task of the box failed",
             "cancelled": "Task of the box cancelled",
             "interrupted": "Task of the box interrupted"
+          }
+        },
+        "backup": {
+          "alert": {
+            "runFailed": "Backup failed",
+            "runWarning": "Backup skipped files",
+            "overdue": "Backup overdue",
+            "checkFailed": "Backup check failed",
+            "testFailed": "Restore test failed",
+            "hostKeyChanged": "Backup target's host key changed"
           }
         }
       }

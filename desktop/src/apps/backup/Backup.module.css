@@ -1,0 +1,1307 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.intro {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+  text-align: center;
+}
+
+.empty > p {
+  max-width: 48ch;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.targets {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: min(32rem, 100%);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fieldLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.key {
+  display: block;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.breakable {
+  overflow-wrap: anywhere;
+}
+
+.success {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-success-surface);
+}
+
+.warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-surface);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.inline > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.inline > button {
+  flex: none;
+}
+
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.textarea {
+  min-height: 4.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  resize: vertical;
+}
+
+.plainList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.fieldset > legend {
+  padding: 0;
+}
+
+.title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.direction {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-tag);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.out {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.in {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.route {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.route > svg {
+  flex: none;
+}
+
+.routeName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.routeArrow {
+  color: var(--color-text-muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: var(--font-weight-medium);
+}
+
+.twoLines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.twoLines > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badgeRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.days {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.day {
+  width: 6px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--color-surface-3);
+}
+
+.day[data-state='succeeded'] {
+  background: var(--color-success);
+}
+
+.day[data-state='warning'],
+.day[data-state='interrupted'] {
+  background: var(--color-warning);
+}
+
+.day[data-state='failed'] {
+  background: var(--color-danger);
+}
+
+.day[data-state='cancelled'] {
+  background: var(--color-neutral-state);
+}
+
+.details {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.detailsHead {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.detailsName {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.detailsTitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panelTitle {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.panelBody {
+  padding: var(--space-3) var(--space-4);
+}
+
+.runningList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.running + .running {
+  border-top: 1px solid var(--color-border);
+}
+
+.runningHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.runningName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.runningFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.runningFacts dt {
+  color: var(--color-text-muted);
+}
+
+.runningFacts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+}
+
+.sectionTitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.unreadable {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unreadable > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.unreadable > li > :last-child {
+  flex: none;
+}
+
+/* Beside the details pane the name and the route need the room; the pane shows the next run, the size and the last runs. */
+@container pithyx-table (width < 1100px) {
+  .besideDetails :is(th, td):nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container pithyx-table (width < 900px) {
+  .besideDetails :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* A narrow table never scrolls sideways (DataTable), so its routes and two-line cells wrap instead of cutting off. */
+@container pithyx-table (width < 600px) {
+  .route {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  /* Text only: a state badge stays on one line. */
+  .twoLines > .name,
+  .twoLines > .muted {
+    white-space: normal;
+  }
+
+  /* The route takes the room it can get: the name keeps space for a word, and the line below never breaks inside one. */
+  .twoLines > .name {
+    min-width: 5.5rem;
+  }
+
+  .twoLines > .muted {
+    overflow-wrap: break-word;
+  }
+}
+
+.overview {
+  container: backup-overview / inline-size;
+}
+
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.overviewSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@container backup-overview (width < 900px) {
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.panelEnd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tileLines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tileLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stack {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-3);
+}
+
+.stack > [data-state='ok'],
+.legend > [data-state='ok']::before {
+  background: var(--color-success);
+}
+
+.stack > [data-state='warning'],
+.legend > [data-state='warning']::before {
+  background: var(--color-warning);
+}
+
+.stack > [data-state='failed'],
+.legend > [data-state='failed']::before {
+  background: var(--color-danger);
+}
+
+.legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend > span::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  content: '';
+}
+
+.legend > [data-state='added']::before {
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.legend > [data-state='size']::before {
+  background: var(--color-accent);
+}
+
+.calendarPanel {
+  min-width: 0;
+}
+
+.overview .panelHead {
+  flex-wrap: wrap;
+}
+
+.overview .panelTitle {
+  flex: 1 0 auto;
+}
+
+@container backup-overview (width < 600px) {
+  .calendarPanel .legend {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.weekday {
+  padding-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.calendarDay {
+  display: flex;
+  min-height: 44px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  text-align: start;
+  cursor: pointer;
+}
+
+.calendarDay:hover {
+  background: var(--color-surface-hover);
+}
+
+.calendarDay:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.calendarDay[data-state='ok'] {
+  border-color: transparent;
+  background: var(--color-success-surface);
+}
+
+.calendarDay[data-state='warning'] {
+  border-color: transparent;
+  background: var(--color-warning-surface);
+}
+
+.calendarDay[data-state='failed'] {
+  border-color: transparent;
+  background: var(--color-danger-surface);
+}
+
+.calendarDay[data-state='future'] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.calendarDay[data-outside] {
+  border-color: var(--color-border);
+  background: var(--color-surface-1);
+  color: var(--color-text-muted);
+}
+
+.calendarDay[data-today] {
+  border: 2px solid var(--color-accent);
+}
+
+.calendarDay[aria-pressed='true'] {
+  border: 2px solid var(--color-text);
+}
+
+.calendarDate {
+  font-weight: var(--font-weight-semibold);
+}
+
+.calendarCount {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendarDay[data-state='ok'] .calendarCount {
+  color: var(--color-success);
+}
+
+.calendarDay[data-state='warning'] .calendarCount {
+  color: var(--color-warning);
+}
+
+.calendarDay[data-state='failed'] .calendarCount {
+  color: var(--color-danger);
+}
+
+.dayProblems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.daySummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.dayRuns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dayRuns > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.attention {
+  margin: 0;
+}
+
+.introRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.introRow .intro {
+  flex: 1 1 320px;
+}
+
+.tested {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.tested svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-success);
+}
+
+.damage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-surface);
+}
+
+.allFine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-success);
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 140px auto;
+  column-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.chartSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.chartGrid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chartBar {
+  fill: var(--color-accent-subtle);
+  stroke: var(--color-accent);
+  stroke-width: 1;
+}
+
+.chartLine {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: end;
+}
+
+.axisEnd {
+  text-align: start;
+}
+
+.ticks {
+  position: relative;
+  grid-column: 2;
+  height: 1.5em;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.ticks > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.breadcrumb > [aria-current] {
+  color: var(--color-text);
+}
+
+.breadcrumbLink {
+  /* At least the 24 px target WCAG 2.2 asks for; the links of a path sit next to each other. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.breadcrumbLink:hover {
+  text-decoration: underline;
+}
+
+.breadcrumbLink:focus-visible {
+  border-radius: var(--radius-xs);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.stackPage {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* A small label in a table or list: why a version is kept, or how a file changed. */
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.tag[data-tone='accent'] {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.tag[data-tone='success'] {
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
+.tag[data-tone='danger'] {
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+}
+
+.changes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.restorePath {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.restoreHint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* The versions on a line by their time; each mark picks one. */
+.timeline {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+}
+
+.timelineTrack {
+  position: relative;
+  display: block;
+  width: calc(100% - 12px);
+  height: 28px;
+  margin-inline: 6px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center / 100%
+    1px no-repeat;
+}
+
+.timelineMark {
+  position: absolute;
+  top: 2px;
+  width: 12px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  transform: translateX(-50%);
+  background: linear-gradient(var(--color-accent), var(--color-accent)) center / 2px 16px no-repeat;
+}
+
+.timelineMark[data-protected] {
+  background-image: linear-gradient(var(--color-warning), var(--color-warning));
+}
+
+.timelineMark[data-current] {
+  background: linear-gradient(var(--color-text), var(--color-text)) center / 4px 24px no-repeat;
+}
+
+.timelineEnds {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.entryName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.entryName > svg {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* The selected file as it was in the version; it scrolls by itself, so the versions below stay near. */
+.preview {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-2);
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: 278px;
+}
+
+.preview:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.fileVersions {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fileVersions > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+}
+
+.fileVersions .breadcrumbLink {
+  gap: var(--space-1);
+}
+
+.fileVersions .breadcrumbLink[aria-current] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The selection and the restore button, kept in view below the list. */
+.restoreBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+}
+
+.choice {
+  display: grid;
+  gap: 2px;
+}
+
+.choiceHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.chooser {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chooserCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+  cursor: pointer;
+}
+
+/* The guide's places: more of them, so the icon stands beside the text and the fields below stay in view. */
+.guideCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  padding-block: var(--space-3);
+}
+
+.guideCard > .guideIcon {
+  grid-row: span 2;
+}
+
+.chooserCard:hover {
+  background: var(--color-surface-hover);
+}
+
+.chooserCard:has(input:checked) {
+  border-color: var(--color-accent);
+  outline: 1px solid var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.chooserCard:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.chooserWay {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.chooserBox,
+.chooserPlace {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.chooserBox {
+  background: var(--color-accent);
+}
+
+.chooserPlace {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.chooserTitle {
+  font-weight: var(--font-weight-medium);
+}
+
+.chooserText {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.chooserPoints {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* What most backups leave as it is, folded away below the choices that matter. */
+.more > summary {
+  width: fit-content;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.more[open] > summary {
+  margin-bottom: var(--space-4);
+}
+
+.more > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The selects have a label above them; everything lines up with the fields. */
+.restoreToolbar {
+  align-items: flex-end;
+}
+
+/* The search field stands at the start of its row by default; here the fields beside it have labels above them. */
+.restoreToolbar > * {
+  align-self: flex-end;
+}
+
+/* The guide of a new backup (D427): its questions, the folders and apps and the summary. */
+
+/* Four places (the legend is the first child) stand two by two instead of three and one. */
+.chooser:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(max(16rem, 40%), 1fr));
+}
+
+.guideSteps {
+  container: backup-guide-steps / inline-size;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideSteps > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 3px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.guideSteps > li[data-state] {
+  border-color: var(--color-accent);
+}
+
+.guideSteps > li[data-state='current'] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.guideNumber {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  font-size: var(--font-size-sm);
+}
+
+.guideSteps > li[data-state] > .guideNumber {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+@container backup-guide-steps (width < 480px) {
+  .guideSteps > li {
+    flex-direction: column;
+    gap: var(--space-1);
+    text-align: center;
+  }
+}
+
+.guideIcon {
+  color: var(--color-accent);
+}
+
+.guideFolders {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+
+.guideFolders > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+}
+
+.guideFolders > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.guideFolder {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.guideSummary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-2);
+}
+
+.guideSummary > dt {
+  color: var(--color-text-muted);
+}
+
+.guideSummary > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

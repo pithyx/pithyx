@@ -37,10 +37,12 @@ import {
   ToolbarSeparator,
 } from '@pithyx/ui';
 import {
+  IconApps,
   IconArrowLeft,
   IconArrowRight,
   IconArrowUp,
   IconChevronRight,
+  IconClearAll,
   IconClipboard,
   IconClock,
   IconCopy,
@@ -52,12 +54,14 @@ import {
   IconFile,
   IconFolder,
   IconHistory,
+  IconInfoCircle,
   IconLayoutSidebarRight,
   IconListDetails,
   IconLock,
   IconMenu2,
   IconPencil,
   IconRefresh,
+  IconSearch,
   IconScissors,
   IconServer2,
   IconTrash,
@@ -89,7 +93,7 @@ import {
   type DraggedEntries,
   type DropTarget,
 } from './drop';
-import { dragKindOf, FolderView } from './FolderView';
+import { dragKindOf, FolderView, type EntryDescription } from './FolderView';
 import { compareEntries } from './order';
 import { addFileShortcuts } from '../../items/ItemsLayer';
 import { itemsKey } from '../../items/query';
@@ -108,8 +112,10 @@ import {
 } from './selection';
 import { createTransfers, type Transfers } from './transfers';
 import { TrashView, trashKey } from './TrashView';
-import { RECENT_PLACE, useRecentFiles, type RecentFile } from './recent';
+import { clearRecentFiles, RECENT_PLACE, useRecentFiles, type RecentFile } from './recent';
 import { RecentView } from './RecentView';
+import { SEARCH_PLACE, useFileSearch, type SearchHit } from './search';
+import { SearchView } from './SearchView';
 import { VersionsDialog } from './VersionsDialog';
 import { createThumbnails, thumbnailKey } from './thumbnails';
 import {
@@ -133,6 +139,8 @@ type Layout = 'list' | 'grid';
 
 /** The place of the administrators' list of every other user's home; real share ids are numbers. */
 const HOMES = 'homes';
+
+const appsKey = ['files', 'apps'] as const;
 
 function restoreLayout(saved: unknown): Layout {
   return typeof saved === 'object' &&
@@ -232,19 +240,41 @@ export function FilesApp({ app }: { app: PithyxApp }) {
   const atHomes = place.share === HOMES && userHomes.length > 0;
   const recent = useRecentFiles();
   const atRecent = place.share === RECENT_PLACE && recent !== undefined;
+  // A search over every place keeps its text as the place's path, so back, forward and the layout bring it back.
+  const atSearch = place.share === SEARCH_PLACE;
+  const everywhere = atSearch ? place.path : '';
+  const found = useFileSearch(everywhere, { limit: 200, enabled: atSearch });
   // Each home is a share of its own (its trash, versions and pool), so the homes are listed as folders that open it.
   const homeEntries: FileEntry[] = userHomes
     .map((home): FileEntry => ({ name: home.name, kind: 'folder', size: 0, modified: '' }))
     .sort((a, b) => compareEntries(a, b, sort.key, sort.order));
   const share: ShareInfo | undefined =
-    atHomes || atRecent
+    atHomes || atRecent || atSearch
       ? undefined
       : (shareList.find((candidate) => candidate.id === place.share) ?? shareList[0]);
   const shareId = share?.id ?? null;
   const inUserHome = share?.kind === 'userHome';
   const path = share?.id === place.share ? place.path : '';
   const view = share?.id === place.share ? place.view : 'folder';
-  const writable = share?.access === 'readWrite';
+  // Apps (D409): one folder per app, which only the box adds and removes, so its top is read-only. It has no recycle
+  // bin and no previous versions, and apps never open its files.
+  const appsShare = shareList.find((candidate) => candidate.kind === 'apps');
+  const inApps = share?.kind === 'apps';
+  const atAppsTop = inApps && path === '';
+  const versions = share !== undefined && share.previousVersions !== false;
+  const appsFolders = useQuery({
+    queryKey: appsKey,
+    queryFn: () => filesCall(app, 'internal.files.appsFolders', {}),
+    enabled: appsShare !== undefined,
+  });
+  const writable = share?.access === 'readWrite' && !atAppsTop;
+  const [appsWarning, setAppsWarning] = useState<{
+    apps: string[];
+    answer: (go: boolean) => void;
+  } | null>(null);
+  // The apps whose folders the user chose to change while they run; this window does not ask about them again.
+  const appsConfirmed = useRef(new Set<string>());
+  const openers = inApps ? [] : (installed ?? []);
   const here = `${shareId ?? ''}:${path}:${view}`;
 
   const [announcement, setAnnouncement] = useState<string | null>(null);
@@ -299,11 +329,13 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     ? t('shares.homes')
     : atRecent
       ? t('recent.title')
-      : view === 'trash'
-        ? t('trash')
-        : path === ''
-          ? (share?.name ?? '')
-          : nameOf(path);
+      : atSearch
+        ? t('find.title', { query: everywhere.trim() })
+        : view === 'trash'
+          ? t('trash')
+          : path === ''
+            ? (share?.name ?? '')
+            : nameOf(path);
 
   // The window title and the saved place follow the folder on screen (the window manager and the layout live
   // outside React).
@@ -315,10 +347,12 @@ export function FilesApp({ app }: { app: PithyxApp }) {
   useEffect(() => {
     if (atRecent) {
       void app.session.save({ share: RECENT_PLACE, path: '', view: 'folder', layout });
+    } else if (atSearch) {
+      void app.session.save({ share: SEARCH_PLACE, path: everywhere, view: 'folder', layout });
     } else if (shareId !== null) {
       void app.session.save({ share: shareId, path, view, layout });
     }
-  }, [app, atRecent, shareId, path, view, layout]);
+  }, [app, atRecent, atSearch, everywhere, shareId, path, view, layout]);
   // Thumbnails rendered by the daemon arrive as events: syncing with the SDK.
   useEffect(() => onThumbnails(app, thumbnails.receive), [app, thumbnails]);
   const thumbnailSize = layout === 'grid' ? 'large' : 'small';
@@ -456,6 +490,80 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     [app, client],
   );
 
+  /** The name users know an app by: its own while installed, else what the box kept, else its id. */
+  function appTitle(id: string): string {
+    if (installed?.some((candidate) => candidate.id === id) === true) {
+      return appName(id);
+    }
+    return appsFolders.data?.folders.find((candidate) => candidate.id === id)?.name ?? id;
+  }
+
+  /** An app folder at the top of Apps, by its app's name and whether the app is there or runs. */
+  function describeApp(entry: FileEntry): EntryDescription | null {
+    const about = appsFolders.data?.folders.find((candidate) => candidate.id === entry.name);
+    if (about === undefined) {
+      return null;
+    }
+    return {
+      title: appTitle(about.id),
+      state: !about.installed
+        ? { text: t('apps.notInstalled'), tone: 'neutral' }
+        : about.running
+          ? { text: t('apps.running'), tone: 'success' }
+          : undefined,
+    };
+  }
+
+  /** The app whose folder in Apps a folder is in, or null outside Apps and at its top. */
+  function appOf(at: string | null, folder: string): string | null {
+    return at !== null && at === appsShare?.id && folder !== ''
+      ? (folder.split('/')[0] ?? null)
+      : null;
+  }
+
+  /**
+   * Whether a change of files may go ahead: a change in the folder of an app that runs asks first (D409), since the
+   * app may have its files open. SMB cannot ask, so the dialogs that give access to Apps say so.
+   */
+  async function mayWrite(places: readonly { share: string | null; folder: string }[]) {
+    const ids = [
+      ...new Set(
+        places
+          .map((at) => appOf(at.share, at.folder))
+          .filter((id) => id !== null && !appsConfirmed.current.has(id)),
+      ),
+    ] as string[];
+    if (ids.length === 0) {
+      return true;
+    }
+    let state;
+    try {
+      state = await client.query({
+        queryKey: appsKey,
+        queryFn: () => filesCall(app, 'internal.files.appsFolders', {}),
+        staleTime: 0,
+      });
+    } catch (error) {
+      await report(error);
+      return false;
+    }
+    const running = ids.filter((id) =>
+      state.folders.some((candidate) => candidate.id === id && candidate.running),
+    );
+    if (running.length === 0) {
+      return true;
+    }
+    const go = await new Promise<boolean>((answer) => {
+      setAppsWarning({ apps: running, answer });
+    });
+    if (go) {
+      for (const id of running) {
+        appsConfirmed.current.add(id);
+      }
+    }
+    return go;
+  }
+
   async function run(operation: FileOperation) {
     try {
       track(await app.files.run(operation), operation);
@@ -465,8 +573,12 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     }
   }
 
-  function remove(items: FileItems, permanent: boolean) {
-    if (shareId === null || isEmpty(items)) {
+  async function remove(items: FileItems, permanent: boolean) {
+    if (
+      shareId === null ||
+      isEmpty(items) ||
+      !(await mayWrite([{ share: shareId, folder: path }]))
+    ) {
       return;
     }
     // Optimistic: the entries leave the list at once and come back if the job fails.
@@ -483,11 +595,18 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     });
   }
 
-  function paste() {
+  async function paste() {
     if (clipboard === null || shareId === null) {
       return;
     }
     if (clipboard.mode === 'cut' && clipboard.share === shareId && clipboard.folder === path) {
+      return;
+    }
+    const touched = [{ share: shareId, folder: path }];
+    if (clipboard.mode === 'cut') {
+      touched.push({ share: clipboard.share, folder: clipboard.folder });
+    }
+    if (!(await mayWrite(touched))) {
       return;
     }
     void run({
@@ -519,7 +638,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     policy?: ConflictPolicy,
     intoShare: string | null = shareId,
   ) {
-    if (intoShare === null) {
+    if (intoShare === null || !(await mayWrite([{ share: intoShare, folder: into }]))) {
       return;
     }
     const conflicts: File[] = [];
@@ -567,7 +686,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
 
   /** Creates a folder or an empty file under a free default name and starts renaming it. */
   async function createEntry(kind: 'folder' | 'file') {
-    if (shareId === null) {
+    if (shareId === null || !(await mayWrite([{ share: shareId, folder: path }]))) {
       return;
     }
     const taken = new Set(folder.entries.map((entry) => entry.name));
@@ -647,7 +766,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     }
   }
 
-  async function openRecent(file: RecentFile) {
+  async function openRecent(file: Pick<RecentFile, 'share' | 'path' | 'size' | 'modified'>) {
     const entry: FileEntry = {
       name: nameOf(file.path),
       kind: 'file',
@@ -661,7 +780,11 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         (candidate) => candidate.id === String(file.share) && candidate.access === 'readWrite',
       ),
     };
-    const action = defaultAction(entry, installed ?? [], useFileDefaults.getState().choices);
+    const action = defaultAction(
+      entry,
+      at.share === appsShare?.id ? [] : (installed ?? []),
+      useFileDefaults.getState().choices,
+    );
     if (action.kind === 'view') {
       await openIn(entry, 'viewer', at);
     } else if (action.kind === 'app') {
@@ -671,8 +794,8 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     }
   }
 
-  /** Shows a recent file in its folder, selected. */
-  function showRecent(file: RecentFile) {
+  /** Shows a recent file or a search hit in its folder, selected. */
+  function showRecent(file: Pick<RecentFile, 'share' | 'path'>) {
     const target = {
       share: String(file.share),
       path: parentOf(file.path),
@@ -685,6 +808,20 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     });
   }
 
+  /** Opens a search hit: a file as in its folder, a folder by going into it. */
+  function openHit(hit: SearchHit) {
+    if (hit.kind === 'folder') {
+      go({ share: String(hit.share), path: hit.path, view: 'folder' });
+    } else {
+      void openRecent(hit);
+    }
+  }
+
+  /** Leaves the folder's own search for a search over every place with the same text. */
+  function searchEverywhere(text: string) {
+    go({ share: SEARCH_PLACE, path: text, view: 'folder' });
+  }
+
   async function open(entry: FileEntry) {
     if (atHomes) {
       const home = userHomes.find((candidate) => candidate.name === entry.name);
@@ -694,7 +831,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
       return;
     }
     const target = joinPath(path, entry.name);
-    const action = defaultAction(entry, installed ?? [], useFileDefaults.getState().choices);
+    const action = defaultAction(entry, openers, useFileDefaults.getState().choices);
     if (action.kind === 'download') {
       await app.files.download(location, target).catch(report);
     } else if (action.kind === 'view') {
@@ -758,11 +895,15 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         toClipboard(action);
         break;
       case 'paste':
-        paste();
+        void paste();
         break;
       case 'rename':
         if (entry !== undefined && writable) {
-          setRenaming(entry.name);
+          void mayWrite([{ share: shareId, folder: path }]).then((go) => {
+            if (go) {
+              setRenaming(entry.name);
+            }
+          });
         }
         break;
       case 'addToDesktop':
@@ -784,13 +925,16 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         }
         break;
       case 'versions':
-        if (entry !== undefined && shareId !== null) {
+        if (entry !== undefined && shareId !== null && versions) {
           setVersionsOf({ share: shareId, path: joinPath(path, entry.name), name: entry.name });
         }
         break;
       case 'delete':
-        if (writable) {
-          remove(toItems(selection), false);
+        // Apps has no recycle bin: a delete there is permanent and asks first.
+        if (writable && inApps && selectedCount(selection, folder.total) > 0) {
+          setConfirmPermanent(toItems(selection));
+        } else if (writable) {
+          void remove(toItems(selection), false);
         }
         break;
       case 'deletePermanent':
@@ -872,7 +1016,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         zone.target.share,
       );
     } else {
-      dropEntries(
+      void dropEntries(
         event.dataTransfer.getData(ENTRIES_TYPE),
         zone.target,
         event.ctrlKey || event.altKey,
@@ -890,10 +1034,17 @@ export function FilesApp({ app }: { app: PithyxApp }) {
     };
   }
 
-  function dropEntries(data: string, target: DropTarget, copy: boolean) {
+  async function dropEntries(data: string, target: DropTarget, copy: boolean) {
     const dragged = parseDragged(data);
     const items = dragged === null ? null : itemsToDrop(dragged, target);
     if (dragged?.share == null || items === null) {
+      return;
+    }
+    const touched = [{ share: target.share, folder: target.path }];
+    if (!copy) {
+      touched.push({ share: dragged.share, folder: dragged.folder });
+    }
+    if (!(await mayWrite(touched))) {
       return;
     }
     void run({
@@ -912,9 +1063,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
       ? []
       : folder.entries.filter((entry) => selectedItems.names.includes(entry.name));
   const appActions =
-    chosen.length > 0 && chosen.length === count
-      ? actionsFor(chosen, installed ?? [], writable)
-      : [];
+    chosen.length > 0 && chosen.length === count ? actionsFor(chosen, openers, writable) : [];
 
   function runAppAction(index: number) {
     const offered = appActions[index];
@@ -951,7 +1100,17 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         variant="bar"
         className={styles.commands}
         end={
-          view === 'folder' && !atRecent ? (
+          atRecent ? (
+            <Button
+              size="sm"
+              variant="quiet"
+              isDisabled={recent.length === 0}
+              onPress={() => void clearRecentFiles().catch(report)}
+            >
+              <IconClearAll size={18} stroke={1.75} aria-hidden />
+              <span className={styles.viewLabel}>{t('recent.clear')}</span>
+            </Button>
+          ) : view === 'folder' && !atSearch ? (
             <>
               <Button
                 size="sm"
@@ -1090,6 +1249,11 @@ export function FilesApp({ app }: { app: PithyxApp }) {
               {t('recent.title')}
             </span>
           )}
+          {atSearch && (
+            <span className={styles.crumb} aria-current="page">
+              {t('find.crumb')}
+            </span>
+          )}
           {(atHomes || inUserHome) && (
             <button
               type="button"
@@ -1146,7 +1310,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         <IconButton
           label={t('refresh')}
           size="sm"
-          isDisabled={view !== 'folder' || atRecent}
+          isDisabled={view !== 'folder' || atRecent || atSearch}
           onPress={refresh}
         >
           <IconRefresh size={18} stroke={1.75} />
@@ -1158,14 +1322,62 @@ export function FilesApp({ app }: { app: PithyxApp }) {
             placeholder={t('search', { folder: title })}
             value={search}
             onChange={setSearch}
+            onSubmit={() => {
+              if (searching) {
+                searchEverywhere(search.trim());
+              }
+            }}
+          />
+        )}
+        {searching && !atSearch && (
+          <Button
+            size="sm"
+            variant="quiet"
+            onPress={() => {
+              searchEverywhere(search.trim());
+            }}
+          >
+            <IconSearch size={18} stroke={1.75} aria-hidden />
+            <span className={styles.viewLabel}>{t('find.everywhere')}</span>
+          </Button>
+        )}
+        {atSearch && (
+          <SearchField
+            className={styles.search}
+            label={t('find.label')}
+            placeholder={t('find.label')}
+            value={everywhere}
+            onChange={(text) => {
+              setPlace({ share: SEARCH_PLACE, path: text, view: 'folder' });
+            }}
+            autoFocus
           />
         )}
       </div>
-      {view === 'folder' && !writable && share !== undefined && (
+      {atSearch && found !== undefined && !found.complete && (
+        <p className={styles.infoBar}>
+          <IconInfoCircle size={16} stroke={1.75} aria-hidden />
+          {t('find.incomplete')}
+        </p>
+      )}
+      {view === 'folder' && share !== undefined && atAppsTop ? (
+        <p className={styles.infoBar}>
+          <IconInfoCircle size={16} stroke={1.75} aria-hidden />
+          {t('apps.topInfo')}
+        </p>
+      ) : view === 'folder' && share !== undefined && !writable ? (
         <p className={styles.infoBar}>
           <IconLock size={16} stroke={1.75} aria-hidden />
           {t('readOnlyInfo', { name: share.name })}
         </p>
+      ) : (
+        view === 'folder' &&
+        inApps && (
+          <p className={styles.infoBar}>
+            <IconInfoCircle size={16} stroke={1.75} aria-hidden />
+            {t('apps.folderInfo', { app: appTitle(appOf(shareId, path) ?? '') })}
+          </p>
+        )
       )}
       <div className={styles.split} data-sidebar-open={sidebarOpen ? '' : undefined}>
         <nav
@@ -1244,6 +1456,32 @@ export function FilesApp({ app }: { app: PithyxApp }) {
             </Fragment>
           ))}
           <hr className={styles.sideRule} />
+          {appsShare !== undefined && (
+            <button
+              type="button"
+              className={styles.sideItem}
+              aria-current={inApps && view === 'folder' ? 'page' : undefined}
+              onClick={() => {
+                go({ share: appsShare.id, path: '', view: 'folder' });
+              }}
+            >
+              <IconApps className={styles.sideIcon} size={16} stroke={1.75} aria-hidden />
+              <span className={styles.sideName}>{appsShare.name}</span>
+              {appsShare.unavailable !== undefined ? (
+                <span className={styles.sideNote}>{t('shares.unavailable')}</span>
+              ) : (
+                appsShare.access !== 'readWrite' && (
+                  <IconLock
+                    className={styles.sideLock}
+                    size={14}
+                    stroke={1.75}
+                    role="img"
+                    aria-label={t('readOnly')}
+                  />
+                )
+              )}
+            </button>
+          )}
           {userHomes.length > 0 && (
             <button
               type="button"
@@ -1273,7 +1511,16 @@ export function FilesApp({ app }: { app: PithyxApp }) {
           )}
         </nav>
         <div className={styles.main}>
-          {atRecent ? (
+          {atSearch ? (
+            <SearchView
+              hits={found?.hits ?? []}
+              shares={shareList}
+              query={everywhere.trim()}
+              format={app.format}
+              onOpen={openHit}
+              onShow={showRecent}
+            />
+          ) : atRecent ? (
             <RecentView
               files={recent}
               shares={shareList}
@@ -1397,7 +1644,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
               }}
               onDropEntries={(data, into, copy) => {
                 if (shareId !== null && writable) {
-                  dropEntries(
+                  void dropEntries(
                     data,
                     { share: shareId, path: into === null ? path : joinPath(path, into) },
                     copy,
@@ -1415,14 +1662,16 @@ export function FilesApp({ app }: { app: PithyxApp }) {
               }}
               folderKey={here}
               format={app.format}
+              describe={atAppsTop ? describeApp : undefined}
             />
           )}
         </div>
-        {detailsOpen && view === 'folder' && !atRecent && (
+        {detailsOpen && view === 'folder' && !atRecent && !atSearch && (
           <DetailsPane
             entry={detailEntry}
             thumbnail={detailEntry === undefined ? null : thumbnailOf(detailEntry)}
             format={app.format}
+            versions={versions}
             onAction={act}
           />
         )}
@@ -1433,20 +1682,26 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         text={
           atRecent
             ? t('items', { count: recent.length })
-            : atHomes
-              ? count > 0
-                ? t('selected', { count })
-                : searching
-                  ? t('searchResults', { count: homeList.length })
-                  : t('items', { count: userHomes.length })
-              : view === 'trash'
+            : atSearch
+              ? found === undefined
                 ? ''
-                : (announcement ??
-                  (count > 0
-                    ? t('selected', { count })
-                    : searching
-                      ? t('searchResults', { count: folder.total })
-                      : t('items', { count: folder.total })))
+                : found.more
+                  ? t('find.more', { count: found.hits.length })
+                  : t('searchResults', { count: found.hits.length })
+              : atHomes
+                ? count > 0
+                  ? t('selected', { count })
+                  : searching
+                    ? t('searchResults', { count: homeList.length })
+                    : t('items', { count: userHomes.length })
+                : view === 'trash'
+                  ? ''
+                  : (announcement ??
+                    (count > 0
+                      ? t('selected', { count })
+                      : searching
+                        ? t('searchResults', { count: folder.total })
+                        : t('items', { count: folder.total })))
         }
         onCancel={(job) => {
           void app.jobs.cancel(job).catch(report);
@@ -1475,6 +1730,8 @@ export function FilesApp({ app }: { app: PithyxApp }) {
           viewable={menuEntry !== null && defaultAction(menuEntry).kind === 'view'}
           writable={writable}
           openOnly={atHomes}
+          withoutTrash={inApps}
+          withoutVersions={!versions}
           canPaste={clipboard !== null}
           appActions={appActions.map((offered) => ({
             label: manifestText(offered.action.label, i18n.language),
@@ -1540,13 +1797,13 @@ export function FilesApp({ app }: { app: PithyxApp }) {
                 event.preventDefault();
               }}
             >
-              {openWithChoices(openWith, installed ?? []).map((choice) => {
+              {openWithChoices(openWith, openers).map((choice) => {
                 const appId = choice.startsWith('app:') ? choice.slice('app:'.length) : null;
                 const icon =
                   appId === null
                     ? ''
                     : (installed?.find((candidate) => candidate.id === appId)?.icon ?? '');
-                const current = choice === currentChoice(openWith, installed ?? [], fileChoices);
+                const current = choice === currentChoice(openWith, openers, fileChoices);
                 return (
                   <li key={choice}>
                     <button
@@ -1625,7 +1882,7 @@ export function FilesApp({ app }: { app: PithyxApp }) {
               variant="danger"
               onPress={() => {
                 if (confirmPermanent !== null) {
-                  remove(confirmPermanent, true);
+                  void remove(confirmPermanent, true);
                 }
                 setConfirmPermanent(null);
               }}
@@ -1636,6 +1893,48 @@ export function FilesApp({ app }: { app: PithyxApp }) {
         }
       >
         <p>{t('dialog.permanentBody', { count })}</p>
+        {inApps && <p>{t('apps.noTrash')}</p>}
+      </Dialog>
+      <Dialog
+        isOpen={appsWarning !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            appsWarning?.answer(false);
+            setAppsWarning(null);
+          }
+        }}
+        role="alertdialog"
+        title={t('apps.runningTitle', { count: appsWarning?.apps.length ?? 1 })}
+        actions={
+          <>
+            <Button
+              onPress={() => {
+                appsWarning?.answer(false);
+                setAppsWarning(null);
+              }}
+            >
+              {t('dialog.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onPress={() => {
+                appsWarning?.answer(true);
+                setAppsWarning(null);
+              }}
+            >
+              {t('apps.runningConfirm')}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {t('apps.runningBody', {
+            count: appsWarning?.apps.length ?? 1,
+            apps: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+              (appsWarning?.apps ?? []).map(appTitle),
+            ),
+          })}
+        </p>
       </Dialog>
       <Dialog
         isOpen={conflict !== null}
@@ -1764,11 +2063,14 @@ function DetailsPane({
   entry,
   thumbnail,
   format,
+  versions,
   onAction,
 }: {
   entry: FileEntry | undefined;
   thumbnail: string | null;
   format: PithyxApp['format'];
+  /** Whether the place keeps previous versions (Apps does not). */
+  versions: boolean;
   onAction: (action: FilesAction) => void;
 }) {
   const { t } = useTranslation('files');
@@ -1813,15 +2115,17 @@ function DetailsPane({
                 <IconDownload size={16} stroke={1.75} aria-hidden />
                 {t('actions.download')}
               </Button>
-              <Button
-                size="sm"
-                onPress={() => {
-                  onAction('versions');
-                }}
-              >
-                <IconHistory size={16} stroke={1.75} aria-hidden />
-                {t('actions.versions')}
-              </Button>
+              {versions && (
+                <Button
+                  size="sm"
+                  onPress={() => {
+                    onAction('versions');
+                  }}
+                >
+                  <IconHistory size={16} stroke={1.75} aria-hidden />
+                  {t('actions.versions')}
+                </Button>
+              )}
             </div>
           )}
         </>

@@ -25,7 +25,7 @@ features:
         icon: 'files',
         title: 'Dateien und Freigaben',
         text: 'Ein Dateimanager im Browser mit Papierkorb und früheren Versionen, dazu Freigaben über SMB 3, SFTP, WebDAV und FTP.',
-        href: '/de/docs/user/files/',
+        href: '/de/docs/apps/files/',
       }
     - {
         icon: 'apps',
@@ -47,13 +47,13 @@ features:
       }
     - {
         icon: 'updates',
-        title: 'Updates und Sicherung',
-        text: 'Signierte Systemupdates mit einem Snapshot vor jedem und einem automatischen Weg zurück, wenn die neue Version ihre Prüfung nicht besteht. Benutzer, Freigaben und Einstellungen kommen in eine Sicherungsdatei, verschlüsselt mit deinem Passwort.',
-        href: '/de/docs/install/updates/',
+        title: 'Backup und Updates',
+        text: 'Verschlüsselte Backups von Ordnern und Apps auf ein anderes NAS, einen PC, gemieteten Speicher oder eine zweite Box, mit Versionen und einem Wiederherstellungstest jeden Monat. Signierte Systemupdates gehen von selbst zurück, wenn die neue Version ihre Prüfung nicht besteht.',
+        href: '/de/docs/apps/backup/',
       }
 why:
   title: Warum Pithyx
-  intro: 'Pithyx ist für Leute, die ihre Dateien und Apps auf eigener Hardware haben wollen, verwaltet im Browser, ohne irgendwo ein Konto. Version 1.0 ist als Beta gekennzeichnet: Wir halten sie für stabil, aber sie muss sich im Alltag noch bewähren, also halte eine Sicherung bereit.'
+  intro: 'Pithyx ist für Leute, die ihre Dateien und Apps auf eigener Hardware haben wollen, verwaltet im Browser, ohne irgendwo ein Konto. Es ist als Beta gekennzeichnet: Wir halten es für stabil, aber es muss sich im Alltag noch bewähren, also halte eine Sicherung bereit.'
   items:
     - {
         title: 'Frei und offen',
@@ -163,6 +163,6 @@ ai:
   copied: Kopiert
 cta:
   title: Lust, es auszuprobieren?
-  text: 'Pithyx 1.0 ist als Beta gekennzeichnet. Die Anleitung führt dich durch das Image, den USB-Stick und den Web-Installer. Halte von Daten, die dir wichtig sind, eine Sicherung bereit.'
+  text: 'Pithyx ist als Beta gekennzeichnet. Die Anleitung führt dich durch das Image, den USB-Stick und den Web-Installer. Halte von Daten, die dir wichtig sind, eine Sicherung bereit.'
   primary: { label: So installierst du, href: /de/docs/install/usb-stick/ }
   secondary: { label: Auf GitHub ansehen, href: https://github.com/pithyx/pithyx }

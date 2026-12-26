@@ -1,5 +1,5 @@
 {
-  "inputsHash": "0b3a237feb5e415f9147c740e85328a7c9b6d13a61393027ea1453abf0197dc6",
+  "inputsHash": "7fdccad07cdf178a946a6752bd71d6e9ed5bc4dd5d18670b9c6a29723d634c1a",
   "entries": [
     {
       "name": "@babel/runtime",
@@ -290,7 +290,7 @@
     },
     {
       "name": "Microsoft.AspNetCore.OpenApi",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "license": "MIT",
       "source": "https://asp.net/",
       "licenseFile": "licenses/generated/fcc7466b3a24.txt"
@@ -311,14 +311,14 @@
     },
     {
       "name": "Microsoft.Data.Sqlite",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "license": "MIT",
       "source": "https://docs.microsoft.com/dotnet/standard/data/sqlite/",
       "licenseFile": "licenses/generated/fcc7466b3a24.txt"
     },
     {
       "name": "Microsoft.Data.Sqlite.Core",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "license": "MIT",
       "source": "https://docs.microsoft.com/dotnet/standard/data/sqlite/",
       "licenseFile": "licenses/generated/fcc7466b3a24.txt"
@@ -360,7 +360,7 @@
     },
     {
       "name": "Microsoft.OpenApi",
-      "version": "2.12.0",
+      "version": "2.13.0",
       "license": "MIT",
       "source": "https://github.com/Microsoft/OpenAPI.NET",
       "licenseFile": "licenses/generated/fcc7466b3a24.txt"
@@ -465,30 +465,30 @@
     },
     {
       "name": "SQLitePCLRaw.bundle_e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.14",
       "license": "Apache-2.0",
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/2.1.12",
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/2.1.14",
       "licenseFile": "licenses/generated/380b21c5bb45.txt"
     },
     {
       "name": "SQLitePCLRaw.core",
-      "version": "2.1.12",
+      "version": "2.1.14",
       "license": "Apache-2.0",
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.core/2.1.12",
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.core/2.1.14",
       "licenseFile": "licenses/generated/380b21c5bb45.txt"
     },
     {
       "name": "SQLitePCLRaw.lib.e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.14",
       "license": "Apache-2.0",
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3/2.1.12",
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3/2.1.14",
       "licenseFile": "licenses/generated/380b21c5bb45.txt"
     },
     {
       "name": "SQLitePCLRaw.provider.e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.14",
       "license": "Apache-2.0",
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/2.1.12",
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/2.1.14",
       "licenseFile": "licenses/generated/380b21c5bb45.txt"
     },
     {
@@ -507,7 +507,7 @@
     },
     {
       "name": "YamlDotNet",
-      "version": "18.1.0",
+      "version": "18.1.2",
       "license": "MIT",
       "source": "https://github.com/aaubry/YamlDotNet/wiki",
       "licenseFile": "licenses/generated/783c8a7f2943.txt"

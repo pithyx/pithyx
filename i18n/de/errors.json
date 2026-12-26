@@ -149,6 +149,78 @@
       "reserved": "Den Benutzernamen {username} verwendet das System selbst. Wähle einen anderen."
     }
   },
+  "backup": {
+    "host_key": {
+      "scan_failed": "Die Box konnte die Host-Schlüssel des Servers nicht lesen ({reason, select, dns {der Name ist unbekannt} timeout {es hat zu lange gedauert} other {auf diesem Port antwortete nichts, oder er bot keinen brauchbaren Schlüssel an}})."
+    },
+    "target": {
+      "auth_failed": "Der Server hat den Schlüssel der Box abgelehnt. Trag den öffentlichen Schlüssel des Ziels in die authorized_keys des Benutzers auf dem Server ein und prüf den Benutzernamen.",
+      "password_refused": "Der Server hat die Box nicht hereingelassen: {reason, select, off {Er nimmt keine Passwörter an. Trag den Schlüssel der Box dort von Hand ein} share {Benutzername oder Passwort stimmt nicht, oder dieser Benutzer darf die Freigabe nicht öffnen} other {Benutzername oder Passwort stimmt nicht}}.",
+      "host_key_changed": "Der Server hat mit einem anderen Host-Schlüssel geantwortet als dem, der für dieses Ziel bestätigt ist. Die Box hat sich deshalb nicht verbunden. Kläre das mit der Person, die den Server betreut, bevor du den neuen Schlüssel bestätigst.",
+      "invalid": "Diese Einstellung des Ziels ist ungültig: {field, select, name {Name} host {Server} port {Port} user {Benutzer} path {Ordner} password {Passwort} share {Freigabe} hostKey {Host-Schlüssel} other {{field}}}.",
+      "share_not_found": "Der Server hat keine Freigabe mit diesem Namen.",
+      "name_taken": "Ein anderes Ziel heißt schon {name}.",
+      "not_found": "Dieses Backup-Ziel gibt es nicht mehr.",
+      "not_writable": "Die Box hat sich angemeldet, kann den Ordner {path} auf dem Server aber nicht nutzen ({reason, select, path {er existiert nicht und konnte nicht angelegt werden} full {dort ist kein Platz mehr frei} other {dort lässt sich keine Datei schreiben}}).",
+      "unreachable": "Die Box hat den Server nicht erreicht ({reason, select, dns {der Name ist unbekannt} refused {der Port ist zu} timeout {keine Antwort} network {kein Weg dorthin} lost {die Verbindung ist abgebrochen} protocol {er bietet kein SMB 2 oder neuer an} other {die Verbindung ist fehlgeschlagen}}).",
+      "in_use": "Diese Backups nutzen das Ziel noch: {jobs}. Lösch sie zuerst.",
+      "rsync_missing": "Ein Spiegel braucht rsync über SSH auf dem Ziel, aber dort fehlt rsync oder die Box darf nur per SFTP hinein. Nimm auf einer anderen Box einen Benutzer, der sich per SSH anmelden darf."
+    },
+    "browse": {
+      "closed": "Das Durchsuchen dieses Backups wurde beendet. Öffne die Version erneut."
+    },
+    "check": {
+      "failed": "Die Prüfung hat Schäden im Backup auf dem Ziel gefunden. Repariere das Backup."
+    },
+    "job": {
+      "busy": "Das Backup {name} läuft gerade. Warte, bis es fertig ist, oder brich es ab.",
+      "invalid": "Diese Einstellung des Backups ist ungültig: {field, select, name {Name} sources {Ordner} apps {Apps} schedule {Zeitplan} checkSchedule {Prüfplan} retention {aufbewahrte Versionen} excludes {Ausschlüsse} checkReadPercent {gelesener Anteil der Daten} testSchedule {Wiederherstellungstest} testLimitGib {Grenze eines Wiederherstellungstests} uploadLimitKib {Upload-Grenze} downloadLimitKib {Download-Grenze} overdueHours {überfällig nach} repository {Repository-Ordner} existingKey {Repository-Schlüssel} paths {Ordner auf dem Server} destination {Ziel} folder {Ordnername} mirror {Löschungen} other {{field}}}.",
+      "name_taken": "Ein anderes Backup heißt schon {name}.",
+      "not_found": "Dieses Backup gibt es nicht mehr.",
+      "unsupported": "{action, select, check {Server-Backups haben hier keine Prüfung; der Scrub des Pools prüft ihre Daten.} key {Server-Backups haben keinen Repository-Schlüssel.} edit {Dieses Backup ist von der anderen Art; ändere es in seinem eigenen Dialog.} mirror {Ein Spiegel hält nur die aktuelle Kopie: Er hat keine Versionen, keinen Schlüssel und keinen Wiederherstellungstest.} share {Ein Spiegel braucht ein Ziel über SSH.} other {Diese Art von Backup hat das nicht.}}"
+    },
+    "repository": {
+      "exists": "Im Ordner {path} liegt schon ein Backup. Gib dem neuen einen anderen Namen, oder wähle Wiederherstellen > Vorhandenes Backup öffnen, um mit dem alten und seinem Schlüssel weiterzumachen.",
+      "locked": "Ein anderes Programm nutzt das Repository gerade. Versuch es später noch einmal.",
+      "not_found": "In {path} gibt es kein Repository.",
+      "wrong_key": "Der Schlüssel öffnet dieses Repository nicht.",
+      "damaged": "Das Backup ist auf dem Ziel beschädigt, beim Wiederherstellen könnten Dateien fehlen. Repariere es in der App Backup."
+    },
+    "restore": {
+      "failed": "Die Wiederherstellung wurde nicht fertig ({reason, select, place {kein freigegebener Ordner und kein Home enthält {path} mehr; stelle es in einem anderen Ordner wieder her} server {{user} darf auf dem Server {count, plural, one {# Datei} other {# Dateien}} nicht schreiben; der Rest ist an seinem Platz} damaged {{count, plural, one {# Datei ist} other {# Dateien sind}} im Backup beschädigt: {files}. Was lesbar war, liegt mit (damaged) im Namen neben den anderen, keine heile Datei wurde ersetzt; der Rest ist an seinem Platz. Repariere das Backup oder nimm eine ältere Version} app_damaged {{count, plural, one {# Datei} other {# Dateien}} der App {id} sind im Backup beschädigt, deshalb behält sie ihre jetzigen Daten. Repariere das Backup oder nimm eine ältere Version} app_errors {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} der App {id} nicht wiederherstellen, deshalb behält sie ihre jetzigen Daten} app_start {die App {id} startete mit den wiederhergestellten Daten nicht und hat ihre Daten von vorher zurück} file_system {{path} liegt auf einem anderen Dateisystem als sein freigegebener Ordner} other {restic konnte {count, plural, one {# Eintrag} other {# Einträge}} nicht wiederherstellen; der Rest ist an seinem Platz, und das Log Center nennt sie}})."
+    },
+    "run": {
+      "failed": "Das Backup ist fehlgeschlagen ({reason, select, timeout {es hat zu lange gedauert} output {die Antwort von restic war nicht lesbar} mount {es ließ sich nicht zum Durchsuchen öffnen} rsync {rsync endete mit Code {exitCode}} other {restic endete mit Code {exitCode}}}). Details stehen im Log Center."
+    },
+    "source": {
+      "unavailable": "Der Ordner {share} lässt sich gerade nicht sichern ({reason, select, missing {er existiert nicht} snapshot {sein Snapshot ließ sich nicht anlegen} other {sein Pool ist nicht verfügbar}}).",
+      "unsupported": "Der Ordner {share} liegt auf keinem Pool, deshalb kann die Box ihn nicht aus einem Snapshot sichern."
+    },
+    "version": {
+      "not_found": "Diese Version gibt es nicht mehr. Die Aufbewahrung des Backups hat sie vielleicht gelöscht."
+    },
+    "destination": {
+      "invalid": "Der Ordner {path} lässt sich in {share} nicht anlegen ({reason, select, exists {etwas heißt schon so; wähle einen anderen Namen} unsupported {der freigegebene Ordner liegt nicht auf einem Pool} other {das Dataset ließ sich nicht anlegen}}).",
+      "unavailable": "Das Ziel {path} ist nicht verfügbar ({reason, select, share {sein freigegebener Ordner ist weg} unavailable {sein Pool ist gesperrt oder fehlt} snapshot {die Version konnte nicht angelegt werden} other {sein Dataset ist weg oder nicht eingehängt}})."
+    },
+    "server": {
+      "rsync_missing": "Auf dem Server fehlt rsync oder rrsync für die Zeile in seiner authorized_keys. Installiere dort das Paket rsync.",
+      "refused": "Die Box hat sich angemeldet, aber der Server gibt {path} nicht heraus: Der Ordner fehlt, liegt außerhalb des Ordners, den der Schlüssel lesen darf, oder darf nicht gelesen werden. Die Meldung des Servers steht im Log Center."
+    },
+    "test": {
+      "failed": "{count, plural, one {# Datei kam nicht so aus dem Backup zurück, wie sie war} other {# Dateien kamen nicht so aus dem Backup zurück, wie sie waren}}: {files}{count, plural, =1 {} =2 {} =3 {} other { und weitere}}."
+    },
+    "repair": {
+      "incomplete": "Die neueste Version ist wieder in Ordnung. {count, plural, one {# Stelle} other {# Stellen}} in älteren Versionen ließen sich nicht heilen, weil sich ihre Dateien auf der Box seitdem geändert haben."
+    },
+    "mirror": {
+      "repaired": "{count, plural, one {# Datei war} other {# Dateien waren}} auf dem Ziel beschädigt. Die Box hat sie neu kopiert, die Kopie ist jetzt in Ordnung. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt."
+    },
+    "app": {
+      "not_installed": "Die App {id} ist auf dieser Box nicht installiert, oder ihre Dateien fehlen. Installier sie zuerst im Store und stell dann ihre Daten wieder her.",
+      "partial": "Eine einzelne Datei der App {id} kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg die Datei in einen anderen Ordner."
+    }
+  },
   "desktop": {
     "device": {
       "not_found": "Für dieses Gerät wurde kein gespeicherter Desktop gefunden. Er ist vielleicht abgelaufen."
@@ -184,6 +256,11 @@
     }
   },
   "fs": {
+    "apps": {
+      "confirmation_required": "Apps enthält die Daten aller Apps, darunter womöglich persönliche Daten aller Benutzer. Bestätige, dass die gewählten Benutzer oder Gruppen sie sehen dürfen.",
+      "root_fixed": "Die oberste Ebene von Apps enthält nur die Ordner der Apps. Öffne den Ordner einer App, um Dateien zu ändern.",
+      "trash_unsupported": "Apps hat keinen Papierkorb. Lösche die Einträge endgültig oder lass sie stehen."
+    },
     "cursor": {
       "invalid": "Die Listenposition ist nicht mehr gültig. Lade den Ordner neu."
     },
@@ -210,6 +287,10 @@
     "path": {
       "invalid": "Dieser Pfad ist ungültig. Pfade gehen vom Share aus, ohne „.“ oder „..“, und sind höchstens {maxBytes} Bytes lang."
     },
+    "quota": {
+      "exceeded": "Deine Quota in diesem freigegebenen Ordner ist aufgebraucht. Lösche Dateien, die dir dort gehören, oder bitte eine Administratorin oder einen Administrator um mehr Platz.",
+      "invalid": "Eine Quota ist mindestens 1 MiB groß, oder es gibt keine Grenze."
+    },
     "range": {
       "not_satisfiable": "Den angefragten Teil der Datei gibt es nicht."
     },
@@ -219,6 +300,7 @@
       "description_invalid": "Die Beschreibung darf höchstens {max} Zeichen und keine Zeilenumbrüche haben.",
       "exists": "Einen Share mit diesem Namen gibt es schon.",
       "folder_dev_only": "Vorhandene Ordner lassen sich nur auf einem Entwicklungsrechner als Share eintragen. Lege stattdessen einen freigegebenen Ordner an; er bekommt ein eigenes Dataset.",
+      "in_use": "{user} überträgt gerade Dateien von {name} über SFTP. Warte, bis das fertig ist, oder trenne die Verbindung und versuch es dann noch einmal. Es wurde nichts geändert.",
       "invalid": "Der Share konnte nicht angelegt werden. Er braucht einen Namen und einen vorhandenen Ordner außerhalb der Systemverzeichnisse.",
       "name_mismatch": "Der eingegebene Name stimmt nicht. Gib genau {name} ein.",
       "name_reserved": "Den Namen {name} nutzt Pithyx selbst. Wähle einen anderen Namen.",
@@ -227,6 +309,7 @@
       "path_taken": "Unter {path} ist schon etwas anderes eingehängt. Wähle einen anderen Namen.",
       "pool_not_prepared": "Der Pool {pool} hat keinen Platz für freigegebene Ordner (pithyx/shares), deshalb lässt sich dort keiner anlegen.",
       "read_only": "In diesem Share darfst du nur lesen.",
+      "system": "Apps gehört zur Box: Name und Beschreibung bleiben, es wird nur über SMB angeboten und kann nicht gelöscht werden.",
       "unavailable": "{name} lässt sich gerade nicht öffnen: {reason, select, pool_missing {sein Pool ist nicht angeschlossen. Er kommt von selbst zurück, sobald seine Platten wieder da sind} pool_unavailable {sein Pool ist angehalten, weil Platten fehlen. Er kommt von selbst zurück, sobald seine Platten wieder da sind} locked {sein Pool ist gesperrt. Ein Administrator entsperrt ihn unter Einstellungen > Speicher mit dem Schlüssel des Pools} other {sein Ordner ist nicht eingehängt}}."
     },
     "thumbnail": {
@@ -240,6 +323,7 @@
       "incomplete": "Der Upload wurde unterbrochen. Es wurde nichts gespeichert."
     },
     "version": {
+      "disabled": "Dieser freigegebene Ordner zeigt keine früheren Versionen.",
       "not_found": "Diese Version gibt es nicht mehr. Vielleicht wurde der Snapshot gelöscht; lade die Liste neu."
     },
     "volume": {
@@ -699,6 +783,11 @@
     },
     "origin": {
       "forbidden": "Die Anfrage kam von einer anderen Website und wurde abgelehnt."
+    },
+    "support": {
+      "busy": "Es wird schon ein Support-Paket erstellt. Warte, bis es fertig ist.",
+      "no_space": "Auf dem Systemlaufwerk ist zu wenig Platz für das Support-Paket: {neededBytes, number} Bytes werden gebraucht, {availableBytes, number} sind frei.",
+      "not_found": "Das Support-Paket ist nicht mehr da: Es wurde nach einer Stunde gelöscht, durch ein neueres ersetzt, oder der Server wurde neu gestartet. Erstelle ein neues."
     },
     "time": {
       "apply_failed": "Die Zeiteinstellung konnte nicht übernommen werden ({command} endete mit Exit-Code {exitCode}). Die Details stehen im Log.",

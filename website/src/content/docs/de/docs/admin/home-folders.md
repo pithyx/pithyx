@@ -18,7 +18,7 @@ Jeder Benutzer bekommt einen eigenen Home-Ordner: einen privaten Ort für Dateie
 | SFTP           | Der Ordner `home`                       | Der Ordner `homes`, ein Ordner pro Benutzer                        |
 | WebDAV und FTP | Der Ordner `home` ganz oben             | Der Ordner `homes`, ein Ordner pro Benutzer                        |
 
-Ein Home wird wie ein freigegebener Ordner benutzt: Es hat seinen eigenen [Papierkorb](/de/docs/user/files/#der-papierkorb), Dateien darin gehören dem Benutzer, und der Benutzer braucht das Recht für ein Protokoll, um es darüber zu erreichen (siehe [Dateidienste](/de/docs/admin/file-services/)). Niemand sonst kann Zugriff auf ein Home bekommen, und es erscheint nie unter Einstellungen > **Freigegebene Ordner**. Apps, die die freigegebenen Ordner des Benutzers lesen dürfen, sehen auch sein eigenes Home, nie das eines anderen.
+Ein Home wird wie ein freigegebener Ordner benutzt: Es hat seinen eigenen [Papierkorb](/de/docs/apps/files/#der-papierkorb), Dateien darin gehören dem Benutzer, und der Benutzer braucht das Recht für ein Protokoll, um es darüber zu erreichen (siehe [Dateidienste](/de/docs/admin/file-services/)). Niemand sonst kann Zugriff auf ein Home bekommen, und es erscheint nie unter Einstellungen > **Freigegebene Ordner**. Apps, die die freigegebenen Ordner des Benutzers lesen dürfen, sehen auch sein eigenes Home, nie das eines anderen.
 
 :::caution
 Dateien, die in der SMB-Freigabe `homes` gelöscht werden, landen in keinem Papierkorb; sie sind weg. Jedes Home ist ein eigenes Dataset, und Samba kann keine Datei darüber hinweg verschieben. Über `home`, in Dateien, SFTP, WebDAV und FTP funktioniert der Papierkorb wie gewohnt.

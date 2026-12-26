@@ -141,6 +141,34 @@ public static partial class ZfsPlans
     /// <summary>Destroys an app's dataset with its snapshots, when an administrator removes the app with its data.</summary>
     public static CommandRequest DestroyAppDataset(string pool, string appId) => new("zfs", ["destroy", "-r", AppDataset(pool, appId)], TimeSpan.FromMinutes(10));
 
+    /// <summary>The user property that names the server backup a dataset belongs to (#396, D420).</summary>
+    public const string BackupJobProperty = "org.pithyx:backup-job";
+
+    /// <summary>
+    /// A server backup's dataset (#396, D420) as a folder of a shared folder's dataset, mounted below it: no setuid
+    /// programs and no device files from a server, and the job's id in <see cref="BackupJobProperty"/>, which the box
+    /// checks before it writes to the dataset or destroys it.
+    /// </summary>
+    public static CommandRequest CreatePullDataset(string parent, string folder, long jobId) =>
+        new("zfs", ["create", "-o", "setuid=off", "-o", "devices=off", "-o", $"{BackupJobProperty}={jobId.ToString(System.Globalization.CultureInfo.InvariantCulture)}", PullDataset(parent, folder)]);
+
+    /// <summary>Destroys a server backup's dataset with its versions, when an administrator deletes the backup with its data.</summary>
+    public static CommandRequest DestroyPullDataset(string dataset)
+    {
+        var at = dataset.LastIndexOf('/');
+        return new("zfs", ["destroy", "-r", PullDataset(at > 0 ? dataset[..at] : "", at > 0 ? dataset[(at + 1)..] : dataset)], TimeSpan.FromMinutes(10));
+    }
+
+    /// <summary>A dataset below <paramref name="parent"/>; both checked so the name never reaches another dataset or a snapshot.</summary>
+    public static string PullDataset(string parent, string folder)
+    {
+        if (string.IsNullOrEmpty(parent) || !parent.Split('/').All(DatasetName().IsMatch) || !DatasetName().IsMatch(folder ?? ""))
+        {
+            throw new ArgumentException($"Not a server backup dataset: {parent}/{folder}.", nameof(folder));
+        }
+        return $"{parent}/{folder}";
+    }
+
     public static string AppDataset(string pool, string appId)
     {
         if (!Apps.Manifest.AppId.IsValid(appId) || !DatasetName().IsMatch(pool))
@@ -148,6 +176,44 @@ public static partial class ZfsPlans
             throw new ArgumentException($"Not an app dataset: {pool}/pithyx/apps/{appId}.", nameof(appId));
         }
         return $"{pool}/pithyx/apps/{appId}";
+    }
+
+    /// <summary>
+    /// restic's caches of the backup jobs (D415) on a pool, mounted at <c>/&lt;pool&gt;/.pithyx/backup-cache</c>: never
+    /// shown, never snapshotted, no quota (a cache grows with its repository), rebuildable. <c>-p</c> succeeds when it
+    /// exists already.
+    /// </summary>
+    public static CommandRequest CreateBackupCacheDataset(string pool)
+    {
+        RequirePoolName(pool);
+        return new("zfs",
+        [
+            "create", "-p", "-o", $"mountpoint=/{pool}/.pithyx/backup-cache", "-o", "compression=off", "-o", "atime=off",
+            "-o", "com.sun:auto-snapshot=false", $"{pool}/pithyx/backup-cache",
+        ]);
+    }
+
+    /// <summary>
+    /// Where restore tests (D432) put the portion they compare, mounted at <c>/&lt;pool&gt;/.pithyx/backup-test</c>:
+    /// compressed, so a file with holes takes only its data, with ACLs like a shared folder, never snapshotted.
+    /// </summary>
+    public static CommandRequest CreateBackupTestDataset(string pool)
+    {
+        RequirePoolName(pool);
+        return new("zfs",
+        [
+            "create", "-p", "-o", $"mountpoint=/{pool}/.pithyx/backup-test", "-o", "compression=lz4", "-o", "atime=off",
+            "-o", "acltype=posixacl", "-o", "xattr=sa", "-o", "setuid=off", "-o", "devices=off", "-o", "exec=off",
+            "-o", "com.sun:auto-snapshot=false", $"{pool}/pithyx/backup-test",
+        ]);
+    }
+
+    private static void RequirePoolName(string pool)
+    {
+        if (!DatasetName().IsMatch(pool))
+        {
+            throw new ArgumentException($"Not a pool name: {pool}.", nameof(pool));
+        }
     }
 
     /// <summary>The cache dataset for a pool set up before it existed (<see cref="Files.Thumbnails.ThumbnailCacheProvisioner"/>).</summary>

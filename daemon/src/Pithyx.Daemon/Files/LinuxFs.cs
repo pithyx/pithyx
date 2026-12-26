@@ -56,6 +56,7 @@ internal static unsafe partial class LinuxFs
 
     public const int ENOENT = 2;
     public const int EINTR = 4;
+    public const int EIO = 5;
     public const int EAGAIN = 11;
     public const int EACCES = 13;
     public const int EEXIST = 17;
@@ -71,6 +72,8 @@ internal static unsafe partial class LinuxFs
     public const int ENOTEMPTY = 39;
     public const int ELOOP = 40;
     public const int EOPNOTSUPP = 95;
+    public const int ENOTCONN = 107;
+    public const int EDQUOT = 122;
     public const int EPERM = 1;
 
     private static readonly bool _arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
@@ -115,6 +118,9 @@ internal static unsafe partial class LinuxFs
 
     [LibraryImport("libc", EntryPoint = "fdopendir", SetLastError = true)]
     private static partial nint FdOpenDir(int descriptor);
+
+    [LibraryImport("libc", EntryPoint = "rewinddir")]
+    private static partial void RewindDir(nint stream);
 
     // Without SetLastError: an error and the end of the directory both end the listing, and errno costs on every entry.
     [LibraryImport("libc", EntryPoint = "readdir64")]
@@ -292,7 +298,8 @@ internal static unsafe partial class LinuxFs
             DateTimeOffset.FromUnixTimeSeconds(buffer.ChangedSeconds).AddTicks(buffer.ChangedNanoseconds / 100),
             $"{buffer.DeviceMajor:x}.{buffer.DeviceMinor:x}.{buffer.Inode:x}",
             buffer.Uid,
-            buffer.Gid);
+            buffer.Gid,
+            buffer.Mode & 0xFFFu);
     }
 
     /// <summary>
@@ -316,6 +323,8 @@ internal static unsafe partial class LinuxFs
         }
         try
         {
+            // The copy shares its position with the handle, which an earlier listing left at the end.
+            RewindDir(stream);
             var names = new List<(string, FsKind)>();
             while (true)
             {
@@ -597,8 +606,11 @@ public enum FsKind
     Unknown,
 }
 
-/// <summary>An entry's metadata. <c>Id</c> is device and inode, stable across renames on the same file system.</summary>
-public sealed record FsStat(FsKind Kind, long Size, DateTimeOffset Modified, DateTimeOffset Changed, string Id, uint Uid, uint Gid);
+/// <summary>
+/// An entry's metadata. <c>Id</c> is device and inode, stable across renames on the same file system; <c>Mode</c> the
+/// permission bits with setuid, setgid and sticky.
+/// </summary>
+public sealed record FsStat(FsKind Kind, long Size, DateTimeOffset Modified, DateTimeOffset Changed, string Id, uint Uid, uint Gid, uint Mode = 0);
 
 /// <summary>A failed Linux call with its errno.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1032:Implement standard exception constructors", Justification = "Always carries an errno.")]

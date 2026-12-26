@@ -67,8 +67,14 @@
     "store_sync": "Katalog wird abgerufen",
     "unknown": "Aufgabe",
     "system_update": "Pithyx wird aktualisiert",
+    "system_support_bundle": "Support-Paket wird erstellt",
     "system_rollback": "Pithyx wird zurückgesetzt",
     "homes_move": "Home-Ordner ziehen auf einen anderen Pool um",
-    "homes_release": "Home-Ordner wird in einen freigegebenen Ordner verschoben"
+    "homes_release": "Home-Ordner wird in einen freigegebenen Ordner verschoben",
+    "backup_run": "Sichern",
+    "backup_check": "Backup prüfen",
+    "backup_test": "Wiederherstellung testen",
+    "backup_repair": "Backup reparieren",
+    "backup_restore": "Aus einem Backup wiederherstellen"
   }
 }

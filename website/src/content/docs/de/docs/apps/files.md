@@ -17,7 +17,7 @@ _Dateien in der Listenansicht mit den Details des gewählten Fotos. Ein Rechtskl
 
 Öffne **Dateien** im Pithyx-Menü. Die Navigationsspalte links listet zuerst deinen Home-Ordner **home** und darunter deine freigegebenen Ordner auf; Dateien öffnet sich in deinem Home. Dein Home ist privat: Nur du und die Administratoren können es öffnen. Administratoren sehen zusätzlich **homes**, das das Home jedes anderen Benutzers als Ordner auflistet, in derselben Liste oder denselben Kacheln wie jeden Ordner; ein Doppelklick öffnet eines. Die Homes selbst lassen sich dort nicht umbenennen, verschieben oder löschen, und ihr Menü bietet nur **Öffnen**. Klicke auf einen Eintrag, um ihn zu öffnen. Die Navigationsspalte ist ein Ordnerbaum: Der Pfeil vor einem Ordner zeigt oder verbirgt seine Unterordner, und die Ordner bis zu dem, in dem du bist, sind von selbst aufgeklappt, mit diesem Ordner markiert. Ein Ordner ohne Unterordner hat keinen Pfeil mehr, sobald Dateien das weiß. Elemente, die du auf einen Ordner des Baums ziehst, landen in diesem Ordner. Ein Ordner, der gerade nicht erreichbar ist (zum Beispiel weil sein Pool offline ist), zeigt **Nicht verfügbar**. Ist die Liste leer, hast du noch keine freigegebenen Ordner, und ein Administrator muss sie anlegen. Ein freigegebener Ordner, den du nur lesen darfst, hat in der Navigationsspalte ein Schloss. Darin sagt eine Leiste unter dem Pfad, dass du Dateien öffnen, kopieren und herunterladen, aber nicht ändern kannst, die Aktionen, die etwas ändern würden, sind ausgegraut, und die Statusleiste unten zeigt **Nur lesen**.
 
-Über der Liste stehen zwei Leisten. Die Befehlsleiste hat **Hochladen**, **Neuer Ordner**, **Kopieren**, **Ausschneiden**, **Einfügen**, **Umbenennen**, **Löschen** und **Herunterladen**, jeweils für die ausgewählten Elemente, und an ihrem Ende **Liste** oder **Kacheln**, um die Ansicht zu wechseln, und **Details**, das rechts einen Bereich mit einer Vorschau, der Größe und dem Datum des ausgewählten Elements und seinen Knöpfen **Herunterladen** und **Frühere Versionen** zeigt. Die Adressleiste darunter hat Zurück, Vor, Nach oben, den Pfad des offenen Ordners (klicke auf einen Teil, um dorthin zu gehen) und **Aktualisieren**. An ihrem Ende behält **In … suchen** mit dem Namen des Ordners nur die Elemente des offenen Ordners, deren Name das Eingegebene enthält, ohne auf Groß- und Kleinschreibung zu achten; Unterordner werden nicht durchsucht. Die Statusleiste zählt dann die Treffer, und **Alles auswählen** (Strg+A) wählt nur aus, was die Suche zeigt. Wechselst du in einen anderen Ordner, ist die Suche leer.
+Über der Liste stehen zwei Leisten. Die Befehlsleiste hat **Hochladen**, **Neuer Ordner**, **Kopieren**, **Ausschneiden**, **Einfügen**, **Umbenennen**, **Löschen** und **Herunterladen**, jeweils für die ausgewählten Elemente, und an ihrem Ende **Liste** oder **Kacheln**, um die Ansicht zu wechseln, und **Details**, das rechts einen Bereich mit einer Vorschau, der Größe und dem Datum des ausgewählten Elements und seinen Knöpfen **Herunterladen** und **Frühere Versionen** zeigt. Die Adressleiste darunter hat Zurück, Vor, Nach oben, den Pfad des offenen Ordners (klicke auf einen Teil, um dorthin zu gehen) und **Aktualisieren**. An ihrem Ende behält **In … suchen** mit dem Namen des Ordners nur die Elemente des offenen Ordners, deren Name das Eingegebene enthält, ohne auf Groß- und Kleinschreibung zu achten; Unterordner werden nicht durchsucht. Die Statusleiste zählt dann die Treffer, und **Alles auswählen** (Strg+A) wählt nur aus, was die Suche zeigt. Wechselst du in einen anderen Ordner, ist die Suche leer. Drückst du im Feld **Enter** oder wählst daneben **Alle Orte durchsuchen**, durchsuchst du stattdessen alle Orte ([Alle Orte durchsuchen](#alle-orte-durchsuchen)).
 
 So bewegst du dich:
 
@@ -36,9 +36,21 @@ Klicke mit der rechten Maustaste auf ein Element für sein Menü: **Öffnen**, *
 
 ### Frühere Versionen
 
-Hat ein Administrator für den freigegebenen Ordner Wiederherstellungspunkte eingeschaltet, speichert die Box einmal am Tag eine Kopie und hält sie 7 Tage lang vor. Klicke mit der rechten Maustaste auf eine Datei oder einen Ordner und wähle **Frühere Versionen**, um sie zu sehen. Wähle einen Tag und dann **Aktuelle Version ersetzen**, oder stelle sie neben der aktuellen wieder her, mit dem Datum im Namen. Das Wiederherstellen braucht Schreibzugriff auf den Ordner. Gibt es keine Wiederherstellungspunkte, sagt die Liste, dass es noch keine früheren Versionen gibt.
+Hat ein Administrator für den freigegebenen Ordner Wiederherstellungspunkte eingeschaltet, speichert die Box einmal am Tag eine Kopie und hält sie 7 Tage lang vor. Klicke mit der rechten Maustaste auf eine Datei oder einen Ordner und wähle **Frühere Versionen**, um sie zu sehen. Wähle einen Tag und dann **Aktuelle Version ersetzen**, oder stelle sie neben der aktuellen wieder her, mit dem Datum im Namen. Das Wiederherstellen braucht Schreibzugriff auf den Ordner. Gibt es keine Wiederherstellungspunkte, sagt die Liste, dass es noch keine früheren Versionen gibt. Ein Administrator kann frühere Versionen für einen freigegebenen Ordner auch ausschalten; dann bietet Dateien sie dort nicht an.
 
 Wiederherstellungspunkte liegen auf denselben Platten wie die Dateien. Sie ersetzen kein Backup auf einem anderen Gerät.
+
+### Zuletzt verwendete Dateien
+
+**Zuletzt verwendet** oben in der Navigationsspalte listet die Dateien, die du zuletzt geöffnet hast, die neueste zuerst, mit ihrem Ort und wann du sie geöffnet hast: per Doppelklick oder **Öffnen mit …** in Dateien, über eine Verknüpfung auf dem Desktop oder im Dateidialog einer App. Herunterladen zählt nicht. Öffnest du eine Datei wieder, rückt sie nach oben, und die Box behält deine neuesten 50. Ein Doppelklick öffnet eine Datei wie gewohnt, und ihr Ort zeigt sie markiert in ihrem Ordner. Eine Datei, die du nicht mehr lesen kannst (gelöscht, verschoben, umbenannt, ihr freigegebener Ordner dir entzogen oder nicht verfügbar), verschwindet von selbst aus der Liste. **Liste leeren** am Ende der Befehlsleiste vergisst alle. Die Liste gehört nur dir und ist auf jedem Gerät gleich, an dem du dich anmeldest; das Pithyx-Menü zeigt ihre neuesten fünf.
+
+### Alle Orte durchsuchen
+
+**Alle Orte durchsuchen** findet Dateien und Ordner nach ihrem Namen in jedem freigegebenen Ordner, den du öffnen kannst, und in deinem eigenen Home, auch in Unterordnern. Tippe im Pithyx-Menü, das die besten fünf Dateien und **Alle in Dateien zeigen** zeigt, oder drücke im Suchfeld eines Ordners **Enter**. Dateien zeigt die Treffer dann als Liste mit Name, Ort, Größe und Datum, die besten zuerst: ein Name, der genau das Eingegebene ist, dann Namen, die damit beginnen, dann Namen mit einem Wort, das damit beginnt, dann der Rest. Jedes eingegebene Wort muss im Namen vorkommen, in beliebiger Reihenfolge, und Groß- und Kleinschreibung zählt nicht. Eine Suche aus nur einem oder zwei Zeichen findet Namen, die damit beginnen. Ein Doppelklick öffnet eine Datei wie gewohnt oder geht in einen Ordner, und der Ort zeigt den Treffer markiert in seinem Ordner. Tippst du im Feld am Ende der Adressleiste, ändert sich die Suche; **Zurück** führt wieder zu ihr.
+
+Durchsucht werden nur Namen, nicht der Inhalt der Dateien. Die Homes anderer Benutzer werden nicht durchsucht, auch für Administratoren nicht, und der Ordner **Apps** auch nicht. Jeder Treffer wird beim Suchen gegen deine Rechte und die Platte geprüft, du siehst also nie einen Namen, den du nicht öffnen darfst oder der nicht mehr da ist. Bis zu 200 Treffer werden gezeigt; gibt es mehr, sagt es die Statusleiste, und eine längere Suche grenzt sie ein.
+
+Die Box hält die Namen in einem Index auf jedem Pool, den sie aktualisiert, sobald sich etwas ändert, auch wenn die Änderung über SMB, SFTP, WebDAV, FTP oder von einer App kommt. Einen gerade hinzugekommenen Ort liest sie einmal im Hintergrund; bis dahin sagt Dateien, dass Treffer fehlen können. Ohne die Änderungsmeldungen (ein ungewöhnliches System) liest die Box stattdessen alle 15 Minuten jeden Ort neu. Der Index eines Pools fasst bis zu 2 Millionen Namen; darüber hinaus werden weitere Namen nicht gefunden.
 
 ## Hochladen
 
@@ -50,7 +62,7 @@ Gut zu wissen:
 
 - Du brauchst Schreibzugriff auf den freigegebenen Ordner.
 - Dateien werden nacheinander hochgeladen.
-- Es gibt keine Begrenzung der Dateigröße außer dem freien Platz des Pools.
+- Es gibt keine Begrenzung der Dateigröße außer dem freien Platz des Pools und deiner Quota im freigegebenen Ordner, falls ein Administrator eine gesetzt hat ([`fs.quota.exceeded`](/de/docs/reference/errors/#fs.quota.exceeded)).
 - Eine Datei erscheint im Ordner erst, wenn sie vollständig angekommen ist. Bricht die Verbindung ab, wird nichts gespeichert, und du lädst die Datei erneut hoch. Ein Fortsetzen gibt es nicht.
 - Die hochgeladene Datei gehört deinem Konto auf der Box.
 - Gibt es einen Namen schon, fragt Dateien, was zu tun ist (siehe unten).
@@ -93,6 +105,16 @@ Dateien bleiben standardmäßig 30 Tage im Papierkorb, dann löscht die Box sie.
 Um den Papierkorb zu überspringen, drücke **Umschalt+Entf** oder wähle **Endgültig löschen**. Nach der Frage **Endgültig löschen?** sind die Elemente endgültig weg.
 
 Löschen über SFTP nutzt den Papierkorb nicht: Die Dateien sind sofort weg.
+
+## Der Ordner Apps
+
+Administratoren, und wem ein Administrator ihn gegeben hat, sehen **Apps** in der Navigationsspalte, mit einem Schloss, wenn du nur lesen darfst. Er enthält einen Ordner pro App mit den Daten der App, benannt nach der ID der App; die Liste zeigt den Namen der App und **Läuft** für eine App, deren Backend läuft, oder **Nicht installiert** für Daten, die eine Deinstallation behalten hat. Die Ordner selbst kommen und gehen mit den Apps, daher lässt sich neben ihnen nichts anlegen. Im Ordner einer App arbeitest du wie in jedem Ordner, mit drei Unterschieden:
+
+- Bevor du im Ordner einer laufenden App etwas hochlädst, anlegst, umbenennst, verschiebst oder löschst, fragt Dateien zuerst, denn die App kann diese Dateien offen haben; **Trotzdem ändern** macht weiter und fragt für diese App nicht mehr, solange das Fenster offen bleibt. Wenn du unsicher bist, deaktiviere die App vorher im Store.
+- Apps hat keinen Papierkorb und keine früheren Versionen: **Löschen** fragt und löscht dann endgültig.
+- Was du dort anlegst, gehört der App, damit sie es nutzen kann. Eine Datei in Apps öffnet sich im Betrachter oder wird heruntergeladen, nie in einer installierten App.
+
+Wie Administratoren Apps einrichten, steht unter [Freigegebene Ordner](/de/docs/admin/shared-folders/#der-ordner-apps).
 
 ## Vorschaubilder und der Betrachter
 

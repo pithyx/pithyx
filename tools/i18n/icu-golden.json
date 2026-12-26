@@ -466,6 +466,67 @@
       },
       "expected": "The user name root is reserved for the system."
     },
+    "backup.app.not_installed": {
+      "params": {
+        "id": "com.example.notes"
+      },
+      "expected": "The app com.example.notes is not installed on this box, or its files are gone. Install it in the Store first, then restore its data."
+    },
+    "backup.app.partial": {
+      "params": {
+        "id": "com.example.notes"
+      },
+      "expected": "A single file of the app com.example.notes cannot go back into it, because its files belong together. Restore the whole app, or restore the file into another folder."
+    },
+    "backup.host_key.scan_failed": {
+      "params": {
+        "reason": "dns"
+      },
+      "expected": "The box could not read the server's host keys (the name is unknown)."
+    },
+    "backup.target.auth_failed": {
+      "params": {},
+      "expected": "The server refused the box's key. Put the target's public key into the user's authorized_keys on the server and check the user name."
+    },
+    "backup.target.host_key_changed": {
+      "params": {
+        "fingerprint": "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"
+      },
+      "expected": "The server answered with another host key than the one confirmed for this target, so the box did not connect. Check with the server's administrator before you confirm the new key."
+    },
+    "backup.target.invalid": {
+      "params": {
+        "field": "hostKey"
+      },
+      "expected": "This setting of the target is not valid: host key."
+    },
+    "backup.target.name_taken": {
+      "params": {
+        "name": "Second box"
+      },
+      "expected": "Another target is already named Second box."
+    },
+    "backup.target.not_found": {
+      "params": {},
+      "expected": "This backup target no longer exists."
+    },
+    "backup.target.not_writable": {
+      "params": {
+        "reason": "path",
+        "path": "backups/pithyx"
+      },
+      "expected": "The box signed in but cannot use the folder backups/pithyx on the server (it does not exist and could not be made)."
+    },
+    "backup.target.share_not_found": {
+      "params": {},
+      "expected": "The server has no shared folder with this name."
+    },
+    "backup.target.unreachable": {
+      "params": {
+        "reason": "refused"
+      },
+      "expected": "The box could not reach the server (the port is closed)."
+    },
     "desktop.device.not_found": {
       "params": {},
       "expected": "No saved desktop was found for that device. It may have expired."
@@ -539,6 +600,18 @@
       },
       "expected": "Enter a workgroup of 1 to 15 letters, digits, dots, dashes or underscores, starting with a letter or digit."
     },
+    "fs.apps.confirmation_required": {
+      "params": {},
+      "expected": "Apps holds the data of every app, which may include personal data of every user. Confirm that the users or groups you chose may see it."
+    },
+    "fs.apps.root_fixed": {
+      "params": {},
+      "expected": "The top level of Apps only holds the folders of the apps. Open an app’s folder to change files."
+    },
+    "fs.apps.trash_unsupported": {
+      "params": {},
+      "expected": "Apps has no recycle bin. Delete the items for good, or leave them."
+    },
     "fs.cursor.invalid": {
       "params": {},
       "expected": "The list position is no longer valid. Load the folder again."
@@ -593,6 +666,14 @@
       },
       "expected": "This path is not valid. Paths are relative to the share, without “.” or “..”, and at most 999 bytes long."
     },
+    "fs.quota.exceeded": {
+      "params": {},
+      "expected": "Your quota on this shared folder is used up. Delete files you own there, or ask an administrator for more space."
+    },
+    "fs.quota.invalid": {
+      "params": {},
+      "expected": "A quota is at least 1 MiB, or no limit."
+    },
     "fs.range.not_satisfiable": {
       "params": {},
       "expected": "The requested part of the file does not exist."
@@ -620,6 +701,13 @@
     "fs.share.folder_dev_only": {
       "params": {},
       "expected": "Existing folders can only be registered as shares on a development machine. Create a shared folder instead; it gets its own dataset."
+    },
+    "fs.share.in_use": {
+      "params": {
+        "name": "Media",
+        "user": "rita"
+      },
+      "expected": "rita is transferring files of Media over SFTP right now. Wait until that is done or end the connection, then try again. Nothing was changed."
     },
     "fs.share.invalid": {
       "params": {},
@@ -661,6 +749,10 @@
       "params": {},
       "expected": "You can only read in this share."
     },
+    "fs.share.system": {
+      "params": {},
+      "expected": "Apps is part of the box: its name and description stay, it is offered over SMB only, and it cannot be deleted."
+    },
     "fs.share.unavailable": {
       "params": {
         "name": "Media",
@@ -687,6 +779,10 @@
     "fs.upload.incomplete": {
       "params": {},
       "expected": "The upload was interrupted. Nothing was saved."
+    },
+    "fs.version.disabled": {
+      "params": {},
+      "expected": "This shared folder does not show previous versions."
     },
     "fs.version.not_found": {
       "params": {},
@@ -1947,6 +2043,21 @@
       "params": {},
       "expected": "The request came from another website and was rejected."
     },
+    "system.support.busy": {
+      "params": {},
+      "expected": "A support bundle is being created already. Wait until it is ready."
+    },
+    "system.support.no_space": {
+      "params": {
+        "neededBytes": 2147483648,
+        "availableBytes": 536870912
+      },
+      "expected": "The system disk has too little free space for the support bundle: 2,147,483,648 bytes are needed, 536,870,912 are free."
+    },
+    "system.support.not_found": {
+      "params": {},
+      "expected": "The support bundle is gone: it was deleted after an hour, replaced by a newer one, or the server restarted. Create a new one."
+    },
     "system.time.apply_failed": {
       "params": {
         "command": "timedatectl",
@@ -2321,6 +2432,159 @@
         "reason": "No space left on device"
       },
       "expected": "The key could not be written to the USB stick PXKEYS (No space left on device). Do not rely on this stick: check it on a computer, or use another one, and keep the key you stored."
+    },
+    "backup.browse.closed": {
+      "params": {},
+      "expected": "Browsing this backup has ended. Open the version again."
+    },
+    "backup.check.failed": {
+      "params": {},
+      "expected": "The check found damage in the backup on the target. Repair the backup."
+    },
+    "backup.repository.damaged": {
+      "params": {},
+      "expected": "The backup is damaged on the target, so files may be missing from a restore. Repair it in the Backup app."
+    },
+    "backup.mirror.repaired": {
+      "params": {
+        "count": 2
+      },
+      "expected": "2 files were damaged on the target. The box copied them again, so the copy is intact now. If this happens again, the target's storage may be failing."
+    },
+    "backup.repair.incomplete": {
+      "params": {
+        "count": 1
+      },
+      "expected": "The newest version is intact again. 1 place in older versions could not be healed, because their files changed on the box since."
+    },
+    "backup.test.failed": {
+      "params": {
+        "count": 5,
+        "files": "Photos/a.jpg, Photos/b.jpg, Photos/c.jpg"
+      },
+      "expected": "5 files did not come back from the backup as they were: Photos/a.jpg, Photos/b.jpg, Photos/c.jpg and more."
+    },
+    "backup.job.busy": {
+      "params": {
+        "name": "Media"
+      },
+      "expected": "The backup Media is running right now. Wait until it is done or cancel it."
+    },
+    "backup.job.invalid": {
+      "params": {
+        "field": "checkSchedule"
+      },
+      "expected": "This setting of the backup is not valid: check schedule."
+    },
+    "backup.job.name_taken": {
+      "params": {
+        "name": "Media"
+      },
+      "expected": "Another backup is already named Media."
+    },
+    "backup.job.not_found": {
+      "params": {},
+      "expected": "This backup no longer exists."
+    },
+    "backup.repository.exists": {
+      "params": {
+        "path": "backups/media"
+      },
+      "expected": "There is already a backup in the folder backups/media. Give the new one another name, or choose Restore > Open an existing backup to go on with the old one and its key."
+    },
+    "backup.repository.locked": {
+      "params": {},
+      "expected": "Another program is using the repository right now. Try again later."
+    },
+    "backup.repository.not_found": {
+      "params": {
+        "path": "backups/media"
+      },
+      "expected": "There is no repository in backups/media."
+    },
+    "backup.repository.wrong_key": {
+      "params": {},
+      "expected": "The key does not open this repository."
+    },
+    "backup.restore.failed": {
+      "params": {
+        "reason": "errors",
+        "count": 3,
+        "path": ""
+      },
+      "expected": "The restore did not finish (restic could not restore 3 entries; the rest is in place and the Log Center names them)."
+    },
+    "backup.run.failed": {
+      "params": {
+        "reason": "exit",
+        "exitCode": 1
+      },
+      "expected": "The backup failed (restic ended with code 1). The Log Center has the details."
+    },
+    "backup.source.unavailable": {
+      "params": {
+        "share": "Media",
+        "reason": "snapshot",
+        "path": ""
+      },
+      "expected": "The folder Media cannot be backed up now (its snapshot could not be taken)."
+    },
+    "backup.source.unsupported": {
+      "params": {
+        "share": "media"
+      },
+      "expected": "The folder media is not on a pool, so the box cannot back it up from a snapshot."
+    },
+    "backup.target.in_use": {
+      "params": {
+        "jobs": "Media, Photos"
+      },
+      "expected": "These backups still use this target: Media, Photos. Delete them first."
+    },
+    "backup.version.not_found": {
+      "params": {},
+      "expected": "This version no longer exists. The backup's retention may have deleted it."
+    },
+    "backup.destination.invalid": {
+      "params": {
+        "path": "web01",
+        "share": "Servers",
+        "reason": "exists"
+      },
+      "expected": "The folder web01 cannot be made in Servers (something has this name already; choose another)."
+    },
+    "backup.destination.unavailable": {
+      "params": {
+        "path": "Servers/web01",
+        "reason": "unavailable"
+      },
+      "expected": "The destination Servers/web01 is not available (its pool is locked or missing)."
+    },
+    "backup.job.unsupported": {
+      "params": {
+        "action": "key"
+      },
+      "expected": "Server backups have no repository key."
+    },
+    "backup.server.refused": {
+      "params": {
+        "path": "/srv/www"
+      },
+      "expected": "The box signed in, but the server did not hand out /srv/www: it does not exist, lies outside the folder the key may read, or may not be read. The Log Center has the server's message."
+    },
+    "backup.server.rsync_missing": {
+      "params": {},
+      "expected": "The server has no rsync, or no rrsync for the line in its authorized_keys. Install the package rsync on the server."
+    },
+    "backup.target.password_refused": {
+      "params": {
+        "reason": "wrong"
+      },
+      "expected": "The server did not let the box in: the user name or the password is wrong."
+    },
+    "backup.target.rsync_missing": {
+      "params": {},
+      "expected": "A mirror needs rsync over SSH on the target, but the target has no rsync or lets the box in for SFTP only. On another box, use a user who may sign in over SSH."
     }
   },
   "cases": [

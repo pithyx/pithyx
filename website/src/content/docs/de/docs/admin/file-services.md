@@ -17,11 +17,13 @@ Schalte **Freigegebene Ordner über SMB anbieten** ein; die Standard-Arbeitsgrup
 
 Verbinde dich im Windows-Explorer mit `\\<adresse>\<freigabe>`, unter macOS oder Linux mit `smb://<adresse>`. Die Box macht sich im Netzwerk nicht bekannt (kein WS-Discovery, kein mDNS), daher verbinden sich Clients über die Adresse. Gelöschtes geht in den Papierkorb, und die täglichen Wiederherstellungspunkte erscheinen in Windows als „Vorgängerversionen“.
 
+Der Ordner [Apps](/de/docs/admin/shared-folders/#der-ordner-apps) mit den Daten aller Apps wird nur über SMB angeboten; Löschen ist dort endgültig, und ein Client kann nirgends Besitzer, Modi oder ACLs ändern, da Samba ohne NT-ACLs und ohne die UNIX-Erweiterungen läuft.
+
 Ändert sich der Zugriff eines Benutzers (ein Recht auf einen freigegebenen Ordner, eine Gruppenmitgliedschaft), beendet Pithyx seine offenen SMB-Verbindungen. Der Computer verbindet sich innerhalb von Sekunden von selbst neu und hat sofort die neuen Rechte; Dateien, die der Benutzer über SMB offen hatte, werden geschlossen, wie nach einem kurzen Netzwerkausfall.
 
 ## SFTP
 
-Schalte **Freigegebene Ordner über SFTP anbieten** ein. Es ist verschlüsselte Dateiübertragung über SSH, zum Beispiel mit FileZilla, WinSCP oder dem Befehl `sftp`: `sftp://<adresse>`. Benutzer sehen nur ihre freigegebenen Ordner und bekommen keine Shell. SFTP nutzt das `sshd` des Systems über eine Drop-in-Datei, nur mit Passwort-Anmeldung. Das Ausschalten von SFTP hindert nur Pithyx-Benutzer daran, hereinzukommen; SSH für andere Konten wird nicht gestoppt. Das Einschalten führt `systemctl enable --now ssh.service` aus. Die sshd-Konfiguration wird mit `sshd -t` geprüft und zurückgesetzt, wenn sie abgelehnt wird. SSH mit einer Shell ist ein eigener Schalter, siehe [Sicherheit](/de/docs/admin/security/#ssh).
+Schalte **Freigegebene Ordner über SFTP anbieten** ein. Es ist verschlüsselte Dateiübertragung über SSH, zum Beispiel mit FileZilla, WinSCP oder dem Befehl `sftp`: `sftp://<adresse>`. Benutzer sehen nur ihre freigegebenen Ordner und bekommen keine Shell. SFTP nutzt das `sshd` des Systems über eine Drop-in-Datei, mit dem Passwort des Benutzers oder einem Schlüssel. Ein Schlüssel kommt in die Datei `.ssh/authorized_keys` im Home-Ordner des Benutzers (über SFTP: `home/.ssh/authorized_keys`), einer pro Zeile; eine andere Pithyx-Box legt ihren dort selbst ab, wenn sie diese als [Backup-Ziel](/de/docs/apps/backup/targets/#eine-zweite-pithyx-box) nutzt. Ein Schlüssel gilt weiter, wenn sich das Passwort ändert; entferne seine Zeile, um ihn auszusperren. Das Ausschalten von SFTP hindert nur Pithyx-Benutzer daran, hereinzukommen; SSH für andere Konten wird nicht gestoppt. Das Einschalten führt `systemctl enable --now ssh.service` aus. Die sshd-Konfiguration wird mit `sshd -t` geprüft und zurückgesetzt, wenn sie abgelehnt wird. SSH mit einer Shell ist ein eigener Schalter, siehe [Sicherheit](/de/docs/admin/security/#ssh).
 
 ## WebDAV
 
@@ -42,7 +44,6 @@ Für Geräte und Programme, die weder SFTP noch WebDAV kennen, etwa Scanner. **F
 ## Grenzen
 
 - Nur SMB 3; ältere Clients können sich nicht verbinden.
-- SFTP akzeptiert nur Passwörter.
 - Rechte lassen sich nicht von einem Client aus ändern (SMB-ACL-Änderungen werden ignoriert).
 - Anmeldungen über Protokolle nutzen keine Zwei-Faktor-Anmeldung.
 - Die Box wird im Netzwerk nicht bekannt gemacht (kein WS-Discovery, kein mDNS).

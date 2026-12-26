@@ -55,6 +55,11 @@ for (const file of files) {
   if (!match) {
     continue;
   }
+  const html = readFileSync(join(dist, file), 'utf8');
+  if (html.includes('http-equiv="refresh"')) {
+    // The old address of a page that moved.
+    continue;
+  }
   pages++;
   const twin = `${match[1] ?? ''}.md`;
   if (!existsSync(join(dist, twin))) {
@@ -67,9 +72,7 @@ for (const file of files) {
   if (/^\s*<\/?[A-Z][A-Za-z]*[\s/>]/m.test(prose) || /^import\s/m.test(prose)) {
     problems.push(`${twin} still contains an MDX component or import`);
   }
-  const missing = codeLines(readFileSync(join(dist, file), 'utf8')).filter(
-    (line) => !markdown.includes(line),
-  );
+  const missing = codeLines(html).filter((line) => !markdown.includes(line));
   if (missing.length > 0) {
     problems.push(`${twin} lacks code lines of the page: ${missing.slice(0, 3).join(' | ')}`);
   }
