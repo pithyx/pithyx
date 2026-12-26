@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using Dapper;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Database;
@@ -65,13 +66,13 @@ internal static class JobTestSupport
         }
     }
 
-    public static async Task<IReadOnlyList<T>> QueryAsync<T>(this DaemonFactory factory, string sql, object? parameters = null)
+    public static async Task<IReadOnlyList<T>> QueryAsync<T>(this WebApplicationFactory<Program> factory, string sql, object? parameters = null)
     {
         await using var connection = await factory.Services.GetRequiredService<SqliteConnectionFactory>().OpenAsync(Token);
         return [.. await connection.QueryAsync<T>(sql, parameters)];
     }
 
-    public static async Task<T> ScalarAsync<T>(this DaemonFactory factory, string sql, object? parameters = null)
+    public static async Task<T> ScalarAsync<T>(this WebApplicationFactory<Program> factory, string sql, object? parameters = null)
     {
         await using var connection = await factory.Services.GetRequiredService<SqliteConnectionFactory>().OpenAsync(Token);
         return (await connection.ExecuteScalarAsync<T>(sql, parameters))!;

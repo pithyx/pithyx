@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Net.Http.Headers;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Errors;
+using Pithyx.Daemon.Files.Search;
 using Pithyx.Daemon.Files.Thumbnails;
 using Pithyx.Daemon.Hosting;
 
@@ -14,6 +15,12 @@ namespace Pithyx.Daemon.Files;
 /// <summary>Files in shares: listings, downloads with range requests, streamed uploads, new folders and renames.</summary>
 public static class FileEndpoints
 {
+    /// <summary>
+    /// The policy of a user's file shown inline: it must never run with the desktop's origin, so no scripts and no
+    /// plugins, also when its address is opened on its own.
+    /// </summary>
+    public const string InlinePolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+
     private static readonly FileExtensionContentTypeProvider _types = new();
 
     public static IServiceCollection AddPithyxFiles(this IServiceCollection services)
@@ -24,6 +31,8 @@ public static class FileEndpoints
         services.AddSingleton<FileOperations>();
         services.AddSingleton<TrashService>();
         services.AddSingleton<PreviousVersions>();
+        services.AddSingleton<RecentFiles>();
+        services.AddSingleton(provider => RecentFiles.Definition(provider.GetRequiredService<RecentFiles>));
         services.AddHostedService<TrashCleanupService>();
         services.AddSingleton<FolderWatches>();
         services.AddSingleton(provider => FolderWatchPublisher.Definition(
@@ -37,11 +46,22 @@ public static class FileEndpoints
             provider.GetRequiredService<DeploymentEnvironment>().Kind == DeploymentKind.Dev
                 ? Path.Combine(provider.GetRequiredService<DaemonPaths>().CacheDirectory, ThumbnailCaches.Folder)
                 : null));
+        services.AddSingleton(provider => new SearchIndex(
+            provider.GetRequiredService<Shares.ShareService>(),
+            provider.GetRequiredService<Shares.ShareChanges>(),
+            provider.GetRequiredService<Storage.PoolInventory>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<DeploymentEnvironment>().Kind == DeploymentKind.Dev
+                ? Path.Combine(provider.GetRequiredService<DaemonPaths>().CacheDirectory, SearchStore.Folder)
+                : null,
+            provider.GetRequiredService<ILogger<SearchIndex>>()));
+        services.AddSingleton<FileSearch>();
         services.AddSingleton<ThumbnailService>();
         services.AddSingleton(provider => ThumbnailService.Definition(provider.GetRequiredService<Shares.ShareService>()));
         if (!BuildTimeDocument.IsGenerating)
         {
             services.AddHostedService(provider => provider.GetRequiredService<ThumbnailService>());
+            services.AddHostedService(provider => provider.GetRequiredService<SearchIndex>());
         }
         return services;
     }
@@ -56,6 +76,28 @@ public static class FileEndpoints
                 + "checked now: read on the sources for copy, write on the sources for move and delete, write on the target. "
                 + "Deleting moves to the share's recycle bin unless permanent is true. onConflict decides about names that exist in the target: fail (default), skip, "
                 + "overwrite (folders are merged) or rename.");
+        api.MapGet("/files/search", SearchAsync)
+            .WithTags("Files")
+            .WithName("SearchFiles")
+            .WithDescription(
+                "Files and folders whose name contains every word of q, ignoring case, in the shared folders the caller can read and the caller's own home "
+                + "(other users' homes and Apps are not searched, also for administrators). The best matches come first: the whole name, then names that start "
+                + $"with the search, then a word in the name. limit defaults to {FileSearch.DefaultLimit} (at most {FileSearch.MaxLimit}). Names only; "
+                + "every hit is checked on disk, so size and modified are as the entry is now. complete is false while a place is still being indexed.");
+        api.MapGet("/files/recent", ListRecentAsync)
+            .WithTags("Files")
+            .WithName("ListRecentFiles")
+            .WithDescription(
+                $"The signed-in user's recently opened files, newest first, at most {RecentFiles.Limit}. Files the user can no longer read "
+                + "(access taken away, deleted or moved, pool locked or missing) are left out; size and modified are the file's as it is now.");
+        api.MapPost("/files/recent", RecordRecentAsync)
+            .WithTags("Files")
+            .WithName("RecordRecentFile")
+            .WithDescription("Records that the signed-in user opened a file they can read; opening it again moves it to the top of the list.");
+        api.MapDelete("/files/recent", ClearRecentAsync)
+            .WithTags("Files")
+            .WithName("ClearRecentFiles")
+            .WithDescription("Forgets the signed-in user's recently opened files.");
         var files = api.MapGroup("/files/{shareId:long}").WithTags("Files");
         files.MapGet("/list", ListAsync)
             .WithName("ListFolder")
@@ -117,6 +159,24 @@ public static class FileEndpoints
         files.MapPost("/rename", RenameAsync)
             .WithName("RenameFileEntry")
             .WithDescription("Renames a file or folder within its folder. An existing name is never replaced (fs.entry.exists).");
+    }
+
+    private static async Task<Ok<IReadOnlyList<RecentFile>>> ListRecentAsync(RecentFiles recent, HttpContext context, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await recent.ListAsync(context.User, cancellationToken));
+
+    private static async Task<Ok<SearchResults>> SearchAsync(string? q, int? limit, FileSearch search, HttpContext context, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await search.SearchAsync(context.User, q, limit, cancellationToken));
+
+    private static async Task<NoContent> RecordRecentAsync(RecentFileRequest request, RecentFiles recent, HttpContext context, CancellationToken cancellationToken)
+    {
+        await recent.RecordAsync(context.User, request, cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> ClearRecentAsync(RecentFiles recent, HttpContext context, CancellationToken cancellationToken)
+    {
+        await recent.ClearAsync(context.User, cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Ok<TrashPage>> ListTrashAsync(long shareId, string? cursor, int? limit, TrashService trash, HttpContext context, CancellationToken cancellationToken) =>
@@ -184,8 +244,7 @@ public static class FileEndpoints
         var (stream, stat, name) = await files.OpenReadAsync(context.User, shareId, path, cancellationToken);
         context.Response.RegisterForDispose(stream);
         var headers = context.Response.Headers;
-        // A file from a share must never run with the desktop's origin: no scripts, no plugins, no sniffing.
-        headers[HeaderNames.ContentSecurityPolicy] = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'";
+        headers[HeaderNames.ContentSecurityPolicy] = InlinePolicy;
         headers[HeaderNames.XContentTypeOptions] = "nosniff";
         headers[HeaderNames.CacheControl] = "private, no-cache";
         var disposition = new ContentDispositionHeaderValue(inline == true ? "inline" : "attachment");

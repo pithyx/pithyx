@@ -303,6 +303,16 @@ public sealed partial class Homes(
             .ToList();
     }
 
+    /// <summary>Makes the folder of a home that has a row but is gone from its pool, empty and owned by its user.</summary>
+    public async Task MakeAsync(string pool, string folder, long uid, CancellationToken cancellationToken)
+    {
+        using var held = await LockAsync(cancellationToken);
+        if (RootOf(pools.Current, pool) is { } root)
+        {
+            await CreateAsync(pool, root, folder, uid, cancellationToken);
+        }
+    }
+
     private async Task<bool> CreateAsync(string pool, string root, string username, long uid, CancellationToken cancellationToken)
     {
         if (options.UseZfs)

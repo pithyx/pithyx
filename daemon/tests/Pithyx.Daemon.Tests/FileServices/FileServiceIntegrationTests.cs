@@ -196,7 +196,7 @@ public sealed class FileServiceIntegrationTests
             Assert.Equal(0, (await RunAsync("/usr/sbin/sshd", "-t", "-f", sshdConfig)).ExitCode);
             sshd = Process.Start("/usr/sbin/sshd", ["-D", "-f", sshdConfig]);
             await WaitForPortAsync(SshPort);
-            var views = new SftpViews(_commands, SystemFiles.Host, new FileServiceOptions(Apply: true, SftpRoot: sftpRoot), NullLogger<SftpViews>.Instance);
+            using var views = new SftpViews(_commands, SystemFiles.Host, new FileServiceOptions(Apply: true, SftpRoot: sftpRoot), NullLogger<SftpViews>.Instance);
             var shareMode = (await RunAsync("stat", "-c", "%a", share)).StandardOutput;
             await views.ReconcileAsync(["pxit-rita"], [new SftpViewEntry("pxit-rita", "Media", share)], Token);
             // A second run finds the view mounted and must leave the shared folder behind it as it is.

@@ -900,6 +900,521 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The runs and checks of every job per day in the box's time zone (each with its start and end in UTC) from from to to (yyyy-MM-dd, both included, at most 400 days; left out, the last 30 days): how many succeeded, had warnings or failed, how many jobs ran and how many of them without a failure, the bytes added, and what the repositories took on their targets at the end of the day. */
+        get: operations["ListBackupDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Every backup job with its settings, next times, last run, last check and whether it is overdue. Repository keys are never returned. */
+        get: operations["ListBackupJobs"];
+        put?: never;
+        /** @description Administrators only. Makes the job's restic repository on the target with a new key, returned only in this answer, or connects to an existing repository with existingKey. */
+        post: operations["CreateBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. One backup job, as in the list. */
+        get: operations["GetBackupJob"];
+        /** @description Administrators only. Changes what a job backs up and when; its target, repository and key stay. */
+        put: operations["UpdateBackupJob"];
+        post?: never;
+        /** @description Administrators only. Deletes the job, its runs and its key. The repository stays on the target; without the key nobody can read it. A server backup's folder stays in its shared folder with its versions, unless data=true destroys it with them. */
+        delete: operations["DeleteBackupJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. A server backup needs no session and this only checks that its folder is there. Opens a box backup's repository for browsing, or keeps an open session for another ten minutes: reads its versions again and mounts it read-only on the box. A session ends ten minutes after its last request and before a run, a check or a change of a version; reading then answers backup.browse.closed. Refused with backup.job.busy while a run or check goes on. */
+        post: operations["BrowseBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data. For a mirror it compares the copy with the originals by content and copies damaged files again, a warning with backup.mirror.repaired. */
+        post: operations["CheckBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. A box backup needs a browse session. */
+        get: operations["GetBackupFileHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. The job's repository key, for an administrator who lost the copy shown at creation. Needs the password again and, with two-factor sign-in on, a current authenticator code; failures count like failed sign-ins. Logged without the key. */
+        post: operations["RevealBackupJobKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The files and folders in every version of a box backup whose names contain every word of q (at most 200 characters), with the newest version that has each and since when it is gone. Reads an index of names each run adds its version to, so it needs no browse session and no connection to the target; complete is false until the next run read the names of every version. */
+        get: operations["SearchBackupNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Repairs a damaged repository now as a box job: puts its config and key files back from the box's copy when needed, reads everything back once, removes damaged data and backs up again, which heals the older versions as far as the box still has their files. Ends as a warning with backup.repair.incomplete when places in older versions stay damaged. */
+        post: operations["RepairBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). With server, the entries of a server backup go back onto the server with that user's password, which is not stored; a file replaced there stays with .before-restore-<time> behind its name. Logged. Refused with backup.job.busy while a run or check goes on. */
+        post: operations["RestoreBackupVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Starts a run now as a box job; its progress is in the job's topic and it is cancelled through the jobs API. Refused with backup.job.busy while a run or check goes on. */
+        post: operations["RunBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The job's runs and checks, newest first, at most limit (default 50, up to 500). */
+        get: operations["ListBackupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Starts a restore test of a box backup now as a box job: restores the newest version from the target without the box's cache into a private folder of the pool, portion by portion, compares it with the originals that did not change since and removes it. At most the job's testLimitGib, going on where the last test stopped. Fails with backup.test.failed when a file does not come back as it was. */
+        post: operations["TestBackupJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The versions in the job's repository, newest first, as the box saw them after its last run or change: size, files, what each added, why the retention kept it, whether it is protected, and for the newest the files that changed against the one before (at most 100). Reads nothing from the target. */
+        get: operations["ListBackupVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/versions/{versionId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file until nobody looked at it for ten minutes. A box backup needs a browse session. */
+        get: operations["DownloadBackupVersionEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/versions/{versionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. A folder of a version (path as the shared folder's or home's name and the path below it; empty for the folders the version holds), each entry marked added or modified against the version before. A box backup needs a browse session. */
+        get: operations["ListBackupVersionFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/jobs/{id}/versions/{versionId}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Protects a version so the retention never deletes it, or releases it again (restic's tag pithyx-protected). Refused with backup.job.busy while a run or check goes on. */
+        put: operations["ProtectBackupVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/mirrors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Makes a mirror (#397): its folder on the target over SFTP, then checks that rsync runs there over SSH (backup.target.rsync_missing for a target that offers only SFTP). Each run copies the folders from their snapshots with rsync, below the shared folder's or home's name, without versions. The answer's key is always null. */
+        post: operations["CreateBackupMirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/mirrors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Changes what a mirror copies and when, and whether deletions on the box reach the copy; its target and folder stay. */
+        put: operations["UpdateBackupMirror"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/pulls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Makes a server backup (#396): its folder in the shared folder as a dataset of its own, given the shared folder's owner, mode and ACL, which rsync over SSH fills from the server on its schedule. The server is a backup target of the purpose server. The answer's key is always null. */
+        post: operations["CreateBackupPull"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/pulls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Changes what a server backup pulls and when; its server and its folder stay (shareId and folder are ignored). */
+        put: operations["UpdateBackupPull"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The runs and checks of every job (or of jobId), newest first, optionally only of one kind, one state (the values of kind and state in a run), started at or after since and before until; before is the id of the last run of the previous page. At most limit (default 200, up to 2000). */
+        get: operations["ListBackupHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot. Also every installed app, whose data a versioned backup can hold. */
+        get: operations["ListBackupSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Every backup target with its confirmed host key, the public half of its SSH key and its last connection test. */
+        get: operations["ListBackupTargets"];
+        put?: never;
+        /** @description Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection. With kind smb a shared folder: share and password are required, the target is saved only after a test that passed, and the password is stored. */
+        post: operations["CreateBackupTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays. For an smb target a new host, port or user needs the password again; otherwise it stays when left out. */
+        put: operations["UpdateBackupTarget"];
+        post?: never;
+        /** @description Administrators only. Removes the target and its SSH key. The public key stays in the server's authorized_keys until it is removed there. Refused with backup.target.in_use while jobs use it. */
+        delete: operations["DeleteBackupTarget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/{id}/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Signs in to the target once with the user's password over SFTP, adds the target's public key to authorized_keys if it is missing, and tests the connection. The password is not stored or logged. backup.target.password_refused says whether it was wrong or the server takes none. */
+        post: operations["AuthorizeBackupTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/{id}/host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Pins a new host key after the administrator compared its fingerprint, for example after the server was reinstalled. */
+        put: operations["SetBackupTargetHostKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/{id}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off. */
+        get: operations["ListBackupRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Signs in to the target with its key, creates its folder if missing, writes and removes a test file, and keeps the outcome in lastTest. */
+        post: operations["TestBackupTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/targets/host-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Reads the host keys the server offers, with their SHA-256 fingerprints, for the administrator to compare before a target is saved. Nothing is stored. */
+        post: operations["ScanBackupHostKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desktop": {
         parameters: {
             query?: never;
@@ -1318,6 +1833,42 @@ export type paths = {
         put?: never;
         /** @description Starts copying, moving or deleting as a job and answers 202 with it; follow it on jobs/<id>. Access is checked now: read on the sources for copy, write on the sources for move and delete, write on the target. Deleting moves to the share's recycle bin unless permanent is true. onConflict decides about names that exist in the target: fail (default), skip, overwrite (folders are merged) or rename. */
         post: operations["StartFileOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The signed-in user's recently opened files, newest first, at most 50. Files the user can no longer read (access taken away, deleted or moved, pool locked or missing) are left out; size and modified are the file's as it is now. */
+        get: operations["ListRecentFiles"];
+        put?: never;
+        /** @description Records that the signed-in user opened a file they can read; opening it again moves it to the top of the list. */
+        post: operations["RecordRecentFile"];
+        /** @description Forgets the signed-in user's recently opened files. */
+        delete: operations["ClearRecentFiles"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Files and folders whose name contains every word of q, ignoring case, in the shared folders the caller can read and the caller's own home (other users' homes and Apps are not searched, also for administrators). The best matches come first: the whole name, then names that start with the search, then a word in the name. limit defaults to 50 (at most 200). Names only; every hit is checked on disk, so size and modified are as the entry is now. complete is false while a place is still being indexed. */
+        get: operations["SearchFiles"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1999,7 +2550,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Administrators only. Changes the name shown, the description and whether SMB and SFTP offer the share (and whether SMB clients must encrypt); the folder and the dataset stay where they are. */
+        /** @description Administrators only. Changes the name shown, the description, whether SMB, SFTP, WebDAV and FTP offer the share (and whether SMB clients must encrypt) and whether SMB and Files show its daily restore points as previous versions; the folder and the dataset stay where they are. */
         patch: operations["UpdateShare"];
         trace?: never;
     };
@@ -2014,6 +2565,40 @@ export type paths = {
         get: operations["GetShareGrants"];
         /** @description Administrators only. Replaces every grant of users and groups on the share. Applies to the next request, on disk (the share's Linux groups) and over SMB and SFTP. */
         put: operations["SetShareGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{shareId}/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Every user who may write to the shared folder and every user with a quota there, with the space the files they own take and their quota (D411). The space is read after writes and pool events and announced on shares/quotas; null until it was read. Homes answer fs.share.not_found, Apps fs.share.system, a folder share fs.share.no_dataset. */
+        get: operations["GetShareQuotas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{shareId}/quotas/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators only. Sets a user's quota on the shared folder (at least 1 MiB, fs.quota.invalid otherwise) or removes it with null, and applies it to the dataset before it answers. ZFS counts every file the user owns there and refuses writes over the quota with fs.quota.exceeded, a few seconds late. */
+        put: operations["SetShareQuota"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2048,6 +2633,23 @@ export type paths = {
         get?: never;
         /** @description Administrators only. Days the recycle bin keeps deleted items (0 to 3650; 0 keeps them until emptied). Applies to items already in the bin. */
         put: operations["SetShareTrash"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The special folder Apps (D409) for a user who may use it: its share id and one folder per app on the app pool with whether the app is installed and whether its backend runs (Files warns before writing into a running app's folder). Administrators also get how many SMB connections use it now. fs.share.not_found without access or before there is an app pool. */
+        get: operations["GetAppsShare"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3125,6 +3727,58 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/system/support-bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The support bundle on the box, kept for an hour, and the job making a new one. */
+        get: operations["GetSupportBundle"];
+        put?: never;
+        /** @description Administrators only. Starts the job that makes a support bundle of the chosen parts; it replaces the bundle on the box. Secrets never go in, except in the memory dump, which needs a step-up. */
+        post: operations["CreateSupportBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/support-bundle/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Administrators only. Deletes the support bundle from the box. */
+        delete: operations["DeleteSupportBundle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/support-bundle/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. The support bundle as a zip file. */
+        get: operations["DownloadSupportBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/time": {
         parameters: {
             query?: never;
@@ -3647,6 +4301,8 @@ export type components = {
             elevated: components["schemas"]["AppElevatedRight"][];
             /** @description Whether users can open it. */
             enabled: boolean;
+            /** @description Its pool is there but has no files of the app, as on a new pool after a restored configuration; installing it again brings it back. */
+            filesMissing: boolean;
             /** @description The app id. */
             id: string;
             /**
@@ -4071,6 +4727,17 @@ export type components = {
             /** @description The id of a storage request, or null. */
             storage?: null | string;
         };
+        /** @description An app folder of Apps as Files shows it. */
+        AppsFolderInfo: {
+            /** @description The app's id, the folder's name. */
+            id: string;
+            /** @description False for the data an uninstall kept. */
+            installed: boolean;
+            /** @description The app's name in English, or null when it is not installed. */
+            name: null | string;
+            /** @description Its backend runs or is on its way: Files warns before writing into its folder. */
+            running: boolean;
+        };
         /** @description A shared folder the user can use, as an app with `files.shares` sees it: never its place on the host. */
         AppShareInfo: {
             /** @description The user's access: `read` or `readWrite`. */
@@ -4083,6 +4750,21 @@ export type components = {
             name: string;
             /** @description Why its files cannot be reached now (`poolMissing`, `poolUnavailable`, `notMounted`), or null. */
             unavailable: null | string;
+        };
+        /** @description Apps for the user who may use it. */
+        AppsShareState: {
+            /** @description Every app folder, by id. */
+            folders: components["schemas"]["AppsFolderInfo"][];
+            /**
+             * Format: int64
+             * @description The share Files opens.
+             */
+            shareId: number;
+            /**
+             * Format: int32
+             * @description How many SMB connections use Apps now; only administrators get it, for the uninstall dialog.
+             */
+            smbConnections: null | number;
         };
         /**
          * @description How an app may use a folder mapped to one of its storage requests.
@@ -4256,11 +4938,680 @@ export type components = {
             size: number;
             version: string;
         };
+        /** @description An installed app whose data a versioned backup can hold. */
+        BackupAppOption: {
+            /** @description Its pool is there and unlocked. */
+            available: boolean;
+            /** @description The path of its icon. */
+            icon: string;
+            /** @description The app's id. */
+            id: string;
+            /** @description Its name by language, as in its manifest. */
+            name: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description What the app's folder takes now, its program included; null when the box does not know.
+             */
+            sizeBytes: null | number;
+        };
         /**
          * @description A part of the configuration that can be restored on its own.
          * @enum {unknown}
          */
-        BackupCategory: "users" | "sharedFolders" | "storage" | "system" | "certificates" | "apps" | "reverseProxy";
+        BackupCategory: "users" | "sharedFolders" | "storage" | "system" | "certificates" | "apps" | "reverseProxy" | "backups";
+        /**
+         * @description How a file changed against the previous version.
+         * @enum {unknown}
+         */
+        BackupChangeKind: "added" | "modified" | "removed";
+        /** @description Damage the box knows in a backup's repository. */
+        BackupDamage: {
+            /** @description A repair healed the newest version; only files of older versions stay damaged. */
+            onlyOlder: boolean;
+            /**
+             * Format: date-time
+             * @description When a check, a restore test, a restore or a run found it.
+             */
+            since: string;
+        };
+        /** @description What the runs of one day in the box's time zone came to. */
+        BackupDay: {
+            /**
+             * Format: int64
+             * @description Bytes the day's backup runs added to the repositories.
+             */
+            addedBytes: number;
+            /**
+             * Format: date
+             * @description The day.
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description When it ended, UTC: the next day's start.
+             */
+            end: string;
+            /**
+             * Format: int32
+             * @description Runs and checks that failed or were interrupted; cancelled ones are not counted.
+             */
+            failed: number;
+            /**
+             * Format: int32
+             * @description Jobs with a counted run or check that day.
+             */
+            jobs: number;
+            /**
+             * Format: int32
+             * @description Of these, the jobs none of whose runs failed that day.
+             */
+            jobsOk: number;
+            /**
+             * Format: int64
+             * @description What the repositories of all jobs took on their targets at the end of the day, as last measured; null before any measurement.
+             */
+            repositoryBytes: null | number;
+            /**
+             * Format: date-time
+             * @description When it began, UTC.
+             */
+            start: string;
+            /**
+             * Format: int32
+             * @description Runs and checks that succeeded.
+             */
+            succeeded: number;
+            /**
+             * Format: int32
+             * @description Runs that ended with warnings.
+             */
+            warnings: number;
+        };
+        /** @description The days of a period, oldest first, with every day in it. */
+        BackupDayList: {
+            /** @description One entry per day from the first to the last. */
+            days: components["schemas"]["BackupDay"][];
+            /** @description The box's time zone, which the days follow. */
+            timeZone: string;
+        };
+        /** @description The file or folder on the box now. */
+        BackupFileCurrent: {
+            /** @description File, folder, symlink or other. */
+            kind: components["schemas"]["BackupFileKind"];
+            /**
+             * Format: date-time
+             * @description When it was last changed, UTC.
+             */
+            modified: string;
+            /**
+             * Format: int64
+             * @description Bytes of a file.
+             */
+            size: null | number;
+        };
+        /** @description An entry of a folder in a version. */
+        BackupFileEntry: {
+            change: null | components["schemas"]["BackupChangeKind"];
+            /** @description File, folder, symlink or other. */
+            kind: components["schemas"]["BackupFileKind"];
+            /**
+             * Format: date-time
+             * @description When it was last changed, UTC.
+             */
+            modified: string;
+            /** @description Its name; at the top of a version the folder the backup holds, as the shared folder's or home's name and the path below it. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes of a file; null for anything else.
+             */
+            size: null | number;
+        };
+        /** @description A file or folder in every version of a backup. */
+        BackupFileHistory: {
+            /** @description The file or folder on the box now. */
+            current: null | components["schemas"]["BackupFileCurrent"];
+            /** @description As in string BackupFileList.Path. */
+            path: string;
+            /** @description Newest first, one per version. */
+            versions: components["schemas"]["BackupFileVersion"][];
+        };
+        /**
+         * @description What an entry of a version is.
+         * @enum {unknown}
+         */
+        BackupFileKind: "file" | "folder" | "symlink" | "other";
+        /** @description A folder of a version. */
+        BackupFileList: {
+            /** @description Whether BackupChangeKind? BackupFileEntry.Change compares with a version before. */
+            compared: boolean;
+            /** @description Its entries by name. */
+            entries: components["schemas"]["BackupFileEntry"][];
+            /** @description The folder, as the shared folder's or home's name and the path below it; empty at the top. */
+            path: string;
+        };
+        /** @description A file or folder in one version, or its absence there. */
+        BackupFileVersion: {
+            kind: null | components["schemas"]["BackupFileKind"];
+            /** @description Its permission bits, octal as `ls` counts them (for example `0640`). */
+            mode: null | string;
+            /**
+             * Format: date-time
+             * @description When it was last changed, UTC.
+             */
+            modified: null | string;
+            /** @description Its owner's user name, or the uid without an account. */
+            owner: null | string;
+            /**
+             * Format: int64
+             * @description Bytes of a file.
+             */
+            size: null | number;
+            /**
+             * Format: date-time
+             * @description When the version was made, UTC.
+             */
+            time: string;
+            /**
+             * Format: int64
+             * @description The version.
+             */
+            versionId: number;
+        };
+        /** @description A host key of a server. */
+        BackupHostKey: {
+            /** @description The SHA-256 fingerprint as OpenSSH prints it, `SHA256:...`. */
+            fingerprint: string;
+            /** @description The key as `&lt;type&gt; &lt;base64&gt;`, the form a target stores and a request sends back. */
+            key: string;
+            /** @description The key type, for example `ssh-ed25519`. */
+            type: string;
+        };
+        /** @description The new host key of a target, after the administrator checked its fingerprint. */
+        BackupHostKeyRequest: {
+            /** @description As `&lt;type&gt; &lt;base64&gt;` or a known_hosts line. */
+            hostKey: string;
+        };
+        /** @description The host keys the server offered, Ed25519 first. */
+        BackupHostKeyScan: {
+            keys: components["schemas"]["BackupHostKey"][];
+        };
+        /** @description A server whose host keys the box reads before a target is saved. */
+        BackupHostKeyScanRequest: {
+            /** @description A host name, IPv4 or IPv6 address. */
+            host: string;
+            /**
+             * Format: int32
+             * @description The SSH port; 22 when left out.
+             */
+            port?: null | number;
+        };
+        /** @description A backup job. */
+        BackupJob: {
+            /**
+             * Format: date-time
+             * @description UTC.
+             */
+            createdAt: string;
+            /** @description Damage the box knows in a backup's repository. */
+            damage: null | components["schemas"]["BackupDamage"];
+            /** @description The dataset that holds a server backup; null for the other kinds. */
+            dataset: null | string;
+            /**
+             * Format: int64
+             * @description Stable id.
+             */
+            id: number;
+            /** @description How it backs up. */
+            kind: components["schemas"]["BackupJobKind"];
+            /** @description One run or check of a job. */
+            lastCheck: null | components["schemas"]["BackupRun"];
+            /** @description One run or check of a job. */
+            lastRun: null | components["schemas"]["BackupRun"];
+            /**
+             * Format: date-time
+             * @description When its last backup run succeeded (or ended with warnings).
+             */
+            lastSuccessAt: null | string;
+            /** @description One run or check of a job. */
+            lastTest: null | components["schemas"]["BackupRun"];
+            /** @description How a mirror treats what is gone on the box. */
+            mirror: null | components["schemas"]["BackupMirrorSettings"];
+            /**
+             * Format: date-time
+             * @description When it is checked next; null without a check schedule or when it is disabled.
+             */
+            nextCheckAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it runs next: at its scheduled time, or before that when a failed run is tried again; null when it is disabled.
+             */
+            nextRunAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it is restored for a test next; null without a test schedule or when it is disabled.
+             */
+            nextTestAt: null | string;
+            /** @description It is enabled and had no successful run for longer than its limit. */
+            overdue: boolean;
+            /**
+             * Format: int64
+             * @description The size of its newest version: the bytes its last successful run backed up.
+             */
+            protectedBytes: null | number;
+            /** @description What a server backup pulls and where it keeps it. */
+            pull: null | components["schemas"]["BackupPullSettings"];
+            /** @description The repository's folder below the target's path, or a mirror's folder there; empty for a server backup. */
+            repository: string;
+            /**
+             * Format: int64
+             * @description What its repository takes on the target, as the newest run that measured it found; for a server backup, what its
+             *     dataset takes on the pool with every version; for a mirror, the size of the files it copied.
+             */
+            repositoryBytes: null | number;
+            /** @description What it backs up and when. */
+            settings: components["schemas"]["BackupJobSettings"];
+            /**
+             * Format: int64
+             * @description Where it backs up to; for a server backup, the server.
+             */
+            targetId: number;
+        };
+        /** @description A new job and the key of its new repository, which the box shows only now. */
+        BackupJobCreated: {
+            /** @description The job. */
+            job: components["schemas"]["BackupJob"];
+            /** @description The new repository's key; null when the job connected to an existing repository. */
+            key: null | string;
+        };
+        /** @description A new job. */
+        BackupJobCreateRequest: {
+            /** @description The key of a repository that exists already, for example of a reinstalled box; null makes a new repository with a new key. */
+            existingKey?: null | string;
+            /** @description The repository's folder below the target's path; made by the box unless ExistingKey is given. */
+            repository: string;
+            /** @description What it backs up and when. */
+            settings: components["schemas"]["BackupJobSettings"];
+            /**
+             * Format: int64
+             * @description Where it backs up to.
+             */
+            targetId: number;
+        };
+        /** @description A job's repository key, shown again after a step-up. */
+        BackupJobKey: {
+            key: string;
+        };
+        /**
+         * @description How a job backs up. Versioned backups and mirrors go from this box (#394, #397); pulls come onto it (#396).
+         * @enum {unknown}
+         */
+        BackupJobKind: "versioned" | "pull" | "mirror";
+        /** @description Every backup job, by name. */
+        BackupJobList: {
+            jobs: components["schemas"]["BackupJob"][];
+        };
+        /** @description What an administrator sets on a job. */
+        BackupJobSettings: {
+            /** @description The ids of installed apps whose data it backs up, at most 100. Only for versioned backups; the excludes do not apply to them. */
+            apps?: null | string[];
+            /**
+             * Format: int32
+             * @description The share of the data a check reads back, 0 to 100; 0 checks only the structure.
+             * @default 0
+             */
+            checkReadPercent: number;
+            /** @description When the repository's integrity is checked (cron); null for never. */
+            checkSchedule?: null | string;
+            /**
+             * Format: int32
+             * @description Download limit in KiB/s; 0 or left out for none.
+             * @default 0
+             */
+            downloadLimitKib: number;
+            /** @description Whether the schedule runs it; a disabled job still runs by hand. */
+            enabled: boolean;
+            /** @description restic exclude patterns, at most 100; left out, none. */
+            excludes?: null | string[];
+            /** @description 1 to 64 characters, unique on the box. */
+            name: string;
+            /**
+             * Format: int32
+             * @description Hours without a successful run before administrators are told; null for three times the interval, at least two days.
+             */
+            overdueHours?: null | number;
+            /** @description How many versions it keeps. */
+            retention: components["schemas"]["BackupRetention"];
+            /** @description When it runs: five cron fields in the box's time zone, as app schedules. */
+            schedule: string;
+            /** @description Up to 32 folders of shared folders or homes on a pool; without Apps at least one. Neither for a backup of another box that was only opened to restore from it, which stays switched off. */
+            sources: components["schemas"]["BackupSource"][];
+            /**
+             * Format: int32
+             * @description How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.
+             * @default 0
+             */
+            testLimitGib: number;
+            /** @description When the newest version is restored for a test (cron); null for never. Only for versioned backups. */
+            testSchedule?: null | string;
+            /**
+             * Format: int32
+             * @description Upload limit in KiB/s; 0 or left out for none.
+             * @default 0
+             */
+            uploadLimitKib: number;
+        };
+        /**
+         * @description Why the retention kept a version.
+         * @enum {unknown}
+         */
+        BackupKeepReason: "last" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "protected";
+        /** @description A new mirror. */
+        BackupMirrorCreateRequest: {
+            /** @description Its folder below the target's path, made by the box if missing. */
+            folder: string;
+            /** @description What happens to what is deleted on the box. */
+            mirror: components["schemas"]["BackupMirrorSettings"];
+            /** @description What it copies and when; no retention (all 0), no check schedule, no download limit. The excludes are rsync patterns. */
+            settings: components["schemas"]["BackupJobSettings"];
+            /**
+             * Format: int64
+             * @description Where it copies to; the target needs rsync over SSH, not only SFTP.
+             */
+            targetId: number;
+        };
+        /** @description How a mirror treats what is gone on the box. */
+        BackupMirrorSettings: {
+            /** @description Files and folders deleted on the box are deleted from the copy at the next run; otherwise the copy keeps them. */
+            delete: boolean;
+        };
+        /** @description The changes to a mirror; its target and folder stay. */
+        BackupMirrorUpdateRequest: {
+            mirror: components["schemas"]["BackupMirrorSettings"];
+            settings: components["schemas"]["BackupJobSettings"];
+        };
+        /** @description A file or folder whose name matched a search, in the versions that have it. */
+        BackupNameHit: {
+            /**
+             * Format: date-time
+             * @description When the first version without it was made, UTC; null when the newest version has it.
+             */
+            goneSince: null | string;
+            /** @description Folder, or file for anything else. */
+            kind: components["schemas"]["BackupFileKind"];
+            /** @description Its path below that folder. */
+            path: string;
+            /** @description The folder of the backup that holds it, as at the top of a version. */
+            source: string;
+            /**
+             * Format: date-time
+             * @description When that version was made, UTC.
+             */
+            time: string;
+            /**
+             * Format: int64
+             * @description The newest version that has it.
+             */
+            versionId: number;
+            /**
+             * Format: int32
+             * @description How many versions have it.
+             */
+            versions: number;
+        };
+        /** @description What a search in a backup's versions found. */
+        BackupNameResults: {
+            /** @description False while the box has not read the names of every version yet; the next run reads them. */
+            complete: boolean;
+            /** @description Names that start with the first word first, then the shorter ones; at most 100. */
+            hits: components["schemas"]["BackupNameHit"][];
+            /** @description There are more hits than these. */
+            more: boolean;
+        };
+        /** @description A new server backup. */
+        BackupPullCreateRequest: {
+            /** @description What it pulls and where to. */
+            pull: components["schemas"]["BackupPullSettings"];
+            /**
+             * Format: int64
+             * @description The server it pulls from.
+             */
+            serverId: number;
+            /** @description Its name, schedule and retention; no sources, no check schedule, no upload limit. The excludes are rsync patterns. */
+            settings: components["schemas"]["BackupJobSettings"];
+        };
+        /**
+         * @description Whose owners and rights the files of a server backup carry on the box.
+         * @enum {unknown}
+         */
+        BackupPullOwners: "server" | "box";
+        /** @description What a server backup pulls and where it keeps it. */
+        BackupPullSettings: {
+            /** @description Files gone on the server go from the destination too; the versions keep them. */
+            delete: boolean;
+            /** @description The destination's name in the shared folder, made by the box as a dataset of its own; set when the backup is made. */
+            folder: string;
+            /** @description Whose owners and rights the files carry on the box. */
+            owners: components["schemas"]["BackupPullOwners"];
+            /** @description 1 to 32 folders or files on the server, absolute below the folder its key may read (`/` for all of it). */
+            paths: string[];
+            /**
+             * Format: int64
+             * @description The shared folder that holds the destination; set when the backup is made.
+             */
+            shareId: number;
+        };
+        /** @description The changes to a server backup; its server and destination stay. */
+        BackupPullUpdateRequest: {
+            pull: components["schemas"]["BackupPullSettings"];
+            settings: components["schemas"]["BackupJobSettings"];
+        };
+        /** @description A backup the box found on a target. */
+        BackupRepositoryFound: {
+            /**
+             * Format: int64
+             * @description The job of this box that uses it; null when none does.
+             */
+            jobId: null | number;
+            /** @description Its folder below the target's path, for a new job with the backup's key. */
+            repository: string;
+            /**
+             * Format: int32
+             * @description How many versions it holds.
+             */
+            versions: number;
+        };
+        /** @description The backups on a target, by folder. */
+        BackupRepositoryList: {
+            repositories: components["schemas"]["BackupRepositoryFound"][];
+        };
+        /**
+         * @description What a restore does with a file that is already in place.
+         * @default keepBoth
+         * @enum {unknown}
+         */
+        BackupRestoreConflict: "keepBoth" | "overwrite" | "skip";
+        /** @description Where a restore puts the entries. */
+        BackupRestoreDestination: {
+            /** @description The folder in it, empty for its top. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The shared folder or home.
+             */
+            shareId: number;
+        };
+        /** @description Restores entries of a version. */
+        BackupRestoreRequest: {
+            /** @description What happens with a file that is already there (keep both by default); folders are merged. */
+            conflict?: components["schemas"]["BackupRestoreConflict"];
+            /** @description Where a restore puts the entries. */
+            destination?: null | components["schemas"]["BackupRestoreDestination"];
+            /** @description 1 to 1000 files or folders, as in string BackupFileList.Path. */
+            paths: string[];
+            /** @description Puts the entries of a server backup back onto its server. */
+            server?: null | components["schemas"]["BackupRestoreServer"];
+            /**
+             * Format: int64
+             * @description The version.
+             */
+            versionId: number;
+        };
+        /** @description Puts the entries of a server backup back onto its server. */
+        BackupRestoreServer: {
+            /** @description That user's password, used for this restore only and not stored. */
+            password: string;
+            /** @description The user who writes them there; often not the one the box reads with. */
+            user: string;
+        };
+        /** @description How many versions a job keeps after each successful run (restic's `forget`). 0 keeps none of that kind; all 0 keeps everything. */
+        BackupRetention: {
+            /** Format: int32 */
+            daily: number;
+            /** Format: int32 */
+            hourly: number;
+            /** Format: int32 */
+            last: number;
+            /** Format: int32 */
+            monthly: number;
+            /** Format: int32 */
+            weekly: number;
+            /** Format: int32 */
+            yearly: number;
+        };
+        /** @description One run or check of a job. */
+        BackupRun: {
+            /**
+             * Format: int64
+             * @description Bytes the run added to the repository.
+             */
+            addedBytes: null | number;
+            /**
+             * Format: int64
+             * @description Its job on the job board, for progress and cancel while it runs.
+             */
+            boardJobId: null | number;
+            /**
+             * Format: int64
+             * @description Bytes in the version.
+             */
+            bytes: null | number;
+            /**
+             * Format: int64
+             * @description A restore test's files that were the same as the originals on the box; the others changed there since. Null for the other kinds.
+             */
+            compared: null | number;
+            /** @description Why it failed. */
+            errorCode: null | string;
+            errorParams: null | components["schemas"]["JsonElement"];
+            /**
+             * Format: int64
+             * @description Files in the version.
+             */
+            files: null | number;
+            /**
+             * Format: date-time
+             * @description UTC; null while it runs.
+             */
+            finishedAt: null | string;
+            /**
+             * Format: int64
+             * @description Stable id.
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @description The job it belongs to.
+             */
+            jobId: number;
+            /** @description A backup, an integrity check, a restore test or a repair. */
+            kind: components["schemas"]["BackupRunKind"];
+            /**
+             * Format: int64
+             * @description A restore test's files that are larger than its limit, which it left out; 0 for the other kinds.
+             */
+            leftOut: number;
+            /**
+             * Format: int64
+             * @description What the repository took on the target after the run (restic stats, raw data); null when unknown.
+             */
+            repositoryBytes: null | number;
+            /** @description The id of the version restic made. */
+            snapshot: null | string;
+            /**
+             * Format: date-time
+             * @description UTC.
+             */
+            startedAt: string;
+            /** @description How it ended, or that it runs. */
+            state: components["schemas"]["BackupRunState"];
+            /** @description The schedule, also for a missed run and another try, or an administrator. */
+            trigger: components["schemas"]["BackupRunTrigger"];
+            /** @description The first 100 files and folders it could not read; empty when it read everything. */
+            unreadable: components["schemas"]["BackupUnreadable"][];
+            /**
+             * Format: int32
+             * @description Files or folders that could not be read.
+             */
+            warnings: number;
+        };
+        /**
+         * @description What a run did.
+         * @enum {unknown}
+         */
+        BackupRunKind: "backup" | "check" | "test" | "repair";
+        /** @description Runs and checks, newest first. */
+        BackupRunList: {
+            runs: components["schemas"]["BackupRun"][];
+        };
+        /**
+         * @description How a run or check ended, or that it runs.
+         * @enum {unknown}
+         */
+        BackupRunState: "running" | "succeeded" | "warning" | "failed" | "cancelled" | "interrupted";
+        /**
+         * @description Why a run started.
+         * @enum {unknown}
+         */
+        BackupRunTrigger: "schedule" | "manual";
+        /** @description A folder a job backs up. */
+        BackupSource: {
+            /** @description The folder below it, with `/` between its parts; empty for the whole shared folder. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The shared folder or home, as in Files.
+             */
+            shareId: number;
+        };
+        /** @description Every shared folder and home, by name, and every installed app. */
+        BackupSourceList: {
+            apps: components["schemas"]["BackupAppOption"][];
+            sources: components["schemas"]["BackupSourceOption"][];
+        };
+        /** @description A shared folder or home a job can back up. */
+        BackupSourceOption: {
+            /** @description Its pool is there and unlocked. */
+            available: boolean;
+            /** @description Whether it is a home. */
+            home: boolean;
+            /** @description The shared folder's name, or `homes/&lt;user&gt;` for a home. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its id.
+             */
+            shareId: number;
+            /**
+             * Format: int64
+             * @description What its files take now, without snapshots; null when the box does not know.
+             */
+            sizeBytes: null | number;
+            /** @description It is a dataset of a pool, so the box can back it up from a snapshot. */
+            supported: boolean;
+        };
         /** @description A backup the daemon decrypted and checked, kept for a restore for 15 minutes. */
         BackupSummary: {
             /** @description What it holds and can restore. */
@@ -4291,6 +5642,221 @@ export type components = {
             users: number;
             /** @description The Pithyx version that created it. */
             version: string;
+        };
+        /** @description A place backups go to. */
+        BackupTarget: {
+            /**
+             * @description For a server: the line for its `authorized_keys`, which lets the key only read below Path
+             *     (`restrict` and rsync's `rrsync -ro`); null for a target.
+             */
+            authorizedKeys: null | string;
+            /**
+             * Format: date-time
+             * @description When it was added, UTC.
+             */
+            createdAt: string;
+            /** @description The server's name or address. */
+            host: string;
+            /** @description A host key of a server. */
+            hostKey: null | components["schemas"]["BackupHostKey"];
+            /**
+             * Format: int64
+             * @description Stable id.
+             */
+            id: number;
+            /** @description How the box reaches it. */
+            kind: components["schemas"]["BackupTargetKind"];
+            /** @description The outcome of a target's last connection test. */
+            lastTest: null | components["schemas"]["BackupTargetTest"];
+            /** @description The name the administrator gave it, unique on the box. */
+            name: string;
+            /**
+             * @description The folder on the server, relative to the user's login folder or absolute; empty for the login folder. Over SMB the
+             *     folder in the share; empty for the share itself.
+             */
+            path: string;
+            /**
+             * Format: int32
+             * @description The SSH or SMB port.
+             */
+            port: number;
+            /** @description The public half of the target's own SSH key, the line for the server's `authorized_keys`. Null over SMB. */
+            publicKey: null | string;
+            /** @description A target backups go to, or a server the box pulls from. */
+            purpose: components["schemas"]["BackupTargetPurpose"];
+            /** @description Over SMB: the shared folder's name on the server; null over SFTP. */
+            share: null | string;
+            /** @description The space of the file system the target's folder is on, as the server reported it. */
+            space: null | components["schemas"]["BackupTargetSpace"];
+            /** @description The user the box signs in as. */
+            user: string;
+        };
+        /**
+         * @description How the box reaches a backup target; more kinds come later (#398).
+         * @enum {unknown}
+         */
+        BackupTargetKind: "sftp" | "smb";
+        /** @description Every backup target, by name. */
+        BackupTargetList: {
+            targets: components["schemas"]["BackupTarget"][];
+        };
+        /** @description The user's password on a target's server: used for one sign-in and not stored, or kept for an SMB target. */
+        BackupTargetPassword: {
+            password: string;
+        };
+        /**
+         * @description What a target is for (#396, D420): backups go to a target; the box pulls the folders of a server.
+         * @enum {unknown}
+         */
+        BackupTargetPurpose: "target" | "server";
+        /** @description A new target, or the changes to one. */
+        BackupTargetRequest: {
+            /** @description A host name, IPv4 or IPv6 address. */
+            host: string;
+            /**
+             * @description The host key the administrator confirmed, as `&lt;type&gt; &lt;base64&gt;` or a known_hosts line. Required for a
+             *     new target and when the host or port changes; left out, a change keeps the key.
+             */
+            hostKey?: null | string;
+            /** @description SFTP or SMB; set when it is added, a change keeps it. */
+            kind?: components["schemas"]["BackupTargetKind"];
+            /** @description 1 to 64 characters, unique on the box. */
+            name: string;
+            /**
+             * @description For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the
+             *     connection; nothing is saved when that fails. It is not stored, and a change ignores it. Over SMB it is required and
+             *     stored, because every connection needs it; a change without one keeps it unless the server or the user changes.
+             */
+            password?: null | string;
+            /**
+             * @description The folder on the server; empty or left out for the login folder. For a server, the absolute folder its key may read
+             *     below, `/` when left out. Over SMB the folder in the share.
+             */
+            path?: null | string;
+            /**
+             * Format: int32
+             * @description The port; 22, or 445 over SMB, when left out.
+             */
+            port?: null | number;
+            /** @description A target or a server; set when it is added, a change keeps it. */
+            purpose?: components["schemas"]["BackupTargetPurpose"];
+            /** @description Over SMB: the shared folder's name on the server. */
+            share?: null | string;
+            /** @description The user on the server; over SMB also `DOMAIN\name`. */
+            user: string;
+        };
+        /** @description The space of the file system the target's folder is on, as the server reported it. */
+        BackupTargetSpace: {
+            /**
+             * Format: int64
+             * @description What the target's user can still write.
+             */
+            freeBytes: number;
+            /**
+             * Format: date-time
+             * @description When the server reported it: the last connection test or backup run, UTC.
+             */
+            measuredAt: string;
+            /**
+             * Format: int64
+             * @description Its size.
+             */
+            totalBytes: number;
+        };
+        /** @description The outcome of a target's last connection test. */
+        BackupTargetTest: {
+            /** @description Why it failed: `backup.target.unreachable`, `backup.target.host_key_changed`, `backup.target.auth_failed`, `backup.target.not_writable` or, over SMB, `backup.target.password_refused` and `backup.target.share_not_found`. */
+            errorCode: null | string;
+            errorParams: null | components["schemas"]["JsonElement"];
+            /** @description The box signed in, created the folder if needed, and wrote and removed a test file. */
+            succeeded: boolean;
+            /**
+             * Format: date-time
+             * @description When it ran, UTC.
+             */
+            testedAt: string;
+        };
+        /** @description A file or folder a backup run could not read, so it is missing from that version. */
+        BackupUnreadable: {
+            /** @description The shared folder's or home's name and the path below it, with `/` between the parts. */
+            path: string;
+            /**
+             * @description `permission` (the box may not read it), `missing` (it went away while the run read it; in a restore test, it
+             *     did not come back), `damaged` (its data on the target is damaged), `different` (it came back with another
+             *     content than the original has) or `other`.
+             */
+            reason: string;
+        };
+        /** @description A version of a job: a restic snapshot in its repository. */
+        BackupVersion: {
+            /**
+             * Format: int64
+             * @description Bytes it added to the repository.
+             */
+            addedBytes: null | number;
+            /**
+             * Format: int64
+             * @description Bytes in it.
+             */
+            bytes: null | number;
+            /** @description The first 100 files that changed against the version before; null when the box did not compare. */
+            changes: null | components["schemas"]["BackupVersionChange"][];
+            /**
+             * Format: int64
+             * @description Files in it.
+             */
+            files: null | number;
+            /**
+             * Format: int64
+             * @description Files new against the version before.
+             */
+            filesAdded: null | number;
+            /**
+             * Format: int64
+             * @description Files changed against the version before.
+             */
+            filesChanged: null | number;
+            /**
+             * Format: int64
+             * @description Files gone against the version before; null when the box did not compare.
+             */
+            filesRemoved: null | number;
+            /**
+             * Format: int64
+             * @description Stable id; it stays when the version is protected or released.
+             */
+            id: number;
+            /** @description Why the last retention kept it; empty when the job keeps every version or no retention ran since. */
+            keep: components["schemas"]["BackupKeepReason"][];
+            /** @description The retention always keeps it. */
+            protected: boolean;
+            /** @description restic's id of the version now, shortened to 8 characters as restic shows it; for a server backup, its ZFS snapshot's name. */
+            snapshot: string;
+            /**
+             * Format: date-time
+             * @description When a restore test last brought back the whole version without an error; null when none did.
+             */
+            testedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it was made, UTC.
+             */
+            time: string;
+        };
+        /** @description A file that changed against the previous version. */
+        BackupVersionChange: {
+            /** @description Added, modified or removed. */
+            change: components["schemas"]["BackupChangeKind"];
+            /** @description The shared folder's or home's name and the path below it. */
+            path: string;
+        };
+        /** @description A job's versions, newest first. */
+        BackupVersionList: {
+            versions: components["schemas"]["BackupVersion"][];
+        };
+        /** @description Protects a version from the retention or releases it. */
+        BackupVersionProtection: {
+            protected: boolean;
         };
         /**
          * @description How a bond uses its cards.
@@ -4435,6 +6001,14 @@ export type components = {
         CreateBackupRequest: {
             /** @description The backup password: needed to restore, never stored. The same rules as for an account password. */
             password: string;
+        };
+        CreateSupportBundleRequest: {
+            /** @description What the bundle holds; at least one part. */
+            parts: components["schemas"]["SupportBundlePart"][];
+            /** @description The administrator's password for the step-up a memory dump needs; empty while a step-up holds. */
+            password?: null | string;
+            /** @description The current authenticator code for the step-up, with two-factor sign-in on. */
+            totpCode?: null | string;
         };
         /** @description A certificate of your own for the web interface and FTPS. */
         CustomCertificateRequest: {
@@ -4793,7 +6367,7 @@ export type components = {
             }[];
         };
         /** @enum {string} */
-        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
+        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "backup.app.not_installed" | "backup.app.partial" | "backup.browse.closed" | "backup.check.failed" | "backup.destination.invalid" | "backup.destination.unavailable" | "backup.host_key.scan_failed" | "backup.job.busy" | "backup.job.invalid" | "backup.job.name_taken" | "backup.job.not_found" | "backup.job.unsupported" | "backup.mirror.repaired" | "backup.repair.incomplete" | "backup.repository.damaged" | "backup.repository.exists" | "backup.repository.locked" | "backup.repository.not_found" | "backup.repository.wrong_key" | "backup.restore.failed" | "backup.run.failed" | "backup.server.refused" | "backup.server.rsync_missing" | "backup.source.unavailable" | "backup.source.unsupported" | "backup.target.auth_failed" | "backup.target.host_key_changed" | "backup.target.in_use" | "backup.target.invalid" | "backup.target.name_taken" | "backup.target.not_found" | "backup.target.not_writable" | "backup.target.password_refused" | "backup.target.rsync_missing" | "backup.target.share_not_found" | "backup.target.unreachable" | "backup.test.failed" | "backup.version.not_found" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.apps.confirmation_required" | "fs.apps.root_fixed" | "fs.apps.trash_unsupported" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.quota.exceeded" | "fs.quota.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.in_use" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.system" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.disabled" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.support.busy" | "system.support.no_space" | "system.support.not_found" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
         /** @description A failed client message. `id` is empty when the message could not be parsed. */
         ErrorMessage: {
             code: components["schemas"]["ErrorCode"];
@@ -5052,6 +6626,8 @@ export type components = {
          */
         GrantLevel: "read" | "readWrite" | "allow";
         GrantsRequest: {
+            /** @description Confirms that the subject may see the data of every app (D409); required when the grants give it more of Apps than before (`fs.apps.confirmation_required`). */
+            confirmAppsAccess?: null | boolean;
             /** @description Every grant the subject should have; the others go. A subject has at most one grant per resource. */
             grants: components["schemas"]["GrantEntry"][];
         };
@@ -5919,6 +7495,8 @@ export type components = {
             path: string;
         };
         NewUser: {
+            /** @description Confirms that the new user may see the data of every app; required when Grants name Apps (D409, `fs.apps.confirmation_required`). */
+            confirmAppsAccess?: null | boolean;
             /** @description Optional, at most 64 characters. */
             displayName?: null | string;
             /** @description The user's own grants; when left out, the desktop login, SMB and the apps org.pithyx.files, org.pithyx.viewer and org.pithyx.demo. */
@@ -6868,6 +8446,48 @@ export type components = {
             /** @description The address it asked for. */
             url: string;
         };
+        /** @description A file the user opened recently. */
+        RecentFile: {
+            /**
+             * Format: date-time
+             * @description Last change of the content as the file is now, UTC.
+             */
+            modified: string;
+            /**
+             * Format: date-time
+             * @description When the user last opened it, UTC.
+             */
+            openedAt: string;
+            /** @description The file, relative to the share. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The share the file is in.
+             */
+            share: number;
+            /**
+             * Format: int64
+             * @description Bytes, as the file is now.
+             */
+            size: number;
+        };
+        RecentFileRequest: {
+            /** @description The file, relative to the share. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The share the file is in.
+             */
+            share: number;
+        };
+        /** @description Snapshot and event of `files/recent`. */
+        RecentFilesRevision: {
+            /**
+             * Format: int64
+             * @description Changes whenever the user's list changed; compare it, do not count on it.
+             */
+            revision: number;
+        };
         RecoverRequest: {
             newPassword: string;
             recoveryKey: string;
@@ -7249,6 +8869,38 @@ export type components = {
              */
             version: number;
         };
+        /** @description A file or folder whose name matched a search. */
+        SearchHit: {
+            /** @description File or folder. */
+            kind: components["schemas"]["FileKind"];
+            /**
+             * Format: date-time
+             * @description Last change of the content as it is now, UTC.
+             */
+            modified: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Relative to the share, with its name as the last part. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The share it is in.
+             */
+            share: number;
+            /**
+             * Format: int64
+             * @description Bytes for files, 0 for folders, as it is now.
+             */
+            size: number;
+        };
+        SearchResults: {
+            /** @description False while a searched place has not been read completely once since it was added, so hits may be missing. */
+            complete: boolean;
+            /** @description The best matches first: the whole name, then names that start with the search, then a word in the name, then the rest. */
+            hits: components["schemas"]["SearchHit"][];
+            /** @description Whether there are more matches than were returned; a longer search narrows them. */
+            more: boolean;
+        };
         ServerMessage: components["schemas"]["AckMessage"] | components["schemas"]["SnapshotMessage"] | components["schemas"]["EventMessage"] | components["schemas"]["ErrorMessage"];
         /** @description What the signed-in user may do outside shared folders, for the desktop: which apps it shows and whether the power menu is there. */
         SessionPermissions: {
@@ -7312,6 +8964,8 @@ export type components = {
             path: string;
             /** @description The pool of the share's dataset; null for a folder share. */
             pool: null | string;
+            /** @description Whether SMB and Files show the daily restore points as previous versions (D411). */
+            previousVersions: boolean;
             /**
              * Format: int64
              * @description The dataset's quota, or null for none.
@@ -7335,6 +8989,13 @@ export type components = {
             smb: boolean;
             /** @description Whether SMB clients must encrypt. */
             smbEncrypt: boolean;
+            /** @description Null for a shared folder; `apps` for the special folder Apps (D409), whose name, description and protocols other than SMB stay as they are. */
+            system?: null | string;
+            /**
+             * Format: int32
+             * @description Days the recycle bin keeps deleted items; 0 keeps them until it is emptied.
+             */
+            trashRetentionDays: number;
             /**
              * Format: int64
              * @description Space the dataset uses with its snapshots; null for a folder share or while the dataset is not there (pool missing).
@@ -7351,6 +9012,8 @@ export type components = {
             users: components["schemas"]["ShareUserAccess"][];
         };
         ShareGrantsRequest: {
+            /** @description For Apps (D409): confirms that the users and groups given more of it may see the data of every app; required then (`fs.apps.confirmation_required`). */
+            confirmAppsAccess?: null | boolean;
             /** @description Every grant the shared folder should have; the others go. */
             grants: components["schemas"]["SubjectGrant"][];
         };
@@ -7369,6 +9032,11 @@ export type components = {
             name: string;
             /** @description The share root on the host. Only administrators get it. */
             path: null | string;
+            /**
+             * @description Whether Files offers previous versions of its files (D411); false for Apps, which has none.
+             * @default true
+             */
+            previousVersions: boolean;
             /** @description Why its files cannot be reached now (ShareAvailability), or null when they can. */
             unavailable?: null | string;
         };
@@ -7377,7 +9045,7 @@ export type components = {
          * @default share
          * @enum {unknown}
          */
-        ShareKind: "share" | "home" | "userHome";
+        ShareKind: "share" | "home" | "userHome" | "apps";
         /** @description Snapshot and event of `shares/list`. */
         ShareListRevision: {
             /**
@@ -7408,6 +9076,36 @@ export type components = {
              */
             shareId?: null | number;
         };
+        /** @description The users of a shared folder with their space: everybody who may write, and everybody with a quota. */
+        ShareQuotaList: {
+            /**
+             * Format: int64
+             * @description The smallest quota.
+             */
+            minQuotaBytes: number;
+            /**
+             * Format: int64
+             * @description The shared folder.
+             */
+            shareId: number;
+            /** @description By user name. */
+            users: components["schemas"]["ShareUserQuota"][];
+        };
+        ShareQuotaRequest: {
+            /**
+             * Format: int64
+             * @description The user's quota in bytes, at least the list's minQuotaBytes; null removes it.
+             */
+            quotaBytes: null | number;
+        };
+        /** @description Snapshot and event of `shares/quotas`. */
+        ShareQuotaRevision: {
+            /**
+             * Format: int64
+             * @description Changes whenever a quota or the space of a user on a shared folder changed; compare it, do not count on it.
+             */
+            revision: number;
+        };
         /** @description Changes of a share; fields left out stay. The dataset is never renamed by this. */
         ShareUpdate: {
             /** @description New description, at most 200 characters, empty to remove it. */
@@ -7416,6 +9114,8 @@ export type components = {
             ftp?: null | boolean;
             /** @description New name shown to users, unique like every share name. */
             name?: null | string;
+            /** @description Shows the daily restore points as previous versions over SMB and in Files, or hides them. */
+            previousVersions?: null | boolean;
             /** @description Shows the shared folder over SFTP or hides it. */
             sftp?: null | boolean;
             /** @description Offers the shared folder over SMB or stops it. */
@@ -7441,6 +9141,28 @@ export type components = {
              */
             userId: number;
             /** @description Login name. */
+            username: string;
+        };
+        /** @description A user's space on a shared folder (D411). */
+        ShareUserQuota: {
+            /** @description Its display name, or null. */
+            displayName: null | string;
+            /**
+             * Format: int64
+             * @description The user's quota on the shared folder, or null for none.
+             */
+            quotaBytes: null | number;
+            /**
+             * Format: int64
+             * @description Space the files the user owns there take, as ZFS counts it; null until the box read it (or in simulation).
+             */
+            usedBytes: null | number;
+            /**
+             * Format: int64
+             * @description The user.
+             */
+            userId: number;
+            /** @description Its name. */
             username: string;
         };
         /** @description SMART health of one disk as last read. The API serves it from memory; reading it never runs a command. */
@@ -8061,6 +9783,50 @@ export type components = {
          * @enum {unknown}
          */
         SubjectKind: "user" | "group" | "app";
+        /** @description The bundle on the box, ready to download until ExpiresAt. */
+        SupportBundleInfo: {
+            /**
+             * Format: date-time
+             * @description When it was made, UTC.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the box deletes it, UTC.
+             */
+            expiresAt: string;
+            /**
+             * Format: int32
+             * @description Commands or files that could not be read; the bundle names each in `failures.json`.
+             */
+            failures: number;
+            /** @description The name the download gets. */
+            fileName: string;
+            /** @description Names the bundle in the download URL. */
+            id: string;
+            /** @description The parts it holds. */
+            parts: components["schemas"]["SupportBundlePart"][];
+            /**
+             * Format: int64
+             * @description The size of the file.
+             */
+            sizeBytes: number;
+        };
+        /**
+         * @description A part of a support bundle (D412); the administrator leaves out any of them.
+         * @enum {unknown}
+         */
+        SupportBundlePart: "system" | "storage" | "network" | "configuration" | "logs" | "apps" | "memoryDump";
+        /** @description The bundle the box keeps, if any, and the job making a new one. */
+        SupportBundleState: {
+            /** @description The bundle on the box, ready to download until ExpiresAt. */
+            bundle: null | components["schemas"]["SupportBundleInfo"];
+            /**
+             * Format: int64
+             * @description The job making a bundle right now, or none.
+             */
+            jobId: null | number;
+        };
         SystemInfo: {
             /**
              * Format: double
@@ -8237,11 +10003,13 @@ export type components = {
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
             "files/+/+": components["schemas"]["FolderChanges"];
+            "files/recent": components["schemas"]["RecentFilesRevision"];
             jobs: components["schemas"]["Job"];
             "jobs/+": components["schemas"]["Job"];
             notifications: components["schemas"]["NotificationEvent"];
             "session/permissions": components["schemas"]["SessionPermissions"];
             "shares/list": components["schemas"]["ShareListRevision"];
+            "shares/quotas": components["schemas"]["ShareQuotaRevision"];
             "storage/alerts": components["schemas"]["StorageHealth"];
             "storage/disks": components["schemas"]["DisksChanged"];
             "storage/pools": components["schemas"]["PoolList"];
@@ -8261,11 +10029,13 @@ export type components = {
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
             "files/+/+": components["schemas"]["FolderWatchState"];
+            "files/recent": components["schemas"]["RecentFilesRevision"];
             jobs: components["schemas"]["JobList"];
             "jobs/+": components["schemas"]["Job"];
             notifications: components["schemas"]["NotificationList"];
             "session/permissions": components["schemas"]["SessionPermissions"];
             "shares/list": components["schemas"]["ShareListRevision"];
+            "shares/quotas": components["schemas"]["ShareQuotaRevision"];
             "storage/alerts": components["schemas"]["StorageHealth"];
             "storage/disks": components["schemas"]["DiskList"];
             "storage/pools": components["schemas"]["PoolList"];
@@ -10789,6 +12559,1146 @@ export interface operations {
             };
         };
     };
+    ListBackupDays: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupDayList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupJobCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobCreated"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJob"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupJobSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJob"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DeleteBackupJob: {
+        parameters: {
+            query?: {
+                data?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    BrowseBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CheckBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetBackupFileHistory: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFileHistory"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RevealBackupJobKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobKey"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SearchBackupNames: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupNameResults"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RepairBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RestoreBackupVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RunBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    TestBackupJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupVersionList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DownloadBackupVersionEntry: {
+        parameters: {
+            query: {
+                inline?: boolean;
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupVersionFiles: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFileList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ProtectBackupVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupVersionProtection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupVersion"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateBackupMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupMirrorCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobCreated"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateBackupMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupMirrorUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJob"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateBackupPull: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPullCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJobCreated"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateBackupPull: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPullUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupJob"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupHistory: {
+        parameters: {
+            query?: {
+                before?: number;
+                jobId?: number;
+                kind?: string;
+                limit?: number;
+                since?: string;
+                state?: string;
+                until?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSourceList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTargetList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DeleteBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    AuthorizeBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupTargetPassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SetBackupTargetHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupHostKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListBackupRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRepositoryList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    TestBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ScanBackupHostKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupHostKeyScanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupHostKeyScan"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     GetDesktop: {
         parameters: {
             query?: never;
@@ -11758,6 +14668,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListRecentFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFile"][];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RecordRecentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecentFileRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ClearRecentFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SearchFiles: {
+        parameters: {
+            query?: {
+                limit?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
                 };
             };
             /** @description Problem details with a stable error code. */
@@ -13402,6 +16431,73 @@ export interface operations {
             };
         };
     };
+    GetShareQuotas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareQuotaList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    SetShareQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareId: number;
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareQuotaList"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     SetShareRestorePoints: {
         parameters: {
             query?: never;
@@ -13456,6 +16552,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetAppsShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsShareState"];
+                };
             };
             /** @description Problem details with a stable error code. */
             default: {
@@ -15904,6 +19029,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemRegion"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportBundleState"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupportBundleRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DeleteSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DownloadSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             /** @description Problem details with a stable error code. */

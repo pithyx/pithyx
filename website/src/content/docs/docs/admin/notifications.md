@@ -15,6 +15,10 @@ There are two kinds of channels:
 - **Channels of the box**, in Settings > **Notifications** (administrators only), get the system's own alerts once for all administrators: storage problems, updates, the UPS, repeated failed sign-ins, certificates that could not be renewed and more.
 - **A user's own channels**, in **Personal settings** under **Notification channels**, get what reaches that user in the desktop: their job results, alerts for administrators, and messages of apps that may send beyond the desktop. Every user can add up to 10, administrators too.
 
+## In the desktop
+
+Each user has a list in the desktop (up to 200 entries, kept 30 days). Administrators get storage alerts (degraded or faulted pools, missing disks, data errors, 80 and 90 percent full, failing SMART values), job results, and the Store notices "App updates" and "Catalog not fetched". Apps with the permission to show notifications can post to the user who uses them. Administrators also hear about repeated failed sign-ins (five for one name or thirty from one address within five minutes), at most once an hour per address and name.
+
 ## The email server
 
 Email channels send through one SMTP server, which an administrator sets in Settings > **Notifications** > **Email server**: its name, the port, the encryption (**TLS**, usually port 465, **STARTTLS**, usually 587, or **None**, only for a server in the local network), a user name and password if it needs them, and the sender address; **Apply** in the bar at the bottom saves them and **Discard** drops the changes. The password is never shown again; leave the field empty to keep it. An empty server name removes the server; email channels then fail with [`notifications.smtp.missing`](/docs/reference/errors/#notifications.smtp.missing), and a new one cannot be added.

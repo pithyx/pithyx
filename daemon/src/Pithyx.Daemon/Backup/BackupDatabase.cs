@@ -33,6 +33,12 @@ public enum BackupCategory
     /// of the hosts are files of the part Certificates.
     /// </summary>
     ReverseProxy,
+
+    /// <summary>
+    /// The backup app's targets with their SSH keys and confirmed host keys (D414), and its jobs with their repository
+    /// keys and runs (D415), so a restored box reads its backups again.
+    /// </summary>
+    Backups,
 }
 
 /// <summary>
@@ -51,12 +57,13 @@ public static class BackupDatabase
             "users", "recovery_codes", "passkeys", "user_appearance", "user_file_defaults", "user_startup_apps", "window_preferences", "desktop_layouts", "desktop_items",
             "groups", "group_members", "storage_alert_mutes", "notification_channels", "notification_rules", "user_languages",
         ],
-        [BackupCategory.SharedFolders] = ["shares", "file_services"],
+        [BackupCategory.SharedFolders] = ["shares", "file_services", "share_user_quotas"],
         [BackupCategory.Storage] = ["snapshot_schedules", "storage_schedules"],
         [BackupCategory.System] = ["system_region"],
         [BackupCategory.Certificates] = ["tls_issued"],
         [BackupCategory.Apps] = ["apps", "app_permissions", "app_elevated", "storage_mappings", "app_storage", "catalogs"],
         [BackupCategory.ReverseProxy] = ["proxy_hosts", "proxy_redirects", "proxy_streams"],
+        [BackupCategory.Backups] = ["backup_targets", "backup_jobs", "backup_runs", "backup_versions"],
     }.ToFrozenDictionary();
 
     /// <summary>Rows of the <c>settings</c> table by category.</summary>
@@ -76,12 +83,14 @@ public static class BackupDatabase
     /// <summary>
     /// Runtime state: emptied in the backup's copy and never restored. The network settings belong here too (D337): a
     /// restore would change the network without the confirmation timer, and another box has other card names. So do the
-    /// muted notification categories (D390): they tie users to apps, which a restore of one category alone would break.
+    /// muted notification categories (D390): they tie users to apps, which a restore of one category alone would break, and
+    /// the recently opened files, which tie users to shared folders.
     /// </summary>
     public static readonly FrozenSet<string> NotBackedUp = new[]
     {
         "sessions", "jobs", "notifications", "storage_alert_notices", "storage_schedule_runs", "trash_items",
         "network_config", "network_pending", "system_updates", "proxy_sessions", "proxy_acme", "audit_log", "notification_mutes",
+        "recent_files",
     }.ToFrozenSet();
 
     /// <summary>Copies the live database to <paramref name="path"/> without its runtime state.</summary>
@@ -175,6 +184,19 @@ public static class BackupDatabase
             {
                 await connection.ExecuteAsync(
                     "DELETE FROM main.app_storage WHERE NOT EXISTS (SELECT 1 FROM main.users u JOIN temp.restore_users o ON o.id = u.id AND o.username = u.username WHERE u.id = app_storage.user_id)",
+                    transaction: transaction);
+            }
+            if (shares)
+            {
+                // A user's quota on a shared folder stays only with a user of the same id and name (D411).
+                await connection.ExecuteAsync(
+                    "DELETE FROM main.share_user_quotas WHERE NOT EXISTS (SELECT 1 FROM main.users u JOIN backup.users b ON b.id = u.id AND b.username = u.username WHERE u.id = share_user_quotas.user_id)",
+                    transaction: transaction);
+            }
+            else if (users)
+            {
+                await connection.ExecuteAsync(
+                    "DELETE FROM main.share_user_quotas WHERE NOT EXISTS (SELECT 1 FROM main.users u JOIN temp.restore_users o ON o.id = u.id AND o.username = u.username WHERE u.id = share_user_quotas.user_id)",
                     transaction: transaction);
             }
             if (users || shares)

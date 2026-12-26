@@ -15,6 +15,10 @@ Es gibt zwei Arten von Kanälen:
 - **Kanäle der Box** unter Einstellungen > **Benachrichtigungen** (nur Administratoren) bekommen die eigenen Warnungen des Systems einmal für alle Administratoren: Speicherprobleme, Updates, die USV, wiederholt falsche Anmeldungen, Zertifikate, die sich nicht erneuern ließen, und mehr.
 - **Eigene Kanäle eines Benutzers** in **Persönliche Einstellungen** unter **Benachrichtigungskanäle** bekommen, was diesen Benutzer im Desktop erreicht: seine Aufgabenergebnisse, Warnungen für Administratoren und Nachrichten von Apps, die über den Desktop hinaus senden dürfen. Jeder Benutzer kann bis zu 10 anlegen, auch Administratoren.
 
+## Im Desktop
+
+Jeder Benutzer hat im Desktop eine Liste (bis zu 200 Einträge, 30 Tage aufbewahrt). Administratoren bekommen Speicherwarnungen (beeinträchtigte oder ausgefallene Pools, fehlende Platten, Datenfehler, 80 und 90 Prozent voll, ausfallende SMART-Werte), Job-Ergebnisse und die Store-Hinweise „App-Updates“ und „Katalog nicht abgerufen“. Apps mit der Berechtigung, Benachrichtigungen zu zeigen, können an den Benutzer senden, der sie nutzt. Administratoren erfahren außerdem von wiederholt falschen Anmeldungen (fünf für einen Namen oder dreißig von einer Adresse innerhalb von fünf Minuten), höchstens einmal pro Stunde je Adresse und Name.
+
 ## Der E-Mail-Server
 
 E-Mail-Kanäle senden über einen SMTP-Server, den ein Administrator unter Einstellungen > **Benachrichtigungen** > **E-Mail-Server** einträgt: seinen Namen, den Port, die Verschlüsselung (**TLS**, meist Port 465, **STARTTLS**, meist 587, oder **Keine**, nur für einen Server im lokalen Netz), Benutzername und Passwort, falls er sie braucht, und die Absenderadresse; **Übernehmen** in der Leiste unten speichert sie, **Verwerfen** verwirft die Änderungen. Das Passwort wird nie wieder angezeigt; lass das Feld leer, um es zu behalten. Ein leerer Servername entfernt den Server; E-Mail-Kanäle schlagen dann mit [`notifications.smtp.missing`](/de/docs/reference/errors/#notifications.smtp.missing) fehl, und ein neuer lässt sich nicht anlegen.

@@ -166,6 +166,29 @@ public sealed class AppApiTests : IDisposable
     }
 
     [Fact]
+    public async Task AnAppWhoseFilesAreGoneIsInstalledAgainWithItsRightsAndNoWayBack()
+    {
+        await _admin.SetupAdminAsync();
+        await InstallAsync(Package());
+        await _factory.ScalarAsync<long>("UPDATE app_permissions SET granted = 0 WHERE permission = 'notifications' RETURNING 1");
+        await _factory.Services.GetRequiredService<AppRegistry>().ReloadAsync(Token);
+        async Task<JsonElement> AppAsync() => (await _admin.GetFromJsonAsync<JsonElement>("/api/apps", Token)).GetProperty("apps")[0];
+        Assert.False((await AppAsync()).GetProperty("filesMissing").GetBoolean());
+
+        Directory.Delete(AppFolder, recursive: true);
+        Assert.True((await AppAsync()).GetProperty("filesMissing").GetBoolean());
+        Directory.CreateDirectory(Path.Combine(AppFolder, "volumes"));
+        Assert.True((await AppAsync()).GetProperty("filesMissing").GetBoolean());
+
+        await InstallAsync(Package("1.1.0"), new { });
+        var app = await AppAsync();
+        Assert.False(app.GetProperty("filesMissing").GetBoolean());
+        Assert.Equal("1.1.0", app.GetProperty("version").GetString());
+        Assert.Equal(JsonValueKind.Null, app.GetProperty("previousVersion").ValueKind);
+        Assert.False(app.GetProperty("permissions")[0].GetProperty("granted").GetBoolean());
+    }
+
+    [Fact]
     public async Task ACheckedPackageWaitsFifteenMinutesForTheAdministratorWhoUploadedIt()
     {
         await _admin.SetupAdminAsync();

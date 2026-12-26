@@ -468,6 +468,235 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string AuthUsernameReserved = "auth.username.reserved";
 
+    /// <summary>
+    /// The app <c>params.id</c> is not installed, or its pool is away, so its data cannot be put back. Install it from
+    /// the Store first; its files can also be restored into a folder.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupAppNotInstalled = "backup.app.not_installed";
+
+    /// <summary>
+    /// Only the whole data of the app <c>params.id</c> goes back in place, since single files would not fit to the rest;
+    /// they can be restored into a folder or downloaded.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupAppPartial = "backup.app.partial";
+
+    /// <summary>
+    /// The backup's browse session ended (after ten minutes without a request, or for a run, a check or a change of a
+    /// version). Open it again with the browse request.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupBrowseClosed = "backup.browse.closed";
+
+    /// <summary>The integrity check found damage in the repository; restic's output is in the Log Center.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupCheckFailed = "backup.check.failed";
+
+    /// <summary>
+    /// A mirror's check found <c>params.count</c> files on the target whose content differed from the originals although
+    /// size and time were the same, and copied them again.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupMirrorRepaired = "backup.mirror.repaired";
+
+    /// <summary>
+    /// The repair healed what the originals on the box could heal; <c>params.count</c> places in older versions stay
+    /// damaged, because their files changed or went away since.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepairIncomplete = "backup.repair.incomplete";
+
+    /// <summary>The repository on the target is damaged: files of versions may not be restorable. Repair the backup.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepositoryDamaged = "backup.repository.damaged";
+
+    /// <summary>
+    /// The restore test could not bring back every file as it was: <c>params.count</c> files, the first in
+    /// <c>params.files</c>; the run names the first 100 with the reason.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTestFailed = "backup.test.failed";
+
+    /// <summary>A backup job runs or checks already; <c>params.name</c>. One run per job at a time.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupJobBusy = "backup.job.busy";
+
+    /// <summary>
+    /// A setting of a backup job is not valid; <c>params.field</c> names it (name, sources, schedule, retention,
+    /// excludes, checkSchedule, checkReadPercent, testSchedule, testLimitGib, uploadLimitKib, downloadLimitKib, overdueHours, repository, existingKey;
+    /// for a server backup also paths, destination and folder).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string BackupJobInvalid = "backup.job.invalid";
+
+    /// <summary>Another backup job has this name already; <c>params.name</c>.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupJobNameTaken = "backup.job.name_taken";
+
+    /// <summary>
+    /// The backup cannot do this: <c>params.action</c> is <c>check</c>, <c>browse</c>, <c>restore</c> or <c>key</c>,
+    /// which only versioned backups have, <c>edit</c> for a change meant for the other kind, or <c>share</c> for a mirror to a target over SMB. The versions of a server
+    /// backup are restored in Files.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupJobUnsupported = "backup.job.unsupported";
+
+    /// <summary>No backup job with this id; <c>params.id</c>.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string BackupJobNotFound = "backup.job.not_found";
+
+    /// <summary>
+    /// The target's folder <c>params.path</c> holds a repository already. Connect to it with its key, or choose another
+    /// folder.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepositoryExists = "backup.repository.exists";
+
+    /// <summary>Another process holds the repository's lock, for example a run of another box; restic says so for a while after a crash too.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepositoryLocked = "backup.repository.locked";
+
+    /// <summary>No repository in the target's folder <c>params.path</c>.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRepositoryNotFound = "backup.repository.not_found";
+
+    /// <summary>The key does not open the repository.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string BackupRepositoryWrongKey = "backup.repository.wrong_key";
+
+    /// <summary>
+    /// restic stopped with an error the box does not know, <c>params.exitCode</c>, or took too long
+    /// (<c>params.reason</c> <c>timeout</c>). Its output is in the Log Center.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupRunFailed = "backup.run.failed";
+
+    /// <summary>
+    /// A restore could not finish: <c>params.reason</c> is <c>place</c> (no shared folder or home holds the original
+    /// place <c>params.path</c> now), <c>file_system</c> (<c>params.path</c> is on another file system than its shared
+    /// folder), <c>damaged</c> (<c>params.count</c> files are damaged in the backup, the first in <c>params.files</c>; what
+    /// could be read of them is next to the others with the word damaged in the name), <c>errors</c> (restic could not
+    /// restore <c>params.count</c> entries; the rest is in place and the Log Center names them), or for the app
+    /// <c>params.id</c>, which then keeps the data it had: <c>app_damaged</c> and <c>app_errors</c>
+    /// (<c>params.count</c> of its files are damaged in the backup or could not be restored) or <c>app_start</c> (its
+    /// backend did not start with the restored data).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupRestoreFailed = "backup.restore.failed";
+
+    /// <summary>
+    /// A source cannot be backed up now: <c>params.reason</c> is <c>unavailable</c> (its pool is locked or missing),
+    /// <c>missing</c> (the folder <c>params.path</c> is gone) or <c>snapshot</c> (its snapshot could not be taken or
+    /// mounted); <c>params.share</c> names the shared folder or home.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupSourceUnavailable = "backup.source.unavailable";
+
+    /// <summary>The shared folder <c>params.share</c> is not a dataset of a pool, so the box cannot take a snapshot to back it up from.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupSourceUnsupported = "backup.source.unsupported";
+
+    /// <summary>
+    /// A server backup's destination <c>params.path</c> in the shared folder <c>params.share</c> cannot be made:
+    /// <c>params.reason</c> is <c>exists</c> (a file or folder has the name already), <c>unsupported</c> (the shared folder
+    /// is not a dataset of a pool) or <c>failed</c> (the dataset could not be created).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupDestinationInvalid = "backup.destination.invalid";
+
+    /// <summary>
+    /// A server backup's destination is not there now: <c>params.reason</c> is <c>share</c> (its shared folder is gone),
+    /// <c>unavailable</c> (the pool is locked or missing), <c>dataset</c> (its dataset is gone or not mounted) or
+    /// <c>snapshot</c> (the run's version could not be taken);
+    /// <c>params.path</c> names it.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupDestinationUnavailable = "backup.destination.unavailable";
+
+    /// <summary>The server has no rsync, or no rrsync for the line in its authorized_keys. Install the package rsync there.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupServerRsyncMissing = "backup.server.rsync_missing";
+
+    /// <summary>
+    /// The box signed in, but the server did not hand out the folder <c>params.path</c>: it does not exist, lies outside
+    /// the folder its key may read, or may not be read. The server's message is in the Log Center.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupServerRefused = "backup.server.refused";
+
+    /// <summary>
+    /// The server's host keys could not be read; <c>params.reason</c> is <c>dns</c> (the name is unknown) or <c>none</c>
+    /// (nothing answered on the port, or it offered no key of a known type), <c>timeout</c> when it took too long.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupHostKeyScanFailed = "backup.host_key.scan_failed";
+
+    /// <summary>
+    /// A mirror needs rsync over SSH on the target, but the target has no rsync or lets the box in for SFTP only (a
+    /// second box needs a user with SSH login).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetRsyncMissing = "backup.target.rsync_missing";
+
+    /// <summary>The box signed in, but the server refused its key: it is not in the user's authorized_keys, or the user is wrong.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetAuthFailed = "backup.target.auth_failed";
+
+    /// <summary>
+    /// A sign-in with a password failed; <c>params.reason</c> is <c>wrong</c> (the user or the password), <c>off</c> (the
+    /// server takes no passwords, so the box's key has to be added there by hand) or, over SMB, <c>share</c> (the user,
+    /// the password, or this user may not open the shared folder).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetPasswordRefused = "backup.target.password_refused";
+
+    /// <summary>The server of a target over SMB has no shared folder with the target's name for it.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetShareNotFound = "backup.target.share_not_found";
+
+    /// <summary>
+    /// The server answered with another host key than the one confirmed for the target, so the box did not connect;
+    /// <c>params.fingerprint</c> is the key it sent, when ssh named it.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTargetHostKeyChanged = "backup.target.host_key_changed";
+
+    /// <summary>Backup jobs use the target; <c>params.jobs</c> names them. Delete them first.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTargetInUse = "backup.target.in_use";
+
+    /// <summary>A setting of a backup target is not valid; <c>params.field</c> names it (name, kind, host, port, user, path, share, password, hostKey).</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string BackupTargetInvalid = "backup.target.invalid";
+
+    /// <summary>Another backup target has this name already; <c>params.name</c>.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTargetNameTaken = "backup.target.name_taken";
+
+    /// <summary>No backup target with this id; <c>params.id</c>.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string BackupTargetNotFound = "backup.target.not_found";
+
+    /// <summary>
+    /// The box signed in, but cannot use the target's folder <c>params.path</c>: <c>params.reason</c> is <c>path</c> (it
+    /// does not exist and could not be made, or may not be entered), <c>write</c> (no file can be written there) or
+    /// <c>full</c> (the target has no space left).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string BackupTargetNotWritable = "backup.target.not_writable";
+
+    /// <summary>
+    /// The box could not reach the target's server; <c>params.reason</c> is <c>dns</c>, <c>refused</c>, <c>timeout</c>,
+    /// <c>network</c>, <c>lost</c>, <c>protocol</c> (the server does not speak SMB 2 or newer) or <c>failed</c>.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string BackupTargetUnreachable = "backup.target.unreachable";
+
+    /// <summary>The backup has no version with this id; it was deleted by the retention since. <c>params.id</c>.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string BackupVersionNotFound = "backup.version.not_found";
+
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string DesktopDeviceNotFound = "desktop.device.not_found";
 
@@ -517,6 +746,21 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string FileServicesWorkgroupInvalid = "fileservices.workgroup.invalid";
 
+    /// <summary>
+    /// Giving users or groups who are not administrators access to the special folder Apps (D409) needs the
+    /// confirmation that they can read every app's data, which may hold sensitive data of every user.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string FsAppsConfirmationRequired = "fs.apps.confirmation_required";
+
+    /// <summary>The top level of Apps holds only the folders of the apps, which the box makes; nothing is created, renamed, moved or deleted there.</summary>
+    [ErrorStatus(HttpStatusCode.Forbidden)]
+    public const string FsAppsRootFixed = "fs.apps.root_fixed";
+
+    /// <summary>Apps has no recycle bin: what is deleted there is gone, so a delete must ask for it (<c>permanent</c>).</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string FsAppsTrashUnsupported = "fs.apps.trash_unsupported";
+
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string FsCursorInvalid = "fs.cursor.invalid";
 
@@ -555,6 +799,14 @@ public static class ErrorCodes
     /// <summary><c>params.maxBytes</c> is the longest allowed path.</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string FsPathInvalid = "fs.path.invalid";
+
+    /// <summary>The user's quota on this shared folder is used up (D411); it counts every file the user owns there.</summary>
+    [ErrorStatus(HttpStatusCode.InsufficientStorage)]
+    public const string FsQuotaExceeded = "fs.quota.exceeded";
+
+    /// <summary>A user's quota on a shared folder is below the smallest one; <c>params.minBytes</c> is that size.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string FsQuotaInvalid = "fs.quota.invalid";
 
     [ErrorStatus(HttpStatusCode.RequestedRangeNotSatisfiable)]
     public const string FsRangeNotSatisfiable = "fs.range.not_satisfiable";
@@ -597,6 +849,13 @@ public static class ErrorCodes
     public const string FsShareNotFound = "fs.share.not_found";
 
     /// <summary>
+    /// A user reads or writes a file of the shared folder <c>params.name</c> over SFTP right now, so its dataset cannot
+    /// be destroyed, renamed or exported; <c>params.user</c> is that user. Nothing was changed.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string FsShareInUse = "fs.share.in_use";
+
+    /// <summary>
     /// The share exists and the user may use it, but its dataset cannot be reached now; <c>params.name</c> is the share
     /// and <c>params.reason</c> one of <c>pool_missing</c>, <c>pool_unavailable</c> or <c>not_mounted</c>
     /// (<see cref="Shares.ShareAvailability"/>). It comes back once its pool does.
@@ -615,6 +874,10 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.Forbidden)]
     public const string FsShareReadOnly = "fs.share.read_only";
 
+    /// <summary>The special folder Apps is part of the box: its name and description stay, it is offered over SMB only, and it is never deleted.</summary>
+    [ErrorStatus(HttpStatusCode.Forbidden)]
+    public const string FsShareSystem = "fs.share.system";
+
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string FsThumbnailNotFound = "fs.thumbnail.not_found";
 
@@ -627,6 +890,10 @@ public static class ErrorCodes
 
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string FsUploadIncomplete = "fs.upload.incomplete";
+
+    /// <summary>The shared folder does not show previous versions (D411); its restore points are still in Storage.</summary>
+    [ErrorStatus(HttpStatusCode.Forbidden)]
+    public const string FsVersionDisabled = "fs.version.disabled";
 
     /// <summary>The share's dataset has no snapshot of this name, or the path is not in it.</summary>
     [ErrorStatus(HttpStatusCode.NotFound)]
@@ -1610,6 +1877,18 @@ public static class ErrorCodes
 
     [ErrorStatus(HttpStatusCode.Forbidden)]
     public const string SystemOriginForbidden = "system.origin.forbidden";
+
+    /// <summary>A support bundle is being made already (D412).</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string SystemSupportBusy = "system.support.busy";
+
+    /// <summary>The support bundle is gone: it expired after an hour, a newer one replaced it, or the daemon restarted.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string SystemSupportNotFound = "system.support.not_found";
+
+    /// <summary>The system disk has too little free space for the bundle; <c>params.neededBytes</c>, <c>params.availableBytes</c>.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string SystemSupportNoSpace = "system.support.no_space";
 
     /// <summary>Applying a time setting failed; <c>params.command</c> and <c>params.exitCode</c> say which command.</summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]

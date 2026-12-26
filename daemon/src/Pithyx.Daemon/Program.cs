@@ -4,6 +4,7 @@ using Pithyx.Daemon;
 using Pithyx.Daemon.Apps;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Backup;
+using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
@@ -27,6 +28,7 @@ using Pithyx.Daemon.Storage.Encryption;
 using Pithyx.Daemon.Storage.Health;
 using Pithyx.Daemon.Storage.Snapshots;
 using Pithyx.Daemon.Storage.Zfs;
+using Pithyx.Daemon.SupportBundles;
 using Pithyx.Daemon.SystemSettings;
 using Pithyx.Daemon.Tls;
 using Pithyx.Daemon.Updates;
@@ -132,6 +134,9 @@ builder.Services.AddPithyxInstaller(installer);
 builder.Services.AddPithyxBackup(mode == DaemonMode.Real
     ? new BackupOptions(Apply: true, TlsDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "tls"), SshDirectory: "/etc/ssh", ShadowPath: "/etc/shadow", WorkDirectory: "/run/pithyx/backup")
     : new BackupOptions(Apply: false, TlsDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "tls"), SshDirectory: null, ShadowPath: null, WorkDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "backup-work")));
+string RunFolder(string name) => mode == DaemonMode.Real ? "/run/pithyx/" + name : Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", name);
+builder.Services.AddPithyxBackups(new BackupBrowserOptions(RunFolder("backup-browse")), new BackupSmbOptions(RunFolder(BackupSmb.RootName)));
+builder.Services.AddPithyxSupport(new SupportBundleOptions(Path.Combine(paths.CacheDirectory, "support"), MemoryDumps: mode == DaemonMode.Real));
 builder.Services.AddSingleton<DiskInventory>();
 builder.Services.AddSingleton(services => services.GetRequiredService<DiskInventory>().Definition());
 builder.Services.AddSingleton<PoolInventory>();
@@ -216,6 +221,8 @@ if (!BuildTimeDocument.IsGenerating)
     try
     {
         await app.Services.GetRequiredService<MigrationRunner>().RunAsync(Migration.Embedded(), CancellationToken.None);
+        // Apps (D409) is a row of its own before anything lists the shares.
+        await app.Services.GetRequiredService<Pithyx.Daemon.Apps.AppsShare>().EnsureRowAsync(CancellationToken.None);
         if (mode == DaemonMode.Simulated)
         {
             var shares = Path.Combine(Path.GetDirectoryName(paths.DatabasePath)!, "shares");
@@ -316,6 +323,9 @@ if (!installer.Active)
     api.MapUpsEndpoints();
     api.MapPowerEndpoint();
     api.MapBackupEndpoints();
+    api.MapBackupTargetEndpoints();
+    api.MapBackupJobEndpoints();
+    api.MapSupportEndpoints();
     api.MapAppEndpoints();
     Pithyx.Daemon.Apps.Catalog.StoreEndpoints.MapStoreEndpoints(api);
     api.MapAppTokenEndpoint();

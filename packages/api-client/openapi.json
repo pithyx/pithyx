@@ -392,6 +392,142 @@
         }
       }
     },
+    "/api/files/search": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "description": "Files and folders whose name contains every word of q, ignoring case, in the shared folders the caller can read and the caller's own home (other users' homes and Apps are not searched, also for administrators). The best matches come first: the whole name, then names that start with the search, then a word in the name. limit defaults to 50 (at most 200). Names only; every hit is checked on disk, so size and modified are as the entry is now. complete is false while a place is still being indexed.",
+        "operationId": "SearchFiles",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/files/recent": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "description": "The signed-in user's recently opened files, newest first, at most 50. Files the user can no longer read (access taken away, deleted or moved, pool locked or missing) are left out; size and modified are the file's as it is now.",
+        "operationId": "ListRecentFiles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecentFile"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "description": "Records that the signed-in user opened a file they can read; opening it again moves it to the top of the list.",
+        "operationId": "RecordRecentFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecentFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Files"
+        ],
+        "description": "Forgets the signed-in user's recently opened files.",
+        "operationId": "ClearRecentFiles",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shares/{shareId}/trash": {
       "put": {
         "tags": [
@@ -2991,6 +3127,37 @@
         }
       }
     },
+    "/api/shares/apps": {
+      "get": {
+        "tags": [
+          "Shares"
+        ],
+        "description": "The special folder Apps (D409) for a user who may use it: its share id and one folder per app on the app pool with whether the app is installed and whether its backend runs (Files warns before writing into a running app's folder). Administrators also get how many SMB connections use it now. fs.share.not_found without access or before there is an app pool.",
+        "operationId": "GetAppsShare",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppsShareState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shares/details": {
       "get": {
         "tags": [
@@ -3030,7 +3197,7 @@
         "tags": [
           "Shares"
         ],
-        "description": "Administrators only. Changes the name shown, the description and whether SMB and SFTP offer the share (and whether SMB clients must encrypt); the folder and the dataset stay where they are.",
+        "description": "Administrators only. Changes the name shown, the description, whether SMB, SFTP, WebDAV and FTP offer the share (and whether SMB clients must encrypt) and whether SMB and Files show its daily restore points as previous versions; the folder and the dataset stay where they are.",
         "operationId": "UpdateShare",
         "parameters": [
           {
@@ -3200,6 +3367,109 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{shareId}/quotas": {
+      "get": {
+        "tags": [
+          "Shares"
+        ],
+        "description": "Administrators only. Every user who may write to the shared folder and every user with a quota there, with the space the files they own take and their quota (D411). The space is read after writes and pool events and announced on shares/quotas; null until it was read. Homes answer fs.share.not_found, Apps fs.share.system, a folder share fs.share.no_dataset.",
+        "operationId": "GetShareQuotas",
+        "parameters": [
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareQuotaList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{shareId}/quotas/{userId}": {
+      "put": {
+        "tags": [
+          "Shares"
+        ],
+        "description": "Administrators only. Sets a user's quota on the shared folder (at least 1 MiB, fs.quota.invalid otherwise) or removes it with null, and applies it to the dataset before it answers. ZFS counts every file the user owns there and refuses writes over the quota with fs.quota.exceeded, a few seconds late.",
+        "operationId": "SetShareQuota",
+        "parameters": [
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareQuotaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareQuotaList"
+                }
+              }
+            }
           },
           "default": {
             "description": "Problem details with a stable error code.",
@@ -7829,6 +8099,1766 @@
         }
       }
     },
+    "/api/backups/targets": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Every backup target with its confirmed host key, the public half of its SSH key and its last connection test.",
+        "operationId": "ListBackupTargets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTargetList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Saves a target with the host key the administrator confirmed and makes its own SSH key; its public half goes into the server's authorized_keys. With password the box adds it there itself (one SFTP sign-in, the password is not stored; backup.target.password_refused and nothing saved when it fails) and tests the connection. With kind smb a shared folder: share and password are required, the target is saved only after a test that passed, and the password is stored.",
+        "operationId": "CreateBackupTarget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/host-keys": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Reads the host keys the server offers, with their SHA-256 fingerprints, for the administrator to compare before a target is saved. Nothing is stored.",
+        "operationId": "ScanBackupHostKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupHostKeyScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupHostKeyScan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Changes a target. A new host or port needs the new server's confirmed host key; the SSH key stays. For an smb target a new host, port or user needs the password again; otherwise it stays when left out.",
+        "operationId": "UpdateBackupTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Removes the target and its SSH key. The public key stays in the server's authorized_keys until it is removed there. Refused with backup.target.in_use while jobs use it.",
+        "operationId": "DeleteBackupTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/host-key": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Pins a new host key after the administrator compared its fingerprint, for example after the server was reinstalled.",
+        "operationId": "SetBackupTargetHostKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupHostKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/repositories": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Signs in to the target and looks for backups there, of this box or another, at most two folders below the target's path. One is opened with its key by a new job with existingKey, which may have no folders while it is switched off.",
+        "operationId": "ListBackupRepositories",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRepositoryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/test": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Signs in to the target with its key, creates its folder if missing, writes and removes a test file, and keeps the outcome in lastTest.",
+        "operationId": "TestBackupTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/targets/{id}/authorize": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Signs in to the target once with the user's password over SFTP, adds the target's public key to authorized_keys if it is missing, and tests the connection. The password is not stored or logged. backup.target.password_refused says whether it was wrong or the server takes none.",
+        "operationId": "AuthorizeBackupTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupTargetPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTarget"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/sources": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Every shared folder and home, and whether a job can back it up: only datasets of a pool can be backed up from a snapshot. Also every installed app, whose data a versioned backup can hold.",
+        "operationId": "ListBackupSources",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSourceList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/runs": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The runs and checks of every job (or of jobId), newest first, optionally only of one kind, one state (the values of kind and state in a run), started at or after since and before until; before is the id of the last run of the previous page. At most limit (default 200, up to 2000).",
+        "operationId": "ListBackupHistory",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRunList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/days": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The runs and checks of every job per day in the box's time zone (each with its start and end in UTC) from from to to (yyyy-MM-dd, both included, at most 400 days; left out, the last 30 days): how many succeeded, had warnings or failed, how many jobs ran and how many of them without a failure, the bytes added, and what the repositories took on their targets at the end of the day.",
+        "operationId": "ListBackupDays",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupDayList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Every backup job with its settings, next times, last run, last check and whether it is overdue. Repository keys are never returned.",
+        "operationId": "ListBackupJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJobList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Makes the job's restic repository on the target with a new key, returned only in this answer, or connects to an existing repository with existingKey.",
+        "operationId": "CreateBackupJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupJobCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJobCreated"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. One backup job, as in the list.",
+        "operationId": "GetBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Changes what a job backs up and when; its target, repository and key stay.",
+        "operationId": "UpdateBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupJobSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Deletes the job, its runs and its key. The repository stays on the target; without the key nobody can read it. A server backup's folder stays in its shared folder with its versions, unless data=true destroys it with them.",
+        "operationId": "DeleteBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/runs": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The job's runs and checks, newest first, at most limit (default 50, up to 500).",
+        "operationId": "ListBackupRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRunList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/run": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Starts a run now as a box job; its progress is in the job's topic and it is cancelled through the jobs API. Refused with backup.job.busy while a run or check goes on.",
+        "operationId": "RunBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/check": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Starts the integrity check of the job's repository now as a box job, reading back the job's share of the data. For a mirror it compares the copy with the originals by content and copies damaged files again, a warning with backup.mirror.repaired.",
+        "operationId": "CheckBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/test": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Starts a restore test of a box backup now as a box job: restores the newest version from the target without the box's cache into a private folder of the pool, portion by portion, compares it with the originals that did not change since and removes it. At most the job's testLimitGib, going on where the last test stopped. Fails with backup.test.failed when a file does not come back as it was.",
+        "operationId": "TestBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/repair": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Repairs a damaged repository now as a box job: puts its config and key files back from the box's copy when needed, reads everything back once, removes damaged data and backs up again, which heals the older versions as far as the box still has their files. Ends as a warning with backup.repair.incomplete when places in older versions stay damaged.",
+        "operationId": "RepairBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/versions": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The versions in the job's repository, newest first, as the box saw them after its last run or change: size, files, what each added, why the retention kept it, whether it is protected, and for the newest the files that changed against the one before (at most 100). Reads nothing from the target.",
+        "operationId": "ListBackupVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupVersionList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/versions/{versionId}/protection": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Protects a version so the retention never deletes it, or releases it again (restic's tag pithyx-protected). Refused with backup.job.busy while a run or check goes on.",
+        "operationId": "ProtectBackupVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupVersionProtection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/browse": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. A server backup needs no session and this only checks that its folder is there. Opens a box backup's repository for browsing, or keeps an open session for another ten minutes: reads its versions again and mounts it read-only on the box. A session ends ten minutes after its last request and before a run, a check or a change of a version; reading then answers backup.browse.closed. Refused with backup.job.busy while a run or check goes on.",
+        "operationId": "BrowseBackupJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/versions/{versionId}/files": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. A folder of a version (path as the shared folder's or home's name and the path below it; empty for the folders the version holds), each entry marked added or modified against the version before. A box backup needs a browse session.",
+        "operationId": "ListBackupVersionFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupFileList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/history": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. A file or folder in every version of the job, newest first, with size, time, owner and mode, and as it is on the box now. A box backup needs a browse session.",
+        "operationId": "GetBackupFileHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupFileHistory"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/names": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The files and folders in every version of a box backup whose names contain every word of q (at most 200 characters), with the newest version that has each and since when it is gone. Reads an index of names each run adds its version to, so it needs no browse session and no connection to the target; complete is false until the next run read the names of every version.",
+        "operationId": "SearchBackupNames",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupNameResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/versions/{versionId}/content": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. A file of a version, or a folder as a zip of its files and folders (symlinks and devices left out). With inline=true a file is sent for a preview, with range requests (206, 416): images, PDF and text inline (every text type, HTML and XML included, as plain text), everything else still as an attachment; always with Content-Security-Policy: sandbox. Logged, a preview once per file until nobody looked at it for ten minutes. A box backup needs a browse session.",
+        "operationId": "DownloadBackupVersionEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/restore": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Restores files and folders of a version as a box job of the caller: where they were (with the folders above them) or into a folder, with owners, modes, ACLs and times. Folders in place are merged; a file in place is kept next to the restored one (keepBoth, the restored one named after the version's time), replaced (overwrite) or left (skip). With server, the entries of a server backup go back onto the server with that user's password, which is not stored; a file replaced there stays with .before-restore-<time> behind its name. Logged. Refused with backup.job.busy while a run or check goes on.",
+        "operationId": "RestoreBackupVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/jobs/{id}/key": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. The job's repository key, for an administrator who lost the copy shown at creation. Needs the password again and, with two-factor sign-in on, a current authenticator code; failures count like failed sign-ins. Logged without the key.",
+        "operationId": "RevealBackupJobKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJobKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/pulls": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Makes a server backup (#396): its folder in the shared folder as a dataset of its own, given the shared folder's owner, mode and ACL, which rsync over SSH fills from the server on its schedule. The server is a backup target of the purpose server. The answer's key is always null.",
+        "operationId": "CreateBackupPull",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupPullCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJobCreated"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/pulls/{id}": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Changes what a server backup pulls and when; its server and its folder stay (shareId and folder are ignored).",
+        "operationId": "UpdateBackupPull",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupPullUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/mirrors": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Makes a mirror (#397): its folder on the target over SFTP, then checks that rsync runs there over SSH (backup.target.rsync_missing for a target that offers only SFTP). Each run copies the folders from their snapshots with rsync, below the shared folder's or home's name, without versions. The answer's key is always null.",
+        "operationId": "CreateBackupMirror",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupMirrorCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJobCreated"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/mirrors/{id}": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "description": "Administrators only. Changes what a mirror copies and when, and whether deletions on the box reach the copy; its target and folder stay.",
+        "operationId": "UpdateBackupMirror",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupMirrorUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupJob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/support-bundle": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "description": "Administrators only. The support bundle on the box, kept for an hour, and the job making a new one.",
+        "operationId": "GetSupportBundle",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportBundleState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "description": "Administrators only. Starts the job that makes a support bundle of the chosen parts; it replaces the bundle on the box. Secrets never go in, except in the memory dump, which needs a step-up.",
+        "operationId": "CreateSupportBundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupportBundleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/support-bundle/{id}/download": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "description": "Administrators only. The support bundle as a zip file.",
+        "operationId": "DownloadSupportBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/support-bundle/{id}": {
+      "delete": {
+        "tags": [
+          "System"
+        ],
+        "description": "Administrators only. Deletes the support bundle from the box.",
+        "operationId": "DeleteSupportBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps": {
       "get": {
         "tags": [
@@ -10637,6 +12667,7 @@
           "updatedAt",
           "busy",
           "available",
+          "filesMissing",
           "logLevel",
           "storage",
           "catalog",
@@ -10700,6 +12731,10 @@
           "available": {
             "type": "boolean",
             "description": "Its data is reachable: the app pool is imported, unlocked and mounted."
+          },
+          "filesMissing": {
+            "type": "boolean",
+            "description": "Its pool is there but has no files of the app, as on a new pool after a restored configuration; installing it again brings it back."
           },
           "logLevel": {
             "description": "Whether its debug log entries reach the daemon.",
@@ -12199,6 +14234,68 @@
         },
         "description": "How the desktop looks for the user on every device. The theme (light, dark) is a choice of each device."
       },
+      "AppsFolderInfo": {
+        "required": [
+          "id",
+          "name",
+          "installed",
+          "running"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The app's id, the folder's name."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The app's name in English, or null when it is not installed."
+          },
+          "installed": {
+            "type": "boolean",
+            "description": "False for the data an uninstall kept."
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Its backend runs or is on its way: Files warns before writing into its folder."
+          }
+        },
+        "description": "An app folder of Apps as Files shows it."
+      },
+      "AppsShareState": {
+        "required": [
+          "shareId",
+          "folders",
+          "smbConnections"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "The share Files opens.",
+            "format": "int64"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppsFolderInfo"
+            },
+            "description": "Every app folder, by id."
+          },
+          "smbConnections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many SMB connections use Apps now; only administrators get it, for the uninstall dialog.",
+            "format": "int32"
+          }
+        },
+        "description": "Apps for the user who may use it."
+      },
       "AuthorityInfo": {
         "required": [
           "root",
@@ -12272,6 +14369,46 @@
         },
         "description": "The newest version of the box's channel when it is newer than the installed one.\n    `Installable`: False when the box is older than MinimumVersion and needs a version in between first."
       },
+      "BackupAppOption": {
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "available",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The app's id."
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its name by language, as in its manifest."
+          },
+          "icon": {
+            "type": "string",
+            "description": "The path of its icon."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Its pool is there and unlocked."
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What the app's folder takes now, its program included; null when the box does not know.",
+            "format": "int64"
+          }
+        },
+        "description": "An installed app whose data a versioned backup can hold."
+      },
       "BackupCategory": {
         "enum": [
           "users",
@@ -12280,9 +14417,1471 @@
           "system",
           "certificates",
           "apps",
-          "reverseProxy"
+          "reverseProxy",
+          "backups"
         ],
         "description": "A part of the configuration that can be restored on its own."
+      },
+      "BackupChangeKind": {
+        "enum": [
+          "added",
+          "modified",
+          "removed"
+        ],
+        "description": "How a file changed against the previous version."
+      },
+      "BackupDamage": {
+        "required": [
+          "since",
+          "onlyOlder"
+        ],
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "When a check, a restore test, a restore or a run found it.",
+            "format": "date-time"
+          },
+          "onlyOlder": {
+            "type": "boolean",
+            "description": "A repair healed the newest version; only files of older versions stay damaged."
+          }
+        },
+        "description": "Damage the box knows in a backup's repository."
+      },
+      "BackupDay": {
+        "required": [
+          "date",
+          "start",
+          "end",
+          "succeeded",
+          "warnings",
+          "failed",
+          "jobs",
+          "jobsOk",
+          "addedBytes",
+          "repositoryBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "description": "When it began, UTC.",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "description": "When it ended, UTC: the next day's start.",
+            "format": "date-time"
+          },
+          "succeeded": {
+            "type": "integer",
+            "description": "Runs and checks that succeeded.",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "integer",
+            "description": "Runs that ended with warnings.",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Runs and checks that failed or were interrupted; cancelled ones are not counted.",
+            "format": "int32"
+          },
+          "jobs": {
+            "type": "integer",
+            "description": "Jobs with a counted run or check that day.",
+            "format": "int32"
+          },
+          "jobsOk": {
+            "type": "integer",
+            "description": "Of these, the jobs none of whose runs failed that day.",
+            "format": "int32"
+          },
+          "addedBytes": {
+            "type": "integer",
+            "description": "Bytes the day's backup runs added to the repositories.",
+            "format": "int64"
+          },
+          "repositoryBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What the repositories of all jobs took on their targets at the end of the day, as last measured; null before any measurement.",
+            "format": "int64"
+          }
+        },
+        "description": "What the runs of one day in the box's time zone came to."
+      },
+      "BackupDayList": {
+        "required": [
+          "timeZone",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "description": "The box's time zone, which the days follow."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupDay"
+            },
+            "description": "One entry per day from the first to the last."
+          }
+        },
+        "description": "The days of a period, oldest first, with every day in it."
+      },
+      "BackupFileCurrent": {
+        "required": [
+          "kind",
+          "size",
+          "modified"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "File, folder, symlink or other.",
+            "$ref": "#/components/schemas/BackupFileKind"
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes of a file.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": "string",
+            "description": "When it was last changed, UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "The file or folder on the box now."
+      },
+      "BackupFileEntry": {
+        "required": [
+          "name",
+          "kind",
+          "size",
+          "modified",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name; at the top of a version the folder the backup holds, as the shared folder's or home's name and the path below it."
+          },
+          "kind": {
+            "description": "File, folder, symlink or other.",
+            "$ref": "#/components/schemas/BackupFileKind"
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes of a file; null for anything else.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": "string",
+            "description": "When it was last changed, UTC.",
+            "format": "date-time"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Against the version before: added or modified; null when unchanged, or for the oldest version.",
+                "$ref": "#/components/schemas/BackupChangeKind"
+              }
+            ]
+          }
+        },
+        "description": "An entry of a folder in a version."
+      },
+      "BackupFileHistory": {
+        "required": [
+          "path",
+          "current",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "As in string BackupFileList.Path."
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "It on the box now; null when it is not there.",
+                "$ref": "#/components/schemas/BackupFileCurrent"
+              }
+            ],
+            "description": "The file or folder on the box now."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupFileVersion"
+            },
+            "description": "Newest first, one per version."
+          }
+        },
+        "description": "A file or folder in every version of a backup."
+      },
+      "BackupFileKind": {
+        "enum": [
+          "file",
+          "folder",
+          "symlink",
+          "other"
+        ],
+        "description": "What an entry of a version is."
+      },
+      "BackupFileList": {
+        "required": [
+          "path",
+          "compared",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The folder, as the shared folder's or home's name and the path below it; empty at the top."
+          },
+          "compared": {
+            "type": "boolean",
+            "description": "Whether BackupChangeKind? BackupFileEntry.Change compares with a version before."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupFileEntry"
+            },
+            "description": "Its entries by name."
+          }
+        },
+        "description": "A folder of a version."
+      },
+      "BackupFileVersion": {
+        "required": [
+          "versionId",
+          "time",
+          "kind",
+          "size",
+          "modified",
+          "owner",
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "integer",
+            "description": "The version.",
+            "format": "int64"
+          },
+          "time": {
+            "type": "string",
+            "description": "When the version was made, UTC.",
+            "format": "date-time"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null when the version does not have it.",
+                "$ref": "#/components/schemas/BackupFileKind"
+              }
+            ]
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes of a file.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was last changed, UTC.",
+            "format": "date-time"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its owner's user name, or the uid without an account."
+          },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its permission bits, octal as `ls` counts them (for example `0640`)."
+          }
+        },
+        "description": "A file or folder in one version, or its absence there."
+      },
+      "BackupHostKey": {
+        "required": [
+          "type",
+          "key",
+          "fingerprint"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The key type, for example `ssh-ed25519`."
+          },
+          "key": {
+            "type": "string",
+            "description": "The key as `&lt;type&gt; &lt;base64&gt;`, the form a target stores and a request sends back."
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "The SHA-256 fingerprint as OpenSSH prints it, `SHA256:...`."
+          }
+        },
+        "description": "A host key of a server."
+      },
+      "BackupHostKeyRequest": {
+        "required": [
+          "hostKey"
+        ],
+        "type": "object",
+        "properties": {
+          "hostKey": {
+            "type": "string",
+            "description": "As `&lt;type&gt; &lt;base64&gt;` or a known_hosts line."
+          }
+        },
+        "description": "The new host key of a target, after the administrator checked its fingerprint."
+      },
+      "BackupHostKeyScan": {
+        "required": [
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupHostKey"
+            }
+          }
+        },
+        "description": "The host keys the server offered, Ed25519 first."
+      },
+      "BackupHostKeyScanRequest": {
+        "required": [
+          "host"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "A host name, IPv4 or IPv6 address."
+          },
+          "port": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The SSH port; 22 when left out.",
+            "format": "int32"
+          }
+        },
+        "description": "A server whose host keys the box reads before a target is saved."
+      },
+      "BackupJob": {
+        "required": [
+          "id",
+          "kind",
+          "targetId",
+          "repository",
+          "settings",
+          "createdAt",
+          "nextRunAt",
+          "nextCheckAt",
+          "lastRun",
+          "lastCheck",
+          "lastSuccessAt",
+          "overdue",
+          "protectedBytes",
+          "repositoryBytes",
+          "pull",
+          "dataset",
+          "mirror",
+          "nextTestAt",
+          "lastTest",
+          "damage"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Stable id.",
+            "format": "int64"
+          },
+          "kind": {
+            "description": "How it backs up.",
+            "$ref": "#/components/schemas/BackupJobKind"
+          },
+          "targetId": {
+            "type": "integer",
+            "description": "Where it backs up to; for a server backup, the server.",
+            "format": "int64"
+          },
+          "repository": {
+            "type": "string",
+            "description": "The repository's folder below the target's path, or a mirror's folder there; empty for a server backup."
+          },
+          "settings": {
+            "description": "What it backs up and when.",
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC.",
+            "format": "date-time"
+          },
+          "nextRunAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it runs next: at its scheduled time, or before that when a failed run is tried again; null when it is disabled.",
+            "format": "date-time"
+          },
+          "nextCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is checked next; null without a check schedule or when it is disabled.",
+            "format": "date-time"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its newest backup run or repair, finished or running.",
+                "$ref": "#/components/schemas/BackupRun"
+              }
+            ],
+            "description": "One run or check of a job."
+          },
+          "lastCheck": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its newest check.",
+                "$ref": "#/components/schemas/BackupRun"
+              }
+            ],
+            "description": "One run or check of a job."
+          },
+          "lastSuccessAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When its last backup run succeeded (or ended with warnings).",
+            "format": "date-time"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "It is enabled and had no successful run for longer than its limit."
+          },
+          "protectedBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The size of its newest version: the bytes its last successful run backed up.",
+            "format": "int64"
+          },
+          "repositoryBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What its repository takes on the target, as the newest run that measured it found; for a server backup, what its\ndataset takes on the pool with every version; for a mirror, the size of the files it copied.",
+            "format": "int64"
+          },
+          "pull": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What a server backup pulls and where to; null for the other kinds.",
+                "$ref": "#/components/schemas/BackupPullSettings"
+              }
+            ],
+            "description": "What a server backup pulls and where it keeps it."
+          },
+          "dataset": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The dataset that holds a server backup; null for the other kinds."
+          },
+          "mirror": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How a mirror treats what is deleted on the box; null for the other kinds.",
+                "$ref": "#/components/schemas/BackupMirrorSettings"
+              }
+            ],
+            "description": "How a mirror treats what is gone on the box."
+          },
+          "nextTestAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is restored for a test next; null without a test schedule or when it is disabled.",
+            "format": "date-time"
+          },
+          "lastTest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its newest restore test.",
+                "$ref": "#/components/schemas/BackupRun"
+              }
+            ],
+            "description": "One run or check of a job."
+          },
+          "damage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Damage the box knows in its repository; null when it knows none.",
+                "$ref": "#/components/schemas/BackupDamage"
+              }
+            ],
+            "description": "Damage the box knows in a backup's repository."
+          }
+        },
+        "description": "A backup job."
+      },
+      "BackupJobCreateRequest": {
+        "required": [
+          "targetId",
+          "repository",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "type": "integer",
+            "description": "Where it backs up to.",
+            "format": "int64"
+          },
+          "repository": {
+            "type": "string",
+            "description": "The repository's folder below the target's path; made by the box unless ExistingKey is given."
+          },
+          "settings": {
+            "description": "What it backs up and when.",
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "existingKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of a repository that exists already, for example of a reinstalled box; null makes a new repository with a new key."
+          }
+        },
+        "description": "A new job."
+      },
+      "BackupJobCreated": {
+        "required": [
+          "job",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "job": {
+            "description": "The job.",
+            "$ref": "#/components/schemas/BackupJob"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new repository's key; null when the job connected to an existing repository."
+          }
+        },
+        "description": "A new job and the key of its new repository, which the box shows only now."
+      },
+      "BackupJobKey": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "description": "A job's repository key, shown again after a step-up."
+      },
+      "BackupJobKind": {
+        "enum": [
+          "versioned",
+          "pull",
+          "mirror"
+        ],
+        "description": "How a job backs up. Versioned backups and mirrors go from this box (#394, #397); pulls come onto it (#396)."
+      },
+      "BackupJobList": {
+        "required": [
+          "jobs"
+        ],
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupJob"
+            }
+          }
+        },
+        "description": "Every backup job, by name."
+      },
+      "BackupJobSettings": {
+        "required": [
+          "name",
+          "sources",
+          "schedule",
+          "enabled",
+          "retention",
+          "isEmpty"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 64 characters, unique on the box."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupSource"
+            },
+            "description": "Up to 32 folders of shared folders or homes on a pool; without Apps at least one. Neither for a backup of another box that was only opened to restore from it, which stays switched off."
+          },
+          "schedule": {
+            "type": "string",
+            "description": "When it runs: five cron fields in the box's time zone, as app schedules."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the schedule runs it; a disabled job still runs by hand."
+          },
+          "retention": {
+            "description": "How many versions it keeps.",
+            "$ref": "#/components/schemas/BackupRetention"
+          },
+          "excludes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "restic exclude patterns, at most 100; left out, none."
+          },
+          "checkSchedule": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the repository's integrity is checked (cron); null for never."
+          },
+          "checkReadPercent": {
+            "type": "integer",
+            "description": "The share of the data a check reads back, 0 to 100; 0 checks only the structure.",
+            "format": "int32",
+            "default": 0
+          },
+          "uploadLimitKib": {
+            "type": "integer",
+            "description": "Upload limit in KiB/s; 0 or left out for none.",
+            "format": "int32",
+            "default": 0
+          },
+          "downloadLimitKib": {
+            "type": "integer",
+            "description": "Download limit in KiB/s; 0 or left out for none.",
+            "format": "int32",
+            "default": 0
+          },
+          "overdueHours": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Hours without a successful run before administrators are told; null for three times the interval, at least two days.",
+            "format": "int32"
+          },
+          "testSchedule": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the newest version is restored for a test (cron); null for never. Only for versioned backups."
+          },
+          "testLimitGib": {
+            "type": "integer",
+            "description": "How much a test restores in GiB, going on where the last one stopped and leaving out larger files; 0 for everything.",
+            "format": "int32",
+            "default": 0
+          },
+          "apps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of installed apps whose data it backs up, at most 100. Only for versioned backups; the excludes do not apply to them."
+          }
+        },
+        "description": "What an administrator sets on a job."
+      },
+      "BackupKeepReason": {
+        "enum": [
+          "last",
+          "hourly",
+          "daily",
+          "weekly",
+          "monthly",
+          "yearly",
+          "protected"
+        ],
+        "description": "Why the retention kept a version."
+      },
+      "BackupMirrorCreateRequest": {
+        "required": [
+          "targetId",
+          "folder",
+          "settings",
+          "mirror"
+        ],
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "type": "integer",
+            "description": "Where it copies to; the target needs rsync over SSH, not only SFTP.",
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Its folder below the target's path, made by the box if missing."
+          },
+          "settings": {
+            "description": "What it copies and when; no retention (all 0), no check schedule, no download limit. The excludes are rsync patterns.",
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "mirror": {
+            "description": "What happens to what is deleted on the box.",
+            "$ref": "#/components/schemas/BackupMirrorSettings"
+          }
+        },
+        "description": "A new mirror."
+      },
+      "BackupMirrorSettings": {
+        "required": [
+          "delete"
+        ],
+        "type": "object",
+        "properties": {
+          "delete": {
+            "type": "boolean",
+            "description": "Files and folders deleted on the box are deleted from the copy at the next run; otherwise the copy keeps them."
+          }
+        },
+        "description": "How a mirror treats what is gone on the box."
+      },
+      "BackupMirrorUpdateRequest": {
+        "required": [
+          "settings",
+          "mirror"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "mirror": {
+            "$ref": "#/components/schemas/BackupMirrorSettings"
+          }
+        },
+        "description": "The changes to a mirror; its target and folder stay."
+      },
+      "BackupNameHit": {
+        "required": [
+          "source",
+          "path",
+          "kind",
+          "versionId",
+          "time",
+          "versions",
+          "goneSince"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The folder of the backup that holds it, as at the top of a version."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its path below that folder."
+          },
+          "kind": {
+            "description": "Folder, or file for anything else.",
+            "$ref": "#/components/schemas/BackupFileKind"
+          },
+          "versionId": {
+            "type": "integer",
+            "description": "The newest version that has it.",
+            "format": "int64"
+          },
+          "time": {
+            "type": "string",
+            "description": "When that version was made, UTC.",
+            "format": "date-time"
+          },
+          "versions": {
+            "type": "integer",
+            "description": "How many versions have it.",
+            "format": "int32"
+          },
+          "goneSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the first version without it was made, UTC; null when the newest version has it.",
+            "format": "date-time"
+          }
+        },
+        "description": "A file or folder whose name matched a search, in the versions that have it."
+      },
+      "BackupNameResults": {
+        "required": [
+          "hits",
+          "complete",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupNameHit"
+            },
+            "description": "Names that start with the first word first, then the shorter ones; at most 100."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False while the box has not read the names of every version yet; the next run reads them."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more hits than these."
+          }
+        },
+        "description": "What a search in a backup's versions found."
+      },
+      "BackupPullCreateRequest": {
+        "required": [
+          "serverId",
+          "settings",
+          "pull"
+        ],
+        "type": "object",
+        "properties": {
+          "serverId": {
+            "type": "integer",
+            "description": "The server it pulls from.",
+            "format": "int64"
+          },
+          "settings": {
+            "description": "Its name, schedule and retention; no sources, no check schedule, no upload limit. The excludes are rsync patterns.",
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "pull": {
+            "description": "What it pulls and where to.",
+            "$ref": "#/components/schemas/BackupPullSettings"
+          }
+        },
+        "description": "A new server backup."
+      },
+      "BackupPullOwners": {
+        "enum": [
+          "server",
+          "box"
+        ],
+        "description": "Whose owners and rights the files of a server backup carry on the box."
+      },
+      "BackupPullSettings": {
+        "required": [
+          "shareId",
+          "folder",
+          "paths",
+          "delete",
+          "owners"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "The shared folder that holds the destination; set when the backup is made.",
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string",
+            "description": "The destination's name in the shared folder, made by the box as a dataset of its own; set when the backup is made."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 32 folders or files on the server, absolute below the folder its key may read (`/` for all of it)."
+          },
+          "delete": {
+            "type": "boolean",
+            "description": "Files gone on the server go from the destination too; the versions keep them."
+          },
+          "owners": {
+            "description": "Whose owners and rights the files carry on the box.",
+            "$ref": "#/components/schemas/BackupPullOwners"
+          }
+        },
+        "description": "What a server backup pulls and where it keeps it."
+      },
+      "BackupPullUpdateRequest": {
+        "required": [
+          "settings",
+          "pull"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/BackupJobSettings"
+          },
+          "pull": {
+            "$ref": "#/components/schemas/BackupPullSettings"
+          }
+        },
+        "description": "The changes to a server backup; its server and destination stay."
+      },
+      "BackupRepositoryFound": {
+        "required": [
+          "repository",
+          "versions",
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "Its folder below the target's path, for a new job with the backup's key."
+          },
+          "versions": {
+            "type": "integer",
+            "description": "How many versions it holds.",
+            "format": "int32"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The job of this box that uses it; null when none does.",
+            "format": "int64"
+          }
+        },
+        "description": "A backup the box found on a target."
+      },
+      "BackupRepositoryList": {
+        "required": [
+          "repositories"
+        ],
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRepositoryFound"
+            }
+          }
+        },
+        "description": "The backups on a target, by folder."
+      },
+      "BackupRestoreConflict": {
+        "enum": [
+          "keepBoth",
+          "overwrite",
+          "skip"
+        ],
+        "description": "What a restore does with a file that is already in place.",
+        "default": "keepBoth"
+      },
+      "BackupRestoreDestination": {
+        "required": [
+          "shareId",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "The shared folder or home.",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder in it, empty for its top."
+          }
+        },
+        "description": "Where a restore puts the entries."
+      },
+      "BackupRestoreRequest": {
+        "required": [
+          "versionId",
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "integer",
+            "description": "The version.",
+            "format": "int64"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 1000 files or folders, as in string BackupFileList.Path."
+          },
+          "destination": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Null puts each where it was, with the folders above it; otherwise each goes into this folder under its name.",
+                "$ref": "#/components/schemas/BackupRestoreDestination"
+              }
+            ],
+            "description": "Where a restore puts the entries."
+          },
+          "conflict": {
+            "description": "What happens with a file that is already there (keep both by default); folders are merged.",
+            "$ref": "#/components/schemas/BackupRestoreConflict"
+          },
+          "server": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For a server backup, instead of a destination: back onto the server, where the entries came from. A file replaced\nthere stays beside it with `.before-restore-&lt;time&gt;` behind its name; Conflict does not count.",
+                "$ref": "#/components/schemas/BackupRestoreServer"
+              }
+            ],
+            "description": "Puts the entries of a server backup back onto its server."
+          }
+        },
+        "description": "Restores entries of a version."
+      },
+      "BackupRestoreServer": {
+        "required": [
+          "user",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "The user who writes them there; often not the one the box reads with."
+          },
+          "password": {
+            "type": "string",
+            "description": "That user's password, used for this restore only and not stored."
+          }
+        },
+        "description": "Puts the entries of a server backup back onto its server."
+      },
+      "BackupRetention": {
+        "required": [
+          "last",
+          "hourly",
+          "daily",
+          "weekly",
+          "monthly",
+          "yearly",
+          "keepsAll"
+        ],
+        "type": "object",
+        "properties": {
+          "last": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hourly": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daily": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weekly": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthly": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "yearly": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "How many versions a job keeps after each successful run (restic's `forget`). 0 keeps none of that kind; all 0 keeps everything."
+      },
+      "BackupRun": {
+        "required": [
+          "id",
+          "jobId",
+          "kind",
+          "trigger",
+          "boardJobId",
+          "state",
+          "startedAt",
+          "finishedAt",
+          "files",
+          "bytes",
+          "addedBytes",
+          "repositoryBytes",
+          "snapshot",
+          "warnings",
+          "errorCode",
+          "errorParams",
+          "unreadable",
+          "compared",
+          "leftOut"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Stable id.",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "description": "The job it belongs to.",
+            "format": "int64"
+          },
+          "kind": {
+            "description": "A backup, an integrity check, a restore test or a repair.",
+            "$ref": "#/components/schemas/BackupRunKind"
+          },
+          "trigger": {
+            "description": "The schedule, also for a missed run and another try, or an administrator.",
+            "$ref": "#/components/schemas/BackupRunTrigger"
+          },
+          "boardJobId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its job on the job board, for progress and cancel while it runs.",
+            "format": "int64"
+          },
+          "state": {
+            "description": "How it ended, or that it runs.",
+            "$ref": "#/components/schemas/BackupRunState"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "UTC.",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC; null while it runs.",
+            "format": "date-time"
+          },
+          "files": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Files in the version.",
+            "format": "int64"
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes in the version.",
+            "format": "int64"
+          },
+          "addedBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes the run added to the repository.",
+            "format": "int64"
+          },
+          "repositoryBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What the repository took on the target after the run (restic stats, raw data); null when unknown.",
+            "format": "int64"
+          },
+          "snapshot": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the version restic made."
+          },
+          "warnings": {
+            "type": "integer",
+            "description": "Files or folders that could not be read.",
+            "format": "int32"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed."
+          },
+          "errorParams": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The error's params.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupUnreadable"
+            },
+            "description": "The first 100 files and folders it could not read; empty when it read everything."
+          },
+          "compared": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "A restore test's files that were the same as the originals on the box; the others changed there since. Null for the other kinds.",
+            "format": "int64"
+          },
+          "leftOut": {
+            "type": "integer",
+            "description": "A restore test's files that are larger than its limit, which it left out; 0 for the other kinds.",
+            "format": "int64"
+          }
+        },
+        "description": "One run or check of a job."
+      },
+      "BackupRunKind": {
+        "enum": [
+          "backup",
+          "check",
+          "test",
+          "repair"
+        ],
+        "description": "What a run did."
+      },
+      "BackupRunList": {
+        "required": [
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRun"
+            }
+          }
+        },
+        "description": "Runs and checks, newest first."
+      },
+      "BackupRunState": {
+        "enum": [
+          "running",
+          "succeeded",
+          "warning",
+          "failed",
+          "cancelled",
+          "interrupted"
+        ],
+        "description": "How a run or check ended, or that it runs."
+      },
+      "BackupRunTrigger": {
+        "enum": [
+          "schedule",
+          "manual"
+        ],
+        "description": "Why a run started."
+      },
+      "BackupSource": {
+        "required": [
+          "shareId",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "The shared folder or home, as in Files.",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder below it, with `/` between its parts; empty for the whole shared folder."
+          }
+        },
+        "description": "A folder a job backs up."
+      },
+      "BackupSourceList": {
+        "required": [
+          "sources",
+          "apps"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupSourceOption"
+            }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupAppOption"
+            }
+          }
+        },
+        "description": "Every shared folder and home, by name, and every installed app."
+      },
+      "BackupSourceOption": {
+        "required": [
+          "shareId",
+          "name",
+          "home",
+          "supported",
+          "available",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "Its id.",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "The shared folder's name, or `homes/&lt;user&gt;` for a home."
+          },
+          "home": {
+            "type": "boolean",
+            "description": "Whether it is a home."
+          },
+          "supported": {
+            "type": "boolean",
+            "description": "It is a dataset of a pool, so the box can back it up from a snapshot."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Its pool is there and unlocked."
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What its files take now, without snapshots; null when the box does not know.",
+            "format": "int64"
+          }
+        },
+        "description": "A shared folder or home a job can back up."
       },
       "BackupSummary": {
         "required": [
@@ -12338,6 +15937,473 @@
           }
         },
         "description": "A backup the daemon decrypted and checked, kept for a restore for 15 minutes."
+      },
+      "BackupTarget": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "host",
+          "port",
+          "user",
+          "path",
+          "hostKey",
+          "publicKey",
+          "createdAt",
+          "lastTest",
+          "space",
+          "purpose",
+          "authorizedKeys",
+          "share"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Stable id.",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the administrator gave it, unique on the box."
+          },
+          "kind": {
+            "description": "How the box reaches it.",
+            "$ref": "#/components/schemas/BackupTargetKind"
+          },
+          "host": {
+            "type": "string",
+            "description": "The server's name or address."
+          },
+          "port": {
+            "type": "integer",
+            "description": "The SSH or SMB port.",
+            "format": "int32"
+          },
+          "user": {
+            "type": "string",
+            "description": "The user the box signs in as."
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder on the server, relative to the user's login folder or absolute; empty for the login folder. Over SMB the\nfolder in the share; empty for the share itself."
+          },
+          "hostKey": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The host key the administrator confirmed; the box accepts no other. Null over SMB.",
+                "$ref": "#/components/schemas/BackupHostKey"
+              }
+            ],
+            "description": "A host key of a server."
+          },
+          "publicKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The public half of the target's own SSH key, the line for the server's `authorized_keys`. Null over SMB."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was added, UTC.",
+            "format": "date-time"
+          },
+          "lastTest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The last connection test, or none yet.",
+                "$ref": "#/components/schemas/BackupTargetTest"
+              }
+            ],
+            "description": "The outcome of a target's last connection test."
+          },
+          "space": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The space on the server; null until a test or run measured it, or when the server does not report it.",
+                "$ref": "#/components/schemas/BackupTargetSpace"
+              }
+            ],
+            "description": "The space of the file system the target's folder is on, as the server reported it."
+          },
+          "purpose": {
+            "description": "A target backups go to, or a server the box pulls from.",
+            "$ref": "#/components/schemas/BackupTargetPurpose"
+          },
+          "authorizedKeys": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a server: the line for its `authorized_keys`, which lets the key only read below Path\n(`restrict` and rsync's `rrsync -ro`); null for a target."
+          },
+          "share": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Over SMB: the shared folder's name on the server; null over SFTP."
+          }
+        },
+        "description": "A place backups go to."
+      },
+      "BackupTargetKind": {
+        "enum": [
+          "sftp",
+          "smb"
+        ],
+        "description": "How the box reaches a backup target; more kinds come later (#398)."
+      },
+      "BackupTargetList": {
+        "required": [
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupTarget"
+            }
+          }
+        },
+        "description": "Every backup target, by name."
+      },
+      "BackupTargetPassword": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "description": "The user's password on a target's server: used for one sign-in and not stored, or kept for an SMB target."
+      },
+      "BackupTargetPurpose": {
+        "enum": [
+          "target",
+          "server"
+        ],
+        "description": "What a target is for (#396, D420): backups go to a target; the box pulls the folders of a server."
+      },
+      "BackupTargetRequest": {
+        "required": [
+          "name",
+          "host",
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1 to 64 characters, unique on the box."
+          },
+          "host": {
+            "type": "string",
+            "description": "A host name, IPv4 or IPv6 address."
+          },
+          "user": {
+            "type": "string",
+            "description": "The user on the server; over SMB also `DOMAIN\\name`."
+          },
+          "port": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The port; 22, or 445 over SMB, when left out.",
+            "format": "int32"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The folder on the server; empty or left out for the login folder. For a server, the absolute folder its key may read\nbelow, `/` when left out. Over SMB the folder in the share."
+          },
+          "hostKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The host key the administrator confirmed, as `&lt;type&gt; &lt;base64&gt;` or a known_hosts line. Required for a\nnew target and when the host or port changes; left out, a change keeps the key."
+          },
+          "purpose": {
+            "description": "A target or a server; set when it is added, a change keeps it.",
+            "$ref": "#/components/schemas/BackupTargetPurpose"
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a new target: the user's password on the server. The box signs in with it once, adds its key and tests the\nconnection; nothing is saved when that fails. It is not stored, and a change ignores it. Over SMB it is required and\nstored, because every connection needs it; a change without one keeps it unless the server or the user changes."
+          },
+          "kind": {
+            "description": "SFTP or SMB; set when it is added, a change keeps it.",
+            "$ref": "#/components/schemas/BackupTargetKind"
+          },
+          "share": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Over SMB: the shared folder's name on the server."
+          }
+        },
+        "description": "A new target, or the changes to one."
+      },
+      "BackupTargetSpace": {
+        "required": [
+          "totalBytes",
+          "freeBytes",
+          "measuredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "totalBytes": {
+            "type": "integer",
+            "description": "Its size.",
+            "format": "int64"
+          },
+          "freeBytes": {
+            "type": "integer",
+            "description": "What the target's user can still write.",
+            "format": "int64"
+          },
+          "measuredAt": {
+            "type": "string",
+            "description": "When the server reported it: the last connection test or backup run, UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "The space of the file system the target's folder is on, as the server reported it."
+      },
+      "BackupTargetTest": {
+        "required": [
+          "testedAt",
+          "succeeded",
+          "errorCode",
+          "errorParams"
+        ],
+        "type": "object",
+        "properties": {
+          "testedAt": {
+            "type": "string",
+            "description": "When it ran, UTC.",
+            "format": "date-time"
+          },
+          "succeeded": {
+            "type": "boolean",
+            "description": "The box signed in, created the folder if needed, and wrote and removed a test file."
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed: `backup.target.unreachable`, `backup.target.host_key_changed`, `backup.target.auth_failed`, `backup.target.not_writable` or, over SMB, `backup.target.password_refused` and `backup.target.share_not_found`."
+          },
+          "errorParams": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The error's params.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "The outcome of a target's last connection test."
+      },
+      "BackupUnreadable": {
+        "required": [
+          "path",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The shared folder's or home's name and the path below it, with `/` between the parts."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`permission` (the box may not read it), `missing` (it went away while the run read it; in a restore test, it\ndid not come back), `damaged` (its data on the target is damaged), `different` (it came back with another\ncontent than the original has) or `other`."
+          }
+        },
+        "description": "A file or folder a backup run could not read, so it is missing from that version."
+      },
+      "BackupVersion": {
+        "required": [
+          "id",
+          "snapshot",
+          "time",
+          "files",
+          "bytes",
+          "addedBytes",
+          "filesAdded",
+          "filesChanged",
+          "filesRemoved",
+          "protected",
+          "keep",
+          "changes",
+          "testedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Stable id; it stays when the version is protected or released.",
+            "format": "int64"
+          },
+          "snapshot": {
+            "type": "string",
+            "description": "restic's id of the version now, shortened to 8 characters as restic shows it; for a server backup, its ZFS snapshot's name."
+          },
+          "time": {
+            "type": "string",
+            "description": "When it was made, UTC.",
+            "format": "date-time"
+          },
+          "files": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Files in it.",
+            "format": "int64"
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes in it.",
+            "format": "int64"
+          },
+          "addedBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bytes it added to the repository.",
+            "format": "int64"
+          },
+          "filesAdded": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Files new against the version before.",
+            "format": "int64"
+          },
+          "filesChanged": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Files changed against the version before.",
+            "format": "int64"
+          },
+          "filesRemoved": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Files gone against the version before; null when the box did not compare.",
+            "format": "int64"
+          },
+          "protected": {
+            "type": "boolean",
+            "description": "The retention always keeps it."
+          },
+          "keep": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupKeepReason"
+            },
+            "description": "Why the last retention kept it; empty when the job keeps every version or no retention ran since."
+          },
+          "changes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BackupVersionChange"
+            },
+            "description": "The first 100 files that changed against the version before; null when the box did not compare."
+          },
+          "testedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a restore test last brought back the whole version without an error; null when none did.",
+            "format": "date-time"
+          }
+        },
+        "description": "A version of a job: a restic snapshot in its repository."
+      },
+      "BackupVersionChange": {
+        "required": [
+          "path",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The shared folder's or home's name and the path below it."
+          },
+          "change": {
+            "description": "Added, modified or removed.",
+            "$ref": "#/components/schemas/BackupChangeKind"
+          }
+        },
+        "description": "A file that changed against the previous version."
+      },
+      "BackupVersionList": {
+        "required": [
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupVersion"
+            }
+          }
+        },
+        "description": "A job's versions, newest first."
+      },
+      "BackupVersionProtection": {
+        "required": [
+          "protected"
+        ],
+        "type": "object",
+        "properties": {
+          "protected": {
+            "type": "boolean"
+          }
+        },
+        "description": "Protects a version from the retention or releases it."
       },
       "BondMode": {
         "enum": [
@@ -12694,6 +16760,35 @@
           "password": {
             "type": "string",
             "description": "The backup password: needed to restore, never stored. The same rules as for an account password."
+          }
+        }
+      },
+      "CreateSupportBundleRequest": {
+        "required": [
+          "parts"
+        ],
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportBundlePart"
+            },
+            "description": "What the bundle holds; at least one part."
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The administrator's password for the step-up a memory dump needs; empty while a step-up holds."
+          },
+          "totpCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The current authenticator code for the step-up, with two-factor sign-in on."
           }
         }
       },
@@ -13697,6 +17792,44 @@
           "auth.totp.not_enrolled",
           "auth.username.invalid",
           "auth.username.reserved",
+          "backup.app.not_installed",
+          "backup.app.partial",
+          "backup.browse.closed",
+          "backup.check.failed",
+          "backup.destination.invalid",
+          "backup.destination.unavailable",
+          "backup.host_key.scan_failed",
+          "backup.job.busy",
+          "backup.job.invalid",
+          "backup.job.name_taken",
+          "backup.job.not_found",
+          "backup.job.unsupported",
+          "backup.mirror.repaired",
+          "backup.repair.incomplete",
+          "backup.repository.damaged",
+          "backup.repository.exists",
+          "backup.repository.locked",
+          "backup.repository.not_found",
+          "backup.repository.wrong_key",
+          "backup.restore.failed",
+          "backup.run.failed",
+          "backup.server.refused",
+          "backup.server.rsync_missing",
+          "backup.source.unavailable",
+          "backup.source.unsupported",
+          "backup.target.auth_failed",
+          "backup.target.host_key_changed",
+          "backup.target.in_use",
+          "backup.target.invalid",
+          "backup.target.name_taken",
+          "backup.target.not_found",
+          "backup.target.not_writable",
+          "backup.target.password_refused",
+          "backup.target.rsync_missing",
+          "backup.target.share_not_found",
+          "backup.target.unreachable",
+          "backup.test.failed",
+          "backup.version.not_found",
           "desktop.device.not_found",
           "desktop.file_default.invalid",
           "desktop.file_default.limit_reached",
@@ -13711,6 +17844,9 @@
           "desktop.startup_apps.invalid",
           "fileservices.service.unavailable",
           "fileservices.workgroup.invalid",
+          "fs.apps.confirmation_required",
+          "fs.apps.root_fixed",
+          "fs.apps.trash_unsupported",
           "fs.cursor.invalid",
           "fs.entry.access_denied",
           "fs.entry.exists",
@@ -13723,12 +17859,15 @@
           "fs.operation.into_itself",
           "fs.operation.invalid",
           "fs.path.invalid",
+          "fs.quota.exceeded",
+          "fs.quota.invalid",
           "fs.range.not_satisfiable",
           "fs.share.data_choice_required",
           "fs.share.dataset_name_invalid",
           "fs.share.description_invalid",
           "fs.share.exists",
           "fs.share.folder_dev_only",
+          "fs.share.in_use",
           "fs.share.invalid",
           "fs.share.name_mismatch",
           "fs.share.name_reserved",
@@ -13737,11 +17876,13 @@
           "fs.share.path_taken",
           "fs.share.pool_not_prepared",
           "fs.share.read_only",
+          "fs.share.system",
           "fs.share.unavailable",
           "fs.thumbnail.not_found",
           "fs.thumbnail.too_many",
           "fs.trash.retention_invalid",
           "fs.upload.incomplete",
+          "fs.version.disabled",
           "fs.version.not_found",
           "fs.volume.full",
           "fs.volume.read_only",
@@ -13970,6 +18111,9 @@
           "system.backup.too_new",
           "system.internal.unexpected",
           "system.origin.forbidden",
+          "system.support.busy",
+          "system.support.no_space",
+          "system.support.not_found",
           "system.time.apply_failed",
           "system.time.server_invalid",
           "system.time.servers_too_many",
@@ -14687,6 +18831,13 @@
               "$ref": "#/components/schemas/GrantEntry"
             },
             "description": "Every grant the subject should have; the others go. A subject has at most one grant per resource."
+          },
+          "confirmAppsAccess": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Confirms that the subject may see the data of every app (D409); required when the grants give it more of Apps than before (`fs.apps.confirmation_required`)."
           }
         }
       },
@@ -16953,6 +21104,13 @@
               "$ref": "#/components/schemas/GrantEntry"
             },
             "description": "The user's own grants; when left out, the desktop login, SMB and the apps org.pithyx.files, org.pithyx.viewer and org.pithyx.demo."
+          },
+          "confirmAppsAccess": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Confirms that the new user may see the data of every app; required when Grants name Apps (D409, `fs.apps.confirmation_required`)."
           }
         }
       },
@@ -19178,6 +23336,75 @@
         },
         "description": "A browser wants into a proxy host with the Pithyx sign-in."
       },
+      "RecentFile": {
+        "required": [
+          "share",
+          "path",
+          "size",
+          "modified",
+          "openedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "integer",
+            "description": "The share the file is in.",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string",
+            "description": "The file, relative to the share."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes, as the file is now.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": "string",
+            "description": "Last change of the content as the file is now, UTC.",
+            "format": "date-time"
+          },
+          "openedAt": {
+            "type": "string",
+            "description": "When the user last opened it, UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "A file the user opened recently."
+      },
+      "RecentFileRequest": {
+        "required": [
+          "share",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "integer",
+            "description": "The share the file is in.",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string",
+            "description": "The file, relative to the share."
+          }
+        }
+      },
+      "RecentFilesRevision": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "Changes whenever the user's list changed; compare it, do not count on it.",
+            "format": "int64"
+          }
+        },
+        "description": "Snapshot and event of `files/recent`."
+      },
       "RecoverRequest": {
         "required": [
           "username",
@@ -19995,6 +24222,72 @@
           }
         }
       },
+      "SearchHit": {
+        "required": [
+          "share",
+          "path",
+          "name",
+          "kind",
+          "size",
+          "modified"
+        ],
+        "type": "object",
+        "properties": {
+          "share": {
+            "type": "integer",
+            "description": "The share it is in.",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string",
+            "description": "Relative to the share, with its name as the last part."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "kind": {
+            "description": "File or folder.",
+            "$ref": "#/components/schemas/FileKind"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes for files, 0 for folders, as it is now.",
+            "format": "int64"
+          },
+          "modified": {
+            "type": "string",
+            "description": "Last change of the content as it is now, UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "A file or folder whose name matched a search."
+      },
+      "SearchResults": {
+        "required": [
+          "hits",
+          "complete",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "description": "The best matches first: the whole name, then names that start with the search, then a word in the name, then the rest."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False while a searched place has not been read completely once since it was added, so hits may be missing."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether there are more matches than were returned; a longer search narrows them."
+          }
+        }
+      },
       "ServerMessage": {
         "oneOf": [
           {
@@ -20162,7 +24455,9 @@
           "sftp",
           "smbEncrypt",
           "webDav",
-          "ftp"
+          "ftp",
+          "previousVersions",
+          "trashRetentionDays"
         ],
         "type": "object",
         "properties": {
@@ -20257,6 +24552,22 @@
           "ftp": {
             "type": "boolean",
             "description": "Whether FTP offers the shared folder."
+          },
+          "previousVersions": {
+            "type": "boolean",
+            "description": "Whether SMB and Files show the daily restore points as previous versions (D411)."
+          },
+          "trashRetentionDays": {
+            "type": "integer",
+            "description": "Days the recycle bin keeps deleted items; 0 keeps them until it is emptied.",
+            "format": "int32"
+          },
+          "system": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null for a shared folder; `apps` for the special folder Apps (D409), whose name, description and protocols other than SMB stay as they are."
           }
         },
         "description": "A share with what the Shared folders page shows. Administrators only."
@@ -20297,6 +24608,13 @@
               "$ref": "#/components/schemas/SubjectGrant"
             },
             "description": "Every grant the shared folder should have; the others go."
+          },
+          "confirmAppsAccess": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "For Apps (D409): confirms that the users and groups given more of it may see the data of every app; required then (`fs.apps.confirmation_required`)."
           }
         }
       },
@@ -20339,6 +24657,11 @@
           "kind": {
             "description": "A shared folder, the caller's home or another user's home.",
             "$ref": "#/components/schemas/ShareKind"
+          },
+          "previousVersions": {
+            "type": "boolean",
+            "description": "Whether Files offers previous versions of its files (D411); false for Apps, which has none.",
+            "default": true
           }
         },
         "description": "A share the user can use."
@@ -20347,7 +24670,8 @@
         "enum": [
           "share",
           "home",
-          "userHome"
+          "userHome",
+          "apps"
         ],
         "description": "What a share is (D348).",
         "default": "share"
@@ -20426,6 +24750,64 @@
         },
         "description": "A shared folder action to plan. `share.create` needs Name and Pool (Description is optional);\n`share.delete` needs ShareId, ConfirmName and Data."
       },
+      "ShareQuotaList": {
+        "required": [
+          "shareId",
+          "minQuotaBytes",
+          "users"
+        ],
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "integer",
+            "description": "The shared folder.",
+            "format": "int64"
+          },
+          "minQuotaBytes": {
+            "type": "integer",
+            "description": "The smallest quota.",
+            "format": "int64"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShareUserQuota"
+            },
+            "description": "By user name."
+          }
+        },
+        "description": "The users of a shared folder with their space: everybody who may write, and everybody with a quota."
+      },
+      "ShareQuotaRequest": {
+        "required": [
+          "quotaBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "quotaBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The user's quota in bytes, at least the list's minQuotaBytes; null removes it.",
+            "format": "int64"
+          }
+        }
+      },
+      "ShareQuotaRevision": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "description": "Changes whenever a quota or the space of a user on a shared folder changed; compare it, do not count on it.",
+            "format": "int64"
+          }
+        },
+        "description": "Snapshot and event of `shares/quotas`."
+      },
       "ShareUpdate": {
         "type": "object",
         "properties": {
@@ -20477,6 +24859,13 @@
               "boolean"
             ],
             "description": "Offers the shared folder over FTP or stops it."
+          },
+          "previousVersions": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Shows the daily restore points as previous versions over SMB and in Files, or hides them."
           }
         },
         "description": "Changes of a share; fields left out stay. The dataset is never renamed by this."
@@ -20522,6 +24911,51 @@
           }
         },
         "description": "One user's effective access to a shared folder."
+      },
+      "ShareUserQuota": {
+        "required": [
+          "userId",
+          "username",
+          "displayName",
+          "usedBytes",
+          "quotaBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "description": "The user.",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its display name, or null."
+          },
+          "usedBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Space the files the user owns there take, as ZFS counts it; null until the box read it (or in simulation).",
+            "format": "int64"
+          },
+          "quotaBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The user's quota on the shared folder, or null for none.",
+            "format": "int64"
+          }
+        },
+        "description": "A user's space on a shared folder (D411)."
       },
       "SmartReport": {
         "required": [
@@ -21969,6 +26403,98 @@
         ],
         "description": "Who a grant is for. Apps join in M4; until then nothing grants to them."
       },
+      "SupportBundleInfo": {
+        "required": [
+          "id",
+          "fileName",
+          "sizeBytes",
+          "parts",
+          "failures",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the bundle in the download URL."
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The name the download gets."
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "The size of the file.",
+            "format": "int64"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportBundlePart"
+            },
+            "description": "The parts it holds."
+          },
+          "failures": {
+            "type": "integer",
+            "description": "Commands or files that could not be read; the bundle names each in `failures.json`.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made, UTC.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the box deletes it, UTC.",
+            "format": "date-time"
+          }
+        },
+        "description": "The bundle on the box, ready to download until ExpiresAt."
+      },
+      "SupportBundlePart": {
+        "enum": [
+          "system",
+          "storage",
+          "network",
+          "configuration",
+          "logs",
+          "apps",
+          "memoryDump"
+        ],
+        "description": "A part of a support bundle (D412); the administrator leaves out any of them."
+      },
+      "SupportBundleState": {
+        "required": [
+          "bundle",
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The bundle ready to download, or none.",
+                "$ref": "#/components/schemas/SupportBundleInfo"
+              }
+            ],
+            "description": "The bundle on the box, ready to download until ExpiresAt."
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The job making a bundle right now, or none.",
+            "format": "int64"
+          }
+        },
+        "description": "The bundle the box keeps, if any, and the job making a new one."
+      },
       "SystemInfo": {
         "required": [
           "hostname",
@@ -22408,11 +26934,13 @@
           "apps/+/context",
           "apps/admin",
           "files/+/+",
+          "files/recent",
           "jobs",
           "jobs/+",
           "notifications",
           "session/permissions",
           "shares/list",
+          "shares/quotas",
           "storage/alerts",
           "storage/disks",
           "storage/pools",
@@ -22441,6 +26969,9 @@
           "files/+/+": {
             "$ref": "#/components/schemas/FolderChanges"
           },
+          "files/recent": {
+            "$ref": "#/components/schemas/RecentFilesRevision"
+          },
           "jobs": {
             "$ref": "#/components/schemas/Job"
           },
@@ -22455,6 +26986,9 @@
           },
           "shares/list": {
             "$ref": "#/components/schemas/ShareListRevision"
+          },
+          "shares/quotas": {
+            "$ref": "#/components/schemas/ShareQuotaRevision"
           },
           "storage/alerts": {
             "$ref": "#/components/schemas/StorageHealth"
@@ -22503,11 +27037,13 @@
           "apps/+/context",
           "apps/admin",
           "files/+/+",
+          "files/recent",
           "jobs",
           "jobs/+",
           "notifications",
           "session/permissions",
           "shares/list",
+          "shares/quotas",
           "storage/alerts",
           "storage/disks",
           "storage/pools",
@@ -22536,6 +27072,9 @@
           "files/+/+": {
             "$ref": "#/components/schemas/FolderWatchState"
           },
+          "files/recent": {
+            "$ref": "#/components/schemas/RecentFilesRevision"
+          },
           "jobs": {
             "$ref": "#/components/schemas/JobList"
           },
@@ -22550,6 +27089,9 @@
           },
           "shares/list": {
             "$ref": "#/components/schemas/ShareListRevision"
+          },
+          "shares/quotas": {
+            "$ref": "#/components/schemas/ShareQuotaRevision"
           },
           "storage/alerts": {
             "$ref": "#/components/schemas/StorageHealth"
@@ -23967,6 +28509,9 @@
     },
     {
       "name": "Storage"
+    },
+    {
+      "name": "Backups"
     },
     {
       "name": "Store"

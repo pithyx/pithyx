@@ -43,7 +43,8 @@ public sealed record PlannedDisk(string DiskId, string? Serial, long SizeBytes, 
 /// </param>
 /// <param name="Releases">
 /// Mount points the plan unmounts (destroy, rename, export). Before the first command the daemon closes its own
-/// handles below them, the live folder views of Files, because ZFS cannot unmount a dataset that a handle holds.
+/// handles below them, the live folder views of Files, and takes away the SFTP views of them, because ZFS cannot
+/// unmount or destroy a dataset that a handle or another mount holds.
 /// </param>
 /// <param name="Within">
 /// Wraps the whole run for a condition that must hold while the commands run, for example that a rollback still
