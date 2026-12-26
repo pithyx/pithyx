@@ -96,7 +96,7 @@
     "add": "Box-Backup hinzufügen",
     "list": "Box-Backups",
     "loading": "Backups werden geladen",
-    "intro": "Kopien von Ordnern und Apps dieser Box auf einem anderen Server oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
+    "intro": "Kopien von Ordnern und Apps dieser Box auf einem anderen Gerät, gemietetem Speicher oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
     "emptyTitle": "Noch kein Box-Backup",
     "empty": "Füge das erste Backup von freigegebenen Ordnern, Home-Ordnern und Apps auf ein Ziel hinzu.",
     "status": {

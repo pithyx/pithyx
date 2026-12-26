@@ -96,7 +96,7 @@
     "add": "Add box backup",
     "list": "Box backups",
     "loading": "Loading backups",
-    "intro": "Copies of this box's folders and apps on another server or a second box. If the box breaks or a file is lost, you get it back from there.",
+    "intro": "Copies of this box's folders and apps on another device, rented storage or a second box. If the box breaks or a file is lost, you get it back from there.",
     "emptyTitle": "No box backup yet",
     "empty": "Add the first backup of shared folders, homes and apps to a target.",
     "status": {
