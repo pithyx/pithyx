@@ -10,4 +10,4 @@ Installiere Pithyx auf der neuen Box, lege einen Pool und einen freigegebenen Or
 
 Hast du auch ein Konfigurations-Backup der alten Box, geht es noch einfacher: Lege einen Pool mit demselben Namen an, stelle die Konfiguration wieder her und danach alle Ordner an den ursprünglichen Ort. Benutzer, Rechte und Schlüssel sind dann auch wieder da. Apps installierst du zuerst im Store neu, dann kommen ihre Daten genauso zurück.
 
-Details: [Backups einer anderen Box](/de/docs/admin/backup-restore/#backups-einer-anderen-box).
+Details: [Backups einer anderen Box](/de/docs/apps/backup/restore/#backups-einer-anderen-box).

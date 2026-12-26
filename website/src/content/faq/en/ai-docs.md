@@ -1,7 +1,7 @@
 ---
 question: 'Can an AI assistant read these docs?'
 category: general
-tags: [ai, llm, llms.txt, markdown, chatgpt, assistant]
+tags: [ai, llm, llms.txt, markdown, assistant]
 order: 50
 status: ready
 ---

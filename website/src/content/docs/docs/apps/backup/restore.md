@@ -5,18 +5,18 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 6
 ---
 
-**Restore** in the **Backup** app opens the versions of a [box backup](/docs/admin/backup-jobs/) or a [server backup](/docs/admin/backup-servers/), shows their folders and files, and brings files and folders back onto the box: where they were, or into another folder. It is under **Overview** in the app's navigation; **Browse and restore** on a version of a backup's page opens the same page on that version. Restoring is for administrators.
+**Restore** in the **Backup** app opens the versions of a [box backup](/docs/apps/backup/box-backups/) or a [server backup](/docs/apps/backup/servers/), shows their folders and files, and brings files and folders back onto the box: where they were, or into another folder. It is under **Overview** in the app's navigation; **Browse and restore** on a version of a backup's page opens the same page on that version. Restoring is for administrators.
 
-![The Backup app, Restore: the backup Documents and one of its versions, a timeline of the versions, the folder Documents/Taxes/2025 with new and changed files marked, and the selected file's versions on the right](../../../../assets/screenshots/backup-restore.webp)
+![The Backup app, Restore: the backup Documents and one of its versions, a timeline of the versions, the folder Documents/Taxes/2025 with new and changed files marked, and the selected file's versions on the right](../../../../../assets/screenshots/backup-restore.webp)
 
 _Restore shows a folder as it was in the chosen version; the file selected on the right shows its versions, and the bar at the bottom restores what is ticked._
 
 ## Choosing a version
 
-The toolbar picks the backup and its version; **Older version** and **Newer version** step through the versions, and the timeline below shows each version at its time, protected ones marked. The versions are the ones the box stored after its last run ([Versions](/docs/admin/backup-jobs/#versions)).
+The toolbar picks the backup and its version; **Older version** and **Newer version** step through the versions, and the timeline below shows each version at its time, protected ones marked. The versions are the ones the box stored after its last run ([Versions](/docs/apps/backup/box-backups/#versions)).
 
 The box reads a version by mounting the backup's repository read-only. The first folder of a backup takes a moment, since restic reads the repository's index from the target; after that every folder opens from the mount. The mount ends ten minutes after the last read, and before a run, a check or a change of protection of that backup; the page then opens it again by itself. A version newer than the mount also opens it again.
 
@@ -39,9 +39,9 @@ After each run the box adds the names of the new version to an index beside the 
 Tick files and folders (the selection stays while you switch versions, for entries that are in the new one), then choose **Restore…** in the bar at the bottom:
 
 - **Where to**: **Where it was** puts each entry back into its folder, and folders above it that are gone are made again. **Into another folder** puts each entry under its name into a folder of a shared folder or home you pick.
-- **When a file is already there**: **Keep both** puts the restored file next to it as `<name> (version yyyy-MM-dd HH.mm UTC)<extension>`, the way [previous versions](/docs/user/files/#previous-versions) in Files are restored, and leaves a file with the same size and time as the one there alone, since nothing changed, and so it does with a symbolic link that has the same target; **Replace it** puts the restored file in its place; **Leave it** keeps the file in place and leaves the restored one out. A folder that is already there is merged with the restored one, and a folder never replaces a file or the other way round: both are kept.
+- **When a file is already there**: **Keep both** puts the restored file next to it as `<name> (version yyyy-MM-dd HH.mm UTC)<extension>`, the way [previous versions](/docs/apps/files/#previous-versions) in Files are restored, and leaves a file with the same size and time as the one there alone, since nothing changed, and so it does with a symbolic link that has the same target; **Replace it** puts the restored file in its place; **Leave it** keeps the file in place and leaves the restored one out. A folder that is already there is merged with the restored one, and a folder never replaces a file or the other way round: both are kept.
 
-A file whose data is damaged in the backup never takes the place of a good one: what could be read of it goes beside the others as `<name> (damaged) (version ...)<extension>`, whatever you chose above, and the restore ends with [`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) and the names of the files. The rest is restored. [Repair](/docs/admin/backup-jobs/#damage-and-repair) the backup, or take the file from an older version.
+A file whose data is damaged in the backup never takes the place of a good one: what could be read of it goes beside the others as `<name> (damaged) (version ...)<extension>`, whatever you chose above, and the restore ends with [`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) and the names of the files. The rest is restored. [Repair](/docs/apps/backup/box-backups/#damage-and-repair) the backup, or take the file from an older version.
 
 Files come back with their owner, group, permissions, ACLs and times. When they go into another shared folder or home than the one they came from, or come from another box, they get the owner and the rights of the folder they go into instead, so its users can open them. A restore is a task of the box: its progress is in the task list and on the page, and at the end the page says how many entries it restored, replaced, kept next to one and left out. A restore waits while a run or check of the same backup goes on ([`backup.job.busy`](/docs/reference/errors/#backup.job.busy)).
 
@@ -51,7 +51,7 @@ Every restore and download is recorded in the Log Center's source **audit**, and
 
 ## Apps
 
-At the top a version also shows the [apps](/docs/admin/backup-jobs/#apps) it holds. Tick an app and restore it **Where it was**, and it has the state of that version again: its files, its databases and what it remembers for each user. What it saved since is replaced, since an app's files belong together; the question about files already there does not come up.
+At the top a version also shows the [apps](/docs/apps/backup/box-backups/#apps) it holds. Tick an app and restore it **Where it was**, and it has the state of that version again: its files, its databases and what it remembers for each user. What it saved since is replaced, since an app's files belong together; the question about files already there does not come up.
 
 The app stops for the restore and starts again with the restored data. If it does not start with it, or a file of it is damaged in the backup, the app keeps or gets back the data it had, and the restore ends with [`backup.restore.failed`](/docs/reference/errors/#backup.restore.failed) and the reason. A power cut in the middle also leaves the app with the data from before.
 
@@ -73,7 +73,7 @@ The restore dialog offers three places:
 
 **Open an existing backup** opens a box backup that is on a target already: of a box that broke, of this one before you installed it again, or of your other box.
 
-1. **Where?** Pick a target the box has, or set the place up with its user and password, as for a [new box backup](/docs/admin/backup-jobs/).
+1. **Where?** Pick a target the box has, or set the place up with its user and password, as for a [new box backup](/docs/apps/backup/box-backups/).
 2. **Which backup?** The box looks through the target's folder, two folders deep, and lists the backups it finds with their number of versions. Pick one and enter its key, the one the old box showed when it made the backup.
 
 The page then shows its versions, and you restore as usual. Folders this box does not know appear with their path on the old box, such as `tank/photos`, and can only go **into another folder**; when a shared folder is at the same path again, **Where it was** works too. Opening a backup changes nothing in its versions, and it never runs by itself: under **Box backups** it says **Opened to restore from it**. To go on backing up into it, for example on the box you installed again, add folders to it under **Edit** and switch it on.

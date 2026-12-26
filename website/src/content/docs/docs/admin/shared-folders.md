@@ -47,7 +47,7 @@ Deleting asks you to type the folder name and to choose: **Keep the data** (the 
 
 ## Recycle bin and retention
 
-Every shared folder has a hidden folder `.pithyx-trash` at its root. Deleting in Files moves items there, and so do deletes over SMB, WebDAV and FTP. Deleting over SFTP removes files for good. The bin lists where each item came from, when it was deleted and when it goes for good, and offers **Restore**, **Delete for good** and **Empty recycle bin**. How users work with it is in [Files](/docs/user/files/#the-recycle-bin).
+Every shared folder has a hidden folder `.pithyx-trash` at its root. Deleting in Files moves items there, and so do deletes over SMB, WebDAV and FTP. Deleting over SFTP removes files for good. The bin lists where each item came from, when it was deleted and when it goes for good, and offers **Restore**, **Delete for good** and **Empty recycle bin**. How users work with it is in [Files](/docs/apps/files/#the-recycle-bin).
 
 The retention is per folder: 30 days by default, 0 keeps items until the bin is emptied, at most 3650 days. It applies to items already in the bin, and a cleanup runs hourly. Administrators set it in the folder's edit dialog with **Keep deleted items for (days)**, which applies when you leave the field or press Enter, or through the API (`PUT /api/shares/{shareId}/trash`, [`fs.trash.retention_invalid`](/docs/reference/errors/#fs.trash.retention_invalid) for a bad value). The bin shows "Deleted items are kept for {days} days."
 

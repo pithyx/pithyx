@@ -26,6 +26,13 @@ function sidebarGroup(section: Section): SidebarGroup {
 export default defineConfig({
   site: 'https://pithyx.org',
   trailingSlash: 'ignore',
+  // Pages that moved after they were published.
+  redirects: {
+    '/docs/user/files': '/docs/apps/files/',
+    '/de/docs/user/files': '/de/docs/apps/files/',
+    '/docs/admin/logs-and-monitoring': '/docs/apps/log-center/',
+    '/de/docs/admin/logs-and-monitoring': '/de/docs/apps/log-center/',
+  },
   integrations: [
     starlight({
       title: 'Pithyx',

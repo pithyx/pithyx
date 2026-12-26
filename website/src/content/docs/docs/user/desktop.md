@@ -81,11 +81,11 @@ To move the taskbar, open **Personal settings** (in the Pithyx menu's left bar),
 
 - a narrow bar at the left: your initials (the account menu), your home folder, and at the bottom **Personal settings**, **Sign out** and, with the right, **Power options**,
 - the app list with a search field, grouped into **System** (only for administrators: the apps that come with Pithyx), **Apps** and **You**,
-- tiles: administrators see the state of each pool, the system (processor and memory) and the updates, each opening its app; everybody sees **Recent files**, the five files you opened last (a click opens one, **Open Files** shows the whole list in Files, see [Files](/docs/user/files/#recent-files)), and **Your folders**, the home folder and the shared folders with the access they have, each opening in Files.
+- tiles: administrators see the state of each pool, the system (processor and memory) and the updates, each opening its app; everybody sees **Recent files**, the five files you opened last (a click opens one, **Open Files** shows the whole list in Files, see [Files](/docs/apps/files/#recent-files)), and **Your folders**, the home folder and the shared folders with the access they have, each opening in Files.
 
-The search field finds apps by name, and administrators also find the pages of Settings by their name or by what they set ("quota", "time zone"); choosing one opens Settings on that page. It also finds files and folders by name in your places and shows the best five with their location; **Show all in Files** opens every match in Files ([Searching every place](/docs/user/files/#searching-every-place)). Your account menu (click your initials) has **Personal settings** and **Appearance**. Personal settings ([Your account](/docs/user/account/#personal-settings)) also has:
+The search field finds apps by name, and administrators also find the pages of Settings by their name or by what they set ("quota", "time zone"); choosing one opens Settings on that page. It also finds files and folders by name in your places and shows the best five with their location; **Show all in Files** opens every match in Files ([Searching every place](/docs/apps/files/#searching-every-place)). Your account menu (click your initials) has **Personal settings** and **Appearance**. Personal settings ([Your account](/docs/user/account/#personal-settings)) also has:
 
-- **Default apps**: the file types you chose to always open one way in Files, each with **Forget** ([Files](/docs/user/files/))
+- **Default apps**: the file types you chose to always open one way in Files, each with **Forget** ([Files](/docs/apps/files/))
 - **Open at sign-in**: tick up to 10 apps that open each time you sign in, on every device, in the order you ticked them. A reload of the page only brings back your windows, and an app that is already open is not opened twice. An app may be marked **Suggested by the app**; it is never ticked for you.
 - **Notification channels**: send your notifications by email or to a push service such as ntfy or Gotify ([Account](/docs/user/account/#notifications-by-email-or-push))
 
@@ -149,4 +149,4 @@ There is no separate mobile app. The same page adapts to the screen.
 - On a tablet, windows are maximized and you can snap two side by side.
 - Press and hold to open menus. A single tap opens a shortcut.
 
-Related pages: [Files](/docs/user/files/), [Using apps](/docs/user/apps/), [Your account](/docs/user/account/).
+Related pages: [Files](/docs/apps/files/), [Using apps](/docs/user/apps/), [Your account](/docs/user/account/).

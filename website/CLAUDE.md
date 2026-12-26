@@ -12,7 +12,8 @@ The landing page and the docs at https://pithyx.org (D340): Astro with Starlight
 ## Where content lives
 
 - Docs pages: `src/content/docs/docs/<area>/<page>.md` (English, the reference) and the same path under `src/content/docs/de/docs/` (German). The URL is the path: `/docs/admin/storage/`, `/de/docs/admin/storage/`.
-- Subfolders of an area (`sdk/guides`, `reference/cli`, `reference/sdk`) appear as sidebar groups; their label is `sidebar.folder.<folder>` in `src/content/i18n/<locale>.json` (`src/lib/routeMiddleware.ts`).
+- Each app that comes with the box has a page in the area `apps` (`apps/<app>`, Backup a folder of its own) that explains it to the people who use it; `admin` holds the topics behind it. A published page that moves gets an entry under `redirects` in `astro.config.ts`.
+- Subfolders of an area (`apps/backup`, `sdk/guides`, `reference/cli`, `reference/sdk`) appear as sidebar groups; their label is `sidebar.folder.<folder>` in `src/content/i18n/<locale>.json` (`src/lib/routeMiddleware.ts`).
 - Areas: `src/lib/sections.ts` (id, folder, order) with label and summary in `src/content/i18n/<locale>.json` (`section.<id>.label`, `section.<id>.summary`). The sidebar, the docs overview and the LLM bundles read that list; a new area is added there once and gets its folder.
 - FAQ: one file per question in `src/content/faq/<locale>/<slug>.md`, the same slug in both languages. Frontmatter: `question`, `category` (one of `src/lib/faqCategories.ts`), `tags` (search words), `order` (within the category), `status`. The body is the answer, short, plain Markdown.
 - Landing page: every text, link and picture in `src/content/landing/en.yaml` and `de.yaml` (same keys, schema in `src/content.config.ts`, a missing field fails the build). Feature icons are the names in `src/lib/landingIcons.ts`.
@@ -33,7 +34,7 @@ The landing page and the docs at https://pithyx.org (D340): Astro with Starlight
 
 ## For language models
 
-Every docs page has a Markdown twin (`/docs/admin/storage.md`, `<link rel="alternate" type="text/markdown">` in its head, buttons under the title). `/llms.txt` is the index in the llmstxt.org format, `/llms/<area>.txt` bundles one area (`getting-started`, `user`, `admin`, `install`, `developers` and `developers-daemon|desktop|apps`, `sdk`, `reference`, `project`, `faq`), `/llms-full.txt` holds everything; each under `/de/` in German. The endpoints are in `src/pages/`, the logic in `src/lib/docs.ts`. Keep a page's first paragraph self-contained: models often read only the start.
+Every docs page has a Markdown twin (`/docs/admin/storage.md`, `<link rel="alternate" type="text/markdown">` in its head, buttons under the title). `/llms.txt` is the index in the llmstxt.org format, `/llms/<area>.txt` bundles one area (`getting-started`, `user`, `apps`, `admin`, `install`, `developers` and `developers-daemon|desktop|apps`, `sdk`, `reference`, `project`, `faq`), `/llms-full.txt` holds everything; each under `/de/` in German. The endpoints are in `src/pages/`, the logic in `src/lib/docs.ts`. Keep a page's first paragraph self-contained: models often read only the start.
 
 ## Keeping the docs current
 

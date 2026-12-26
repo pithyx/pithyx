@@ -5,15 +5,15 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 7
 ---
 
 Die App **Backup** für Administratoren schickt Kopien deiner Dateien auf andere Rechner. Die **Ziele** sind die Orte, an die Backups gehen. Es gibt zwei Arten:
 
-- einen **Server über SSH (SFTP)**, zum Beispiel eine gemietete Storage-Box, einen anderen Linux-Server oder eine zweite Pithyx-Box
+- einen **Server über SSH (SFTP)**, zum Beispiel gemieteten Speicherplatz, einen anderen Linux-Server oder eine zweite Pithyx-Box
 - einen **[Netzwerkordner](#ein-netzwerkordner-smb) (SMB)**, den ein anderes NAS, ein PC oder ein Router in deinem Netzwerk freigibt
 
-[Box-Backups](/de/docs/admin/backup-jobs/) schicken Ordner und Apps nach Zeitplan an ein Ziel. Ein Server über SSH kann mehr: Ein [Spiegel](/de/docs/admin/backup-mirrors/) braucht einen, und die Box speichert für ihn kein Passwort.
+[Box-Backups](/de/docs/apps/backup/box-backups/) schicken Ordner und Apps nach Zeitplan an ein Ziel. Ein Server über SSH kann mehr: Ein [Spiegel](/de/docs/apps/backup/mirrors/) braucht einen, und die Box speichert für ihn kein Passwort.
 
 ## Einen Server hinzufügen
 
@@ -34,7 +34,7 @@ Auch eine andere Pithyx-Box ist ein Ziel, bei Freunden oder in einem anderen Rau
 1. Leg unter Einstellungen > **Benutzer und Gruppen** einen Benutzer für die Backups an und gib ihm das Recht für SFTP. Andere Rechte braucht er nicht.
 2. Schalte unter Einstellungen > **Dateidienste** **Freigegebene Ordner über SFTP anbieten** ein.
 
-Leg das Ziel dann auf dieser Box mit diesem Benutzer und seinem Passwort an. Die Box findet den Home-Ordner des Benutzers selbst und legt die Backups dort ab; ein Kontingent auf diesem Home-Ordner begrenzt, wie viel Platz sie nehmen dürfen. Sind die Boxen nicht im selben Netz, muss der SSH-Port der anderen erreichbar sein, zum Beispiel über ein VPN. Ein [Spiegel](/de/docs/admin/backup-mirrors/) braucht mehr: einen Benutzer, der sich über SSH mit einer Shell anmelden darf.
+Leg das Ziel dann auf dieser Box mit diesem Benutzer und seinem Passwort an. Die Box findet den Home-Ordner des Benutzers selbst und legt die Backups dort ab; ein Kontingent auf diesem Home-Ordner begrenzt, wie viel Platz sie nehmen dürfen. Sind die Boxen nicht im selben Netz, muss der SSH-Port der anderen erreichbar sein, zum Beispiel über ein VPN. Ein [Spiegel](/de/docs/apps/backup/mirrors/) braucht mehr: einen Benutzer, der sich über SSH mit einer Shell anmelden darf.
 
 ## Ein Netzwerkordner (SMB)
 
@@ -52,7 +52,7 @@ Gut zu wissen:
 - Nimm es in deinem eigenen Netzwerk oder über ein VPN, nie über das offene Internet. Für einen Ort außerhalb nimmst du einen Server über SSH.
 - Startet das Gerät neu oder ist das Netzwerk kurz weg, wartet ein laufendes Backup und macht dann weiter. Bleibt es weg, schlägt der Lauf mit [`backup.target.unreachable`](/de/docs/reference/errors/#backup.target.unreachable) fehl.
 - Die Box öffnet den Netzwerkordner nur, solange sie mit ihm arbeitet, und niemand sonst auf der Box kann ihn öffnen.
-- [Spiegel](/de/docs/admin/backup-mirrors/) können keinen Netzwerkordner nutzen.
+- [Spiegel](/de/docs/apps/backup/mirrors/) können keinen Netzwerkordner nutzen.
 
 ## Die Verbindung testen
 
@@ -79,4 +79,4 @@ Auch wenn du Server oder Port eines Ziels änderst, musst du den Host-Schlüssel
 
 ## Konfigurations-Backup
 
-Ziele, ihre Schlüssel, ihre bestätigten Host-Schlüssel und die Passwörter von Netzwerkordnern sind im Teil **App Backup** des [Konfigurations-Backups](/de/docs/admin/backup/). Die privaten Schlüssel und Passwörter kommen nie in ein [Support-Paket](/de/docs/admin/logs-and-monitoring/).
+Ziele, ihre Schlüssel, ihre bestätigten Host-Schlüssel und die Passwörter von Netzwerkordnern sind im Teil **App Backup** des [Konfigurations-Backups](/de/docs/admin/backup/). Die privaten Schlüssel und Passwörter kommen nie in ein [Support-Paket](/de/docs/apps/log-center/).

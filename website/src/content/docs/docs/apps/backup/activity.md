@@ -5,12 +5,12 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 10
 ---
 
-**Activity** in the **Backup** app shows what runs now and every run and check of the [box backups](/docs/admin/backup-jobs/) and [server backups](/docs/admin/backup-servers/) so far. It is for administrators, like the rest of the app. The number next to **Activity** in the navigation counts the runs going on.
+**Activity** in the **Backup** app shows what runs now and every run and check of the [box backups](/docs/apps/backup/box-backups/) and [server backups](/docs/apps/backup/servers/) so far. It is for administrators, like the rest of the app. The number next to **Activity** in the navigation counts the runs going on.
 
-![The Backup app, Activity: a backup running with its progress, speed and time left, below the history of runs with filters and the details of a run with warnings](../../../../assets/screenshots/backup-activity.webp)
+![The Backup app, Activity: a backup running with its progress, speed and time left, below the history of runs with filters and the details of a run with warnings](../../../../../assets/screenshots/backup-activity.webp)
 
 _Activity shows the running backup on top and the history below; the selected run shows its numbers and the files it could not back up._
 
@@ -20,7 +20,7 @@ _Activity shows the running backup on top and the history below; the selected ru
 
 ## History
 
-**History** lists the runs and checks of every backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**), a check (**Check**), a [restore test](/docs/admin/backup-jobs/#restore-test) (**Restore test**) or a **Repair**, the state, the files and the data added.
+**History** lists the runs and checks of every backup, newest first, with when they started, their direction, the backup and whether it was a backup (**Back up**), a check (**Check**), a [restore test](/docs/apps/backup/box-backups/#restore-test) (**Restore test**) or a **Repair**, the state, the files and the data added.
 
 - **Backup** shows only the runs of one backup.
 - **State** shows only runs that succeeded, ended with warnings, failed, were cancelled or interrupted, or still run.

@@ -5,15 +5,15 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 7
 ---
 
 The **Backup** app, for administrators, sends copies of your files to other machines. The **targets** are the places backups go to. There are two kinds:
 
-- a **server over SSH (SFTP)**, for example a storage box you rent, another Linux server or a second Pithyx box
+- a **server over SSH (SFTP)**, for example storage you rent, another Linux server or a second Pithyx box
 - a **[network folder](#a-network-folder-smb) (SMB)** that another NAS, a PC or a router shares in your network
 
-[Box backups](/docs/admin/backup-jobs/) send folders and apps to a target on a schedule. A server over SSH can do more: a [mirror](/docs/admin/backup-mirrors/) needs one, and the box stores no password for it.
+[Box backups](/docs/apps/backup/box-backups/) send folders and apps to a target on a schedule. A server over SSH can do more: a [mirror](/docs/apps/backup/mirrors/) needs one, and the box stores no password for it.
 
 ## Adding a server
 
@@ -34,7 +34,7 @@ Another Pithyx box, at a friend's or in another room, is a target as well. On th
 1. Under Settings > **Users and groups** add a user for the backups and give it the right for SFTP. The user needs no other rights.
 2. Under Settings > **File services** switch on **Offer shared folders over SFTP**.
 
-Then add the target on this box with that user and its password. The box finds the user's home folder by itself and puts the backups there; a quota on that home limits how much room they may take. If the two boxes are not in the same network, the SSH port of the other one has to be reachable, for example over a VPN. A [mirror](/docs/admin/backup-mirrors/) needs more: a user who may sign in over SSH with a shell.
+Then add the target on this box with that user and its password. The box finds the user's home folder by itself and puts the backups there; a quota on that home limits how much room they may take. If the two boxes are not in the same network, the SSH port of the other one has to be reachable, for example over a VPN. A [mirror](/docs/apps/backup/mirrors/) needs more: a user who may sign in over SSH with a shell.
 
 ## A network folder (SMB)
 
@@ -52,7 +52,7 @@ Good to know:
 - Use it in your own network or over a VPN, never over the open internet. For a place outside, take a server over SSH.
 - When the device restarts or the network drops for a short time, a running backup waits and goes on. When it stays away, the run fails with [`backup.target.unreachable`](/docs/reference/errors/#backup.target.unreachable).
 - The box opens the network folder only while it works with it, and nobody else on the box can open it.
-- [Mirrors](/docs/admin/backup-mirrors/) cannot use a network folder.
+- [Mirrors](/docs/apps/backup/mirrors/) cannot use a network folder.
 
 ## Testing the connection
 
@@ -79,4 +79,4 @@ Changing the server or the port of a target also asks you to confirm the new ser
 
 ## Configuration backup
 
-Targets, their keys, their confirmed host keys and the passwords of network folders are in the part **Backup app** of the [configuration backup](/docs/admin/backup/). The private keys and passwords never go into a [support bundle](/docs/admin/logs-and-monitoring/).
+Targets, their keys, their confirmed host keys and the passwords of network folders are in the part **Backup app** of the [configuration backup](/docs/admin/backup/). The private keys and passwords never go into a [support bundle](/docs/apps/log-center/).

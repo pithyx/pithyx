@@ -6,6 +6,6 @@ order: 70
 status: ready
 ---
 
-No. Restore points and snapshots live on the same disks as your files, so they help against accidental deletion and ransomware but not against a lost pool. The configuration backup in Settings holds settings and users, not your files. Keep a copy of your files on another device: the **Backup** app sends them [on a schedule](/docs/admin/backup-jobs/), encrypted and with versions, to a rented storage box, a second box or your own server.
+No. Restore points and snapshots live on the same disks as your files, so they help against accidental deletion and ransomware but not against a lost pool. The configuration backup in Settings holds settings and users, not your files. Keep a copy of your files on another device: the **Backup** app sends them [on a schedule](/docs/apps/backup/box-backups/), encrypted and with versions, to a rented storage box, a second box or your own server.
 
 Details: [Restore points](/docs/admin/shared-folders/#restore-points).
