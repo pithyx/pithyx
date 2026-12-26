@@ -94,6 +94,15 @@ describe('saving the locked images', () => {
     expect(calls.some((call) => call.startsWith('pull'))).toBe(false);
   });
 
+  it('saves a pithyx build image with an index by the locked digest', async () => {
+    const index = `sha256:${'f'.repeat(64)}`;
+    const name = 'pithyx.local/com.example.lists/server';
+    const { docker, calls } = fakeDocker([`${name}@${index}`]);
+    await saveImages(lockFor(`${name}:1.0.0@${index}`), folder, docker);
+    expect(calls.at(-1)).toMatch(new RegExp(`${name}@${index}$`));
+    expect(calls.some((call) => call.startsWith('pull'))).toBe(false);
+  });
+
   it('falls back to a save without --platform on Docker before 27', async () => {
     const { docker, calls } = fakeDocker([config], { oldSave: true });
     await saveImages(lockFor(`ghcr.io/example/app@${manifest}`), folder, docker);
