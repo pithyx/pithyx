@@ -41,6 +41,9 @@ public sealed class ScriptedCommandRunner : ICommandRunner
     /// <summary>Answers a command before <see cref="Results"/> are looked at, for example per device; null passes it on.</summary>
     public Func<CommandRequest, CommandResult?>? Handler { get; set; }
 
+    /// <summary>Answers a command that keeps running until it is cancelled, like a mount; null passes it on.</summary>
+    public Func<CommandRequest, CancellationToken, Task<CommandResult>?>? Running { get; set; }
+
     /// <summary>Streams a line to the running <c>udevadm monitor</c>, or to another streaming program.</summary>
     public void Push(string line, string program = "udevadm") => Stream(program).Writer.TryWrite(line);
 
@@ -50,19 +53,39 @@ public sealed class ScriptedCommandRunner : ICommandRunner
         {
             _calls.Add(request);
         }
+        if (Running?.Invoke(request, cancellationToken) is { } running)
+        {
+            return running;
+        }
         if (Handler?.Invoke(request) is { } handled)
         {
-            return Task.FromResult(handled);
+            return Task.FromResult(Streamed(request, handled));
         }
         var specific = request.Arguments.Count > 0 ? $"{request.FileName} {request.Arguments[0]}" : request.FileName;
         if (Hanging.Contains(specific))
         {
             return HangAsync(cancellationToken);
         }
-        return Task.FromResult(
+        return Task.FromResult(Streamed(request,
             Results.TryGetValue(specific, out var exact) ? exact
             : Results.TryGetValue(request.FileName, out var result) ? result
-            : new CommandResult(127, "", "not scripted", TimeSpan.Zero));
+            : new CommandResult(127, "", "not scripted", TimeSpan.Zero)));
+    }
+
+    /// <summary>
+    /// Hands each line of the output to <see cref="CommandRequest.OutputLine"/>, as the real runner does: a line ends at
+    /// a line feed or a carriage return.
+    /// </summary>
+    private static CommandResult Streamed(CommandRequest request, CommandResult result)
+    {
+        if (request.OutputLine is { } onLine)
+        {
+            foreach (var line in result.StandardOutput.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                onLine(line);
+            }
+        }
+        return result;
     }
 
     private static async Task<CommandResult> HangAsync(CancellationToken cancellationToken)

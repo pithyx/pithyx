@@ -69,16 +69,92 @@ export function prefetchFolder(
     .catch(() => undefined);
 }
 
+type EntryChange = Pick<FolderChange, 'changed' | 'removed'>;
+
+/**
+ * How long a name that was renamed or deleted here is kept out of the list. The box collects changes for a moment
+ * before it sends them, so one from before the rename can arrive after it and would show the old name again.
+ */
+const DEPARTED_MS = 2_000;
+
+interface Departed {
+  timer: ReturnType<typeof setTimeout>;
+  named: boolean;
+}
+
+/** Names removed here whose removal the box has not reported yet, and whether a change named them since. */
+const departed = new WeakMap<QueryClient, Map<string, Departed>>();
+
+function departedNames(client: QueryClient) {
+  const names = departed.get(client) ?? new Map<string, Departed>();
+  departed.set(client, names);
+  return names;
+}
+
+const departedKey = (share: string, path: string, name: string) => [share, path, name].join('\0');
+
+function forget(client: QueryClient, key: string): void {
+  const names = departedNames(client);
+  clearTimeout(names.get(key)?.timer);
+  names.delete(key);
+}
+
+/** Shows at once what an action here does to a folder, before the box reports it. */
+export function changeFolder(
+  client: QueryClient,
+  share: string,
+  path: string,
+  change: EntryChange,
+): void {
+  for (const { name } of change.changed) {
+    forget(client, departedKey(share, path, name));
+  }
+  for (const name of change.removed) {
+    const key = departedKey(share, path, name);
+    forget(client, key);
+    const timer = setTimeout(() => {
+      const named = departedNames(client).get(key)?.named;
+      forget(client, key);
+      // Never reported as removed, but named: something else may have taken the name, so the folder is read again.
+      if (named === true) {
+        void client.invalidateQueries({ queryKey: folderKey(share, path) });
+      }
+    }, DEPARTED_MS);
+    departedNames(client).set(key, { timer, named: false });
+  }
+  applyToCaches(client, share, path, change);
+}
+
+/** Applies a change the box reported, without the names an action here removed a moment ago. */
+export function receiveChange(
+  client: QueryClient,
+  share: string,
+  path: string,
+  change: EntryChange,
+): void {
+  for (const name of change.removed) {
+    forget(client, departedKey(share, path, name));
+  }
+  const changed = change.changed.filter(({ name }) => {
+    const gone = departedNames(client).get(departedKey(share, path, name));
+    if (gone !== undefined) {
+      gone.named = true;
+    }
+    return gone === undefined;
+  });
+  applyToCaches(client, share, path, { changed, removed: change.removed });
+}
+
 /**
  * Applies a change to every cached order and search of a folder, so switching the sort column shows it too. A search
  * takes in only the entries whose name matches it. A removed name past the loaded pages cannot be counted, so such a
  * cache is read again (a deletion within a search often removes names the folder's own list has not loaded yet).
  */
-export function changeFolder(
+function applyToCaches(
   client: QueryClient,
   share: string,
   path: string,
-  change: Omit<FolderChange, 'watch' | 'resync' | 'gone'>,
+  change: EntryChange,
 ): void {
   const full: FolderChange = { ...change, watch: '', resync: false, gone: false };
   // A first page still loading may have been read before this change (a folder created right after Files opened):
@@ -186,7 +262,7 @@ export function useFolder(
       void client.invalidateQueries({ queryKey: folderKey(share, path) });
       return;
     }
-    changeFolder(client, share, path, change);
+    receiveChange(client, share, path, change);
     if (change.removed.length > 0) {
       handlers.onRemoved(change.removed);
     }

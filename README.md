@@ -4,7 +4,7 @@ A free, self-hosted NAS and server operating system with a web desktop. Everythi
 
 ## Status
 
-Pithyx 1.0 is the first public release, and it is marked **beta**. We consider it stable, but it has not yet proven itself on real boxes in everyday use. That takes time, so until a stable release follows, treat it as beta: try it, report what breaks and keep backups of data you care about. The [changelog](CHANGELOG.md) lists the known limitations.
+Pithyx is marked **beta**. We consider it stable, but it has not yet proven itself on real boxes in everyday use. That takes time, so until a stable release follows, treat it as beta: try it, report what breaks and keep backups of data you care about. The [changelog](CHANGELOG.md) lists the known limitations.
 
 ## Contributing
 

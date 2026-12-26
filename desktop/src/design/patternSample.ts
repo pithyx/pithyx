@@ -152,8 +152,8 @@ export const sampleTexts = {
     appList: ['Files', 'Editor', 'Chat', 'Lists'],
     list: [
       {
-        id: 'claude',
-        name: 'Claude',
+        id: 'clara',
+        name: 'Clara',
         groups: ['Administrators'],
         twoFactor: true,
         lastSignIn: 'Today, 14:31',

@@ -1,7 +1,7 @@
 ---
 question: 'Kann ich Pithyx in einer virtuellen Maschine betreiben?'
 category: hardware
-tags: [vm, virtuelle maschine, qemu, kvm, proxmox, hypervisor, virtualisierung]
+tags: [vm, virtuelle maschine, qemu, kvm, hypervisor, virtualisierung]
 order: 60
 status: ready
 ---

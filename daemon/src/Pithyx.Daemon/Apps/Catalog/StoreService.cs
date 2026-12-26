@@ -782,6 +782,11 @@ public sealed partial class StoreService(
     /// <summary>Reads the verified copies of the box's channel at the start; a copy that cannot be read is left out.</summary>
     private async Task LoadCopiesAsync(CancellationToken cancellationToken)
     {
+        Dictionary<long, CatalogCopy> before;
+        lock (_lock)
+        {
+            before = _copies;
+        }
         var channel = (await SettingsAsync(cancellationToken)).Channel;
         var copies = new Dictionary<long, CatalogCopy>();
         foreach (var row in await RowsAsync(cancellationToken))
@@ -802,6 +807,14 @@ public sealed partial class StoreService(
         }
         lock (_lock)
         {
+            // A catalog fetched meanwhile is newer than what was read here.
+            foreach (var (key, copy) in _copies)
+            {
+                if (!ReferenceEquals(before.GetValueOrDefault(key), copy) && Path.GetFileName(copy.Folder) == ChannelName(channel))
+                {
+                    copies[key] = copy;
+                }
+            }
             _copies = copies;
         }
     }

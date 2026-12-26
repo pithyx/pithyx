@@ -1,3 +1,4 @@
+import { UiProvider } from '@pithyx/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
 import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
@@ -17,6 +18,7 @@ import { sampleApp, type ExtraAnswers, type SampleAppOptions } from './storageSa
  */
 export type ScriptStep = (
   | { press: string; inside?: string }
+  | { open: string }
   | { check: string }
   | { fill: string; value: string; inside?: string }
   | { select: string; value: string }
@@ -43,15 +45,23 @@ function scopes(inside?: string): ParentNode[] {
   return [...holders.reverse(), document];
 }
 
-// Buttons and tabs by the start of their text, icon buttons by their name; rows and options, which start with a date
-// or a time, anywhere in it.
+// Buttons and tabs by the start of their text, the shortest of them ("Server" before "Server-Backups"), icon buttons
+// by their name; rows and options, which start with a date or a time, anywhere in it.
 function byText(root: ParentNode, selector: string, wanted: string): HTMLElement | undefined {
-  return [...root.querySelectorAll<HTMLElement>(selector)].find((element) => {
+  const found = [...root.querySelectorAll<HTMLElement>(selector)].flatMap((element) => {
     const content = element.textContent.trim() || (element.getAttribute('aria-label') ?? '');
-    return element.matches('[role="row"], [role="option"]')
-      ? content.includes(wanted)
-      : content.startsWith(wanted);
+    const row = element.matches('[role="row"], [role="option"]');
+    return (row ? content.includes(wanted) : content.startsWith(wanted))
+      ? [{ element, row, length: content.length }]
+      : [];
   });
+  const first = found[0];
+  if (first === undefined || first.row) {
+    return first?.element;
+  }
+  return found
+    .filter((match) => !match.row)
+    .reduce((best, match) => (match.length < best.length ? match : best)).element;
 }
 
 // The control a visible label names, for React Aria fields (label for=) and native ones (label around the input), in
@@ -98,6 +108,18 @@ function mousePress(element: HTMLElement) {
 }
 
 function attempt(step: ScriptStep): boolean {
+  if ('open' in step) {
+    // A row opened with a double click, as a user opens a folder in a list.
+    const row = byText(document, '[role="row"]', text(step.open, step.params));
+    if (row === undefined) {
+      return false;
+    }
+    mousePress(row);
+    row.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, detail: 2 }),
+    );
+    return true;
+  }
   if ('press' in step) {
     const wanted = text(step.press, step.params);
     // A button, radio, tab, table row or menu item by its text, else a native radio button or checkbox by its label.
@@ -268,42 +290,45 @@ export function CoreAppScene({
 }) {
   const apps = useApps();
   const info = apps[appId];
+  // The desktop gives its apps the texts of @pithyx/ui in the user's language; the scene does the same.
   return (
-    <Scripted steps={script}>
-      <DesktopShell
-        taskbarPosition={context.taskbar}
-        taskbar={
-          <Taskbar
-            position={context.taskbar}
-            apps={[{ ...info, state: 'focused' }]}
-            startOpen={false}
-            jobs={0}
-            unread={0}
-            notificationsOpen={false}
-            switcherOpen={false}
-            now={now}
-            locale={context.locale}
-          />
-        }
-      >
-        <Window
-          app={info}
-          title={title ?? info.name}
-          focused
-          maximized
-          compactActive
-          layer={1}
-          geometry={{ x: 0, y: 0, width: 100, height: 100 }}
+    <UiProvider locale={context.locale}>
+      <Scripted steps={script}>
+        <DesktopShell
+          taskbarPosition={context.taskbar}
+          taskbar={
+            <Taskbar
+              position={context.taskbar}
+              apps={[{ ...info, state: 'focused' }]}
+              startOpen={false}
+              jobs={0}
+              unread={0}
+              notificationsOpen={false}
+              switcherOpen={false}
+              now={now}
+              locale={context.locale}
+            />
+          }
         >
-          <SampleAppHost
-            Component={Component}
-            launch={launch}
-            answers={answers}
-            options={options}
-            {...(seed === undefined ? {} : { seed })}
-          />
-        </Window>
-      </DesktopShell>
-    </Scripted>
+          <Window
+            app={info}
+            title={title ?? info.name}
+            focused
+            maximized
+            compactActive
+            layer={1}
+            geometry={{ x: 0, y: 0, width: 100, height: 100 }}
+          >
+            <SampleAppHost
+              Component={Component}
+              launch={launch}
+              answers={answers}
+              options={options}
+              {...(seed === undefined ? {} : { seed })}
+            />
+          </Window>
+        </DesktopShell>
+      </Scripted>
+    </UiProvider>
   );
 }

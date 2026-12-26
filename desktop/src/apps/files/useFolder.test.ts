@@ -1,8 +1,8 @@
 import type { FileEntry, FolderPage } from '@pithyx/sdk';
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FolderPages } from './pages';
-import { changeFolder, folderKey } from './useFolder';
+import { changeFolder, folderKey, receiveChange } from './useFolder';
 
 const created: FileEntry = {
   name: 'New folder',
@@ -45,5 +45,50 @@ describe('changeFolder', () => {
       .poll(() => observer.getCurrentResult().data?.pages[0]?.entries.map((entry) => entry.name))
       .toEqual(['New folder']);
     stop();
+  });
+});
+
+describe('receiveChange', () => {
+  const box: FileEntry = { ...created, name: 'box' };
+  const key = [...folderKey('1', ''), 'name', 'asc', ''];
+  let client: QueryClient;
+  const names = () =>
+    client.getQueryData<FolderPages>(key)?.pages[0]?.entries.map((entry) => entry.name);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    client = new QueryClient();
+    client.setQueryData(key, { pages: [page([created])], pageParams: [null] });
+    changeFolder(client, '1', '', { changed: [box], removed: ['New folder'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps a renamed entry away when a change from before the rename arrives late', () => {
+    receiveChange(client, '1', '', { changed: [created], removed: [] });
+    expect(names()).toEqual(['box']);
+    receiveChange(client, '1', '', { changed: [box], removed: ['New folder'] });
+    expect(names()).toEqual(['box']);
+  });
+
+  it('shows a new entry under the old name once the removal was reported', () => {
+    receiveChange(client, '1', '', { changed: [box], removed: ['New folder'] });
+    receiveChange(client, '1', '', { changed: [created], removed: [] });
+    expect(names()).toEqual(['box', 'New folder']);
+  });
+
+  it('reads the folder again when the name stays taken', () => {
+    receiveChange(client, '1', '', { changed: [created], removed: [] });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    vi.advanceTimersByTime(2_000);
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('shows the old name again when the rename failed', () => {
+    changeFolder(client, '1', '', { changed: [created], removed: ['box'] });
+    receiveChange(client, '1', '', { changed: [created], removed: [] });
+    expect(names()).toEqual(['New folder']);
   });
 });

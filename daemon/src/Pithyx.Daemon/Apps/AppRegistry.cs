@@ -130,6 +130,18 @@ public sealed class AppRegistry(SqliteConnectionFactory connections, PermissionS
     public bool IsAvailable(string appId) =>
         Pool is { } pool && AppStorage.RootOf(pools.Current, options, pool, appId) is not null;
 
+    /// <summary>Whether the app pool is ready but has no dataset of the app, or one without the installed version.</summary>
+    public bool FilesMissing(string appId)
+    {
+        if (Find(appId) is not { } app || Pool is not { } pool || AppStorage.Unavailable(pools.Current, options, pool) is not null)
+        {
+            return false;
+        }
+        return AppStorage.RootOf(pools.Current, options, pool, appId) is { } root
+            ? !Directory.Exists(Path.Combine(root, AppStorage.VersionsFolder, app.Version))
+            : !AppStorage.Exists(pools.Current, options, pool, appId);
+    }
+
     /// <summary>The folder of an app's installed frontend, or null while the app is unknown, disabled or unreachable.</summary>
     public string? FrontendOf(string appId)
     {
@@ -166,7 +178,7 @@ public sealed class AppRegistry(SqliteConnectionFactory connections, PermissionS
     public AppDetails Details(InstalledApp app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        return new(app.Id, app.Version, app.Source, app.Enabled, app.Manifest, app.Permissions, app.Uid, app.Sha256, app.InstalledAt, app.UpdatedAt, IsBusy(app.Id), IsAvailable(app.Id), app.LogLevel, app.Storage, app.CatalogId, app.UpdatePolicy, app.Previous?.Version, ElevatedOf(app), DevicesOf(app.Manifest, deviceFs));
+        return new(app.Id, app.Version, app.Source, app.Enabled, app.Manifest, app.Permissions, app.Uid, app.Sha256, app.InstalledAt, app.UpdatedAt, IsBusy(app.Id), IsAvailable(app.Id), FilesMissing(app.Id), app.LogLevel, app.Storage, app.CatalogId, app.UpdatePolicy, app.Previous?.Version, ElevatedOf(app), DevicesOf(app.Manifest, deviceFs));
     }
 
     /// <summary>Every device of the manifest's elevated rights with whether it is optional and plugged in now (D387).</summary>

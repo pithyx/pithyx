@@ -18,6 +18,40 @@ export function contentUrl(share: string, folder: string, name: string): string 
   return `/api/files/${share}/content?${new URLSearchParams({ path, inline: 'true' }).toString()}`;
 }
 
+/** The first megabyte of a text file; invalid UTF-8 shows as replacement characters instead of failing. */
+export async function fetchText(url: string, signal?: AbortSignal): Promise<TextContent> {
+  const response = await fetch(url, {
+    headers: { Range: `bytes=0-${String(MAX_TEXT_BYTES - 1)}` },
+    credentials: 'same-origin',
+    ...(signal === undefined ? {} : { signal }),
+  }).catch((error: unknown) => {
+    signal?.throwIfAborted();
+    throw toPithyxError(unreachableError(error));
+  });
+  // A range of an empty file is never satisfiable.
+  if (response.status === 416) {
+    return { text: '', truncated: false };
+  }
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as {
+      code?: string;
+      params?: Record<string, unknown>;
+      requestId?: string;
+    } | null;
+    throw new PithyxError({
+      code: problem?.code ?? 'fs.entry.not_found',
+      params: problem?.params ?? {},
+      ...(problem?.requestId === undefined ? {} : { requestId: problem.requestId }),
+    });
+  }
+  const total = Number(response.headers.get('Content-Range')?.split('/')[1] ?? Number.NaN);
+  const bytes = await response.arrayBuffer();
+  return {
+    text: new TextDecoder('utf-8', { fatal: false }).decode(bytes),
+    truncated: Number.isFinite(total) && total > bytes.byteLength,
+  };
+}
+
 function isTextRequest(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -35,33 +69,9 @@ export function viewerHost(): { extensions: HostExtensions; close: () => void } 
     extensions: {
       'internal.viewer.text': {
         validate: isTextRequest,
-        handle: async (params) => {
+        handle: (params) => {
           const { share, folder, name } = params as { share: string; folder: string; name: string };
-          const response = await fetch(contentUrl(share, folder, name), {
-            headers: { Range: `bytes=0-${String(MAX_TEXT_BYTES - 1)}` },
-            credentials: 'same-origin',
-          }).catch((error: unknown) => {
-            throw toPithyxError(unreachableError(error));
-          });
-          if (!response.ok) {
-            const problem = (await response.json().catch(() => null)) as {
-              code?: string;
-              params?: Record<string, unknown>;
-              requestId?: string;
-            } | null;
-            throw new PithyxError({
-              code: problem?.code ?? 'fs.entry.not_found',
-              params: problem?.params ?? {},
-              ...(problem?.requestId === undefined ? {} : { requestId: problem.requestId }),
-            });
-          }
-          const total = Number(response.headers.get('Content-Range')?.split('/')[1] ?? Number.NaN);
-          const bytes = await response.arrayBuffer();
-          return {
-            // Invalid UTF-8 shows as replacement characters instead of failing.
-            text: new TextDecoder('utf-8', { fatal: false }).decode(bytes),
-            truncated: Number.isFinite(total) && total > bytes.byteLength,
-          } satisfies TextContent;
+          return fetchText(contentUrl(share, folder, name));
         },
       },
     },

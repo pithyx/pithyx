@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Pithyx.Daemon.Database;
+using Pithyx.Daemon.Tests.Apps;
 using Pithyx.Daemon.Tests.Auth;
 using Pithyx.Daemon.Tests.Support;
 
@@ -56,6 +59,37 @@ public sealed class GrantApiTests : IDisposable
             .Where(share => share.GetProperty("id").GetInt64() == shareId)
             .Select(share => share.GetProperty("access").GetString())
             .SingleOrDefault();
+
+    [Fact]
+    public async Task AppsOfTheOfficialCatalogAreGivenLikeAnyOtherAndCoreAppsAreNot()
+    {
+        await _admin.SetupAdminAsync();
+        await using (var connection = await _factory.Services.GetRequiredService<SqliteConnectionFactory>().OpenAsync(Token))
+        {
+            await connection.ExecuteInsertAppAsync("org.pithyx.editor");
+        }
+        var rita = await UserAsync("rita", "right:desktopLogin");
+        var writers = await GroupAsync("Writers", rita);
+
+        using (var toGroup = await _admin.PutAsJsonAsync("/api/apps/org.pithyx.editor/grants", new { grants = new[] { new { subjectKind = "group", subjectId = writers, level = "allow" } } }, Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, toGroup.StatusCode);
+        }
+        // What the group returns can be saved again.
+        var entries = (await _admin.GetFromJsonAsync<JsonElement>($"/api/groups/{writers}/grants", Token)).GetProperty("grants");
+        Assert.Equal("app:org.pithyx.editor", entries[0].GetProperty("resource").GetString());
+        using (var saved = await _admin.PutAsJsonAsync($"/api/groups/{writers}/grants", new { grants = entries }, Token))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+        var effective = (await _admin.GetFromJsonAsync<JsonElement>($"/api/users/{rita}/grants", Token)).GetProperty("effective");
+        Assert.Equal("org.pithyx.editor", Assert.Single(effective.GetProperty("apps").EnumerateArray()).GetString());
+
+        using var core = await _admin.GetAsync("/api/apps/org.pithyx.files/grants", Token);
+        Assert.Equal("app.app.not_found", await core.ErrorCodeAsync());
+        using var administration = await _admin.PutAsJsonAsync($"/api/groups/{writers}/grants", Grants("app:org.pithyx.settings"), Token);
+        Assert.Equal("permissions.grant.invalid", await administration.ErrorCodeAsync());
+    }
 
     [Fact]
     public async Task AGroupsGrantReachesItsMembersAndLeavesWithTheMembershipAtTheNextRequest()

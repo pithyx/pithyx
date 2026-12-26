@@ -171,6 +171,8 @@ public sealed class StoreApiTests : IDisposable
 
     private async Task<long> AddCatalogAsync()
     {
+        // The project's catalogs are on the internet, and a check would wait for them.
+        await _factory.ScalarAsync<long>("UPDATE catalogs SET enabled = 0 WHERE kind <> 'custom' RETURNING id");
         using var added = await _admin.PostAsJsonAsync("/api/store/catalogs", new { url = _catalog.Url }, Token);
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         var key = (await added.JsonAsync()).GetProperty("key").GetInt64();

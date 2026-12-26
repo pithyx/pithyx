@@ -11,7 +11,7 @@ Du kannst den Daemon auf jeder Linux-Maschine ohne ZFS oder root bauen und start
 
 ## Bauen
 
-Voraussetzungen: .NET SDK 10.0.401 oder neuer (`global.json`), Node.js 24, pnpm (aktiviere es mit `corepack enable`) und git.
+Voraussetzungen: .NET SDK 10.0.405 oder neuer (`global.json`), Node.js 24, pnpm (aktiviere es mit `corepack enable`) und git.
 
 ```sh
 pnpm install            # also installs the git hooks (lefthook)

@@ -1,6 +1,7 @@
 import type { components } from '@pithyx/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queries';
+import { BackupApp } from '../apps/backup/BackupApp';
 import { FilesApp } from '../apps/files/FilesApp';
 import { LogsApp } from '../apps/logs/LogsApp';
 import { MonitorApp } from '../apps/monitor/MonitorApp';
@@ -21,6 +22,12 @@ import {
   sampleTrashed,
   storeAnswers,
 } from './appSamples';
+import {
+  backupAnswers,
+  backupEmptyAnswers,
+  backupNoJobsAnswers,
+  seedRunningBackup,
+} from './backupSample';
 import { CoreAppScene, type ScriptStep } from './CoreAppScene';
 import { sampleNetwork, type ExtraAnswers } from './storageSample';
 import type { ScreenDefinition } from './screens';
@@ -339,6 +346,406 @@ export const appScreens: ScreenDefinition[] = [
         Component={SettingsApp}
         launch={{ page: 'homes' }}
         answers={homesAnswers}
+      />
+    ),
+  },
+  {
+    id: 'backup-overview',
+    group: 'apps',
+    title: 'Backup: overview',
+    description:
+      'The first page: protected data, the runs of 30 days, the next run and the space on the targets; the month in a calendar with the day of the latest failure picked, the run going on now, what needs attention and the data backed up per day.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        seed={seedRunningBackup}
+      />
+    ),
+  },
+  {
+    id: 'backup-jobs',
+    group: 'apps',
+    title: 'Backup: box backups',
+    description:
+      'Three backups from this box as a table with route, schedule, last and next run, size and the last 14 days: one backing up now, one fine and selected with its details and recent runs, one overdue after a failed run.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        seed={seedRunningBackup}
+        script={[{ press: 'backup:nav.jobs' }, { press: 'Documents' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-job-versions',
+    group: 'apps',
+    title: 'Backup: versions of a backup',
+    description:
+      'The page of one backup on its Versions tab: the size and added data per version as a chart, the versions with the reasons the retention kept them, one protected by hand, and the newest selected with what changed against the one before.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        seed={seedRunningBackup}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'Documents' },
+          { press: 'backup:jobs.open' },
+          { press: 'backup:detail.tab.versions' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-restore',
+    group: 'apps',
+    title: 'Backup: restore',
+    description:
+      'The restore page opened from a version of Documents: the backup and version, the versions on a timeline, a folder of the version with what changed against the one before, and a PDF selected with its preview and its versions on the box and in the backup.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        seed={seedRunningBackup}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'Documents' },
+          { press: 'backup:jobs.open' },
+          { press: 'backup:detail.tab.versions' },
+          { press: 'backup:versions.browse' },
+          { open: 'Documents' },
+          { open: 'Taxes' },
+          { open: '2025' },
+          { press: 'tax-return-2025.pdf' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-activity',
+    group: 'apps',
+    title: 'Backup: activity',
+    description:
+      'The run going on now with its progress, speed and Cancel, the history of every run with filters and CSV export, and a run with warnings selected: the files it could not back up and why.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        seed={seedRunningBackup}
+        script={[{ press: 'backup:nav.activity' }, { press: 'backup:runs.states.warning' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-empty',
+    group: 'apps',
+    title: 'Backup: first start',
+    description:
+      'The box backups of a box without a target: the empty list says a backup needs a target first and offers to add one.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupEmptyAnswers}
+        script={[{ press: 'backup:nav.jobs' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-jobs-empty',
+    group: 'apps',
+    title: 'Backup: no backup yet',
+    description:
+      'The box backups of a box with targets but no backup: the empty list offers to add the first one.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupNoJobsAnswers}
+        script={[{ press: 'backup:nav.jobs' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-targets-empty',
+    group: 'apps',
+    title: 'Backup: no target yet',
+    description:
+      'The targets page without a target: the empty list offers to add the first server.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupEmptyAnswers}
+        script={[{ press: 'backup:nav.targets' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-where',
+    group: 'apps',
+    title: 'Backup guide: where to',
+    description:
+      'The first question of a new backup: a target the box has, or a network folder, rented storage, a second box or an own server with its address, user and password.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { check: 'backup:guide.place.share.title' },
+          { show: 'backup:guide.where.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-what',
+    group: 'apps',
+    title: 'Backup guide: what',
+    description:
+      'The second question: the shared folders and home folders with their sizes, two ticked.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { show: 'backup:guide.what.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-apps',
+    group: 'apps',
+    title: 'Backup guide: which apps',
+    description:
+      'The third question, with an app installed: the apps with the size of their data, one ticked.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
+          { show: 'backup:guide.apps.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-guide-when',
+    group: 'apps',
+    title: 'Backup guide: when',
+    description:
+      'The last question: a preset or another time, the name, a summary and the note about the key.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
+          { press: 'backup:form.next' },
+          { show: 'backup:guide.when.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-job-new',
+    group: 'apps',
+    title: 'Backup: new box backup, more settings',
+    description:
+      'The full dialog of a new box backup, opened from the guide: target and repository, folders, schedule, versions to keep, the integrity check and limits.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { check: 'Editor' },
+          { press: 'backup:form.next' },
+          { press: 'backup:jobForm.advanced' },
+          { show: 'backup:jobForm.addTitle' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-targets',
+    group: 'apps',
+    title: 'Backup: targets',
+    description:
+      'Two SFTP targets, each with its own key and the host key the administrator confirmed, and a network folder.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[{ press: 'backup:nav.targets' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-target-share',
+    group: 'apps',
+    title: 'Backup: add a network folder',
+    description:
+      'A new target over SMB: the address of the shared folder in one line, the user and the password the box keeps.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.targets' },
+          { press: 'backup:targets.add' },
+          { check: 'backup:share.kindSmb' },
+          { show: 'backup:add.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-pulls',
+    group: 'apps',
+    title: 'Backup: server backups',
+    description:
+      'A Linux server backed up onto this box: its route from the server into a shared folder, the folders it pulls, its dataset and options, and its recent runs.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[{ press: 'backup:nav.pulls' }, { press: 'web01' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-servers',
+    group: 'apps',
+    title: 'Backup: servers',
+    description:
+      'A server whose folders the box pulls, connected, with the folder its key may read below and its last test.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[{ press: 'backup:nav.servers' }]}
+      />
+    ),
+  },
+  {
+    id: 'backup-pull-new',
+    group: 'apps',
+    title: 'Backup: new server backup',
+    description:
+      'The dialog of a new server backup: the server, the shared folder and folder it lands in, the folders on the server, deletions, owners, schedule and versions to keep.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.pulls' },
+          { press: 'backup:pulls.add' },
+          { show: 'backup:pullForm.addTitle' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-mirror-new',
+    group: 'apps',
+    title: 'Backup: new mirror',
+    description:
+      'The dialog of a new box backup with Mirror chosen: the warning that a mirror keeps no versions, the target and its folder, the folders to copy, deletions and the schedule, without key, retention and check.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[
+          { press: 'backup:nav.jobs' },
+          { press: 'backup:jobs.add' },
+          { press: 'backup:form.next' },
+          { check: 'Photos' },
+          { check: 'Documents' },
+          { press: 'backup:form.next' },
+          { press: 'backup:jobForm.advanced' },
+          { press: 'backup:jobForm.kindMirror' },
+          { show: 'backup:jobForm.addTitle' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'backup-chooser',
+    group: 'apps',
+    title: 'Backup: what to back up',
+    description:
+      'Add backup on the overview asks which way: folders of this box to a target, or a Linux server onto this box.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="backup"
+        Component={BackupApp}
+        answers={backupAnswers}
+        script={[{ press: 'backup:overview.add' }, { show: 'backup:chooser.title' }]}
       />
     ),
   },
