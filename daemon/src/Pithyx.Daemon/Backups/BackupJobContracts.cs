@@ -171,7 +171,7 @@ public sealed record BackupUnreadable(string Path, string Reason);
 /// <param name="Id">Stable id.</param>
 /// <param name="JobId">The job it belongs to.</param>
 /// <param name="Kind">A backup, an integrity check, a restore test or a repair.</param>
-/// <param name="Trigger">The schedule or an administrator.</param>
+/// <param name="Trigger">The schedule, also for a missed run and another try, or an administrator.</param>
 /// <param name="BoardJobId">Its job on the job board, for progress and cancel while it runs.</param>
 /// <param name="State">How it ended, or that it runs.</param>
 /// <param name="StartedAt">UTC.</param>
@@ -223,7 +223,7 @@ public sealed record BackupRunList(IReadOnlyList<BackupRun> Runs);
 /// <param name="Repository">The repository's folder below the target's path, or a mirror's folder there; empty for a server backup.</param>
 /// <param name="Settings">What it backs up and when.</param>
 /// <param name="CreatedAt">UTC.</param>
-/// <param name="NextRunAt">When the schedule runs it next; null when it is disabled.</param>
+/// <param name="NextRunAt">When it runs next: at its scheduled time, or before that when a failed run is tried again; null when it is disabled.</param>
 /// <param name="NextCheckAt">When it is checked next; null without a check schedule or when it is disabled.</param>
 /// <param name="LastRun">Its newest backup run or repair, finished or running.</param>
 /// <param name="LastCheck">Its newest check.</param>

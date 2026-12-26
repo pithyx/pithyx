@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Pithyx.Daemon.Apps;
 using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Backups;
@@ -33,6 +34,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private readonly DaemonFactory _factory = new();
     private readonly ScriptedCommandRunner _commands = new();
     private readonly string _root = Directory.CreateTempSubdirectory("pithyx-backup-").FullName;
+    // The only host of these tests: the factory's own one would run a second scheduler on the same database.
     private WebApplicationFactory<Program> _daemon = null!;
     private HttpClient _admin = null!;
     private long _targetId;
@@ -97,7 +99,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
             _targetId = (await target.JsonAsync()).GetProperty("id").GetInt64();
         }
         // The simulation's pool pithyxtestm is mounted, so a share on it is available.
-        _shareId = await _factory.ScalarAsync<long>(
+        _shareId = await _daemon.ScalarAsync<long>(
             "INSERT INTO shares (name, path, dataset, created_at, updated_at) VALUES ('Media', @path, 'pithyxtestm', 'x', 'x') RETURNING id", new { path = SharePath });
     }
 
@@ -177,7 +179,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.True(opened.StatusCode == HttpStatusCode.Created, await opened.Content.ReadAsStringAsync(Token));
         var id = (await opened.JsonAsync()).GetProperty("job").GetProperty("id").GetInt64();
 
-        Assert.Equal(2, await _factory.ScalarAsync<long>("SELECT count(*) FROM backup_versions"));
+        Assert.Equal(2, await _daemon.ScalarAsync<long>("SELECT count(*) FROM backup_versions"));
         using var run = await _admin.PostAsync($"/api/backups/jobs/{id}/run", new { });
         Assert.Equal(HttpStatusCode.BadRequest, run.StatusCode);
         using var again = await _admin.GetAsync(new Uri($"/api/backups/targets/{_targetId}/repositories", UriKind.Relative), Token);
@@ -202,7 +204,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(ErrorCodes.BackupRepositoryExists, await response.ErrorCodeAsync());
-        Assert.Equal(0, await _factory.ScalarAsync<long>("SELECT count(*) FROM backup_jobs"));
+        Assert.Equal(0, await _daemon.ScalarAsync<long>("SELECT count(*) FROM backup_jobs"));
     }
 
     [Fact]
@@ -264,7 +266,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         _check = new CommandResult(1, "", "Fatal: repository contains errors\n", TimeSpan.Zero);
         await CheckAsync(media, JobState.Failed);
         // A day without runs keeps the sizes of the days before.
-        await _factory.ScalarAsync<long>("UPDATE backup_runs SET started_at = '2026-01-10T12:00:00.000Z' WHERE id = @id RETURNING id", new { id = first.GetProperty("id").GetInt64() });
+        await _daemon.ScalarAsync<long>("UPDATE backup_runs SET started_at = '2026-01-10T12:00:00.000Z' WHERE id = @id RETURNING id", new { id = first.GetProperty("id").GetInt64() });
 
         var summary = JsonDocument.Parse(await _admin.GetStringAsync("/api/backups/days?from=2026-01-09&to=2026-01-11", Token)).RootElement;
         var days = summary.GetProperty("days").EnumerateArray().ToList();
@@ -391,7 +393,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     [Fact]
     public async Task AFolderOutsideAPoolCannotBeBackedUp()
     {
-        var plain = await _factory.ScalarAsync<long>(
+        var plain = await _daemon.ScalarAsync<long>(
             "INSERT INTO shares (name, path, created_at, updated_at) VALUES ('Plain', @path, 'x', 'x') RETURNING id", new { path = _root });
         var id = await CreateJobAsync("Plain", sources: new[] { new { shareId = plain, path = "" } });
 
@@ -477,6 +479,57 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ABackupWhoseTargetIsAwayIsTriedAgainAndToldOnce()
+    {
+        var id = await CreateJobAsync("Media", schedule: "0 3 * * *");
+        var scheduler = _daemon.Services.GetRequiredService<BackupScheduler>();
+        _backup = new CommandResult(1, "", "Fatal: unable to save snapshot: connection lost\n", TimeSpan.Zero);
+        await scheduler.TickAsync(Token);
+        _factory.Time.Advance((await JobAsync(id)).GetProperty("nextRunAt").GetDateTimeOffset() - _factory.Time.GetUtcNow());
+        await scheduler.TickAsync(Token);
+        await EndedAsync(1, JobState.Failed);
+        var next = (await JobAsync(id)).GetProperty("nextRunAt").GetDateTimeOffset();
+        Assert.Equal(TimeSpan.FromMinutes(15), next - _factory.Time.GetUtcNow());
+
+        _factory.Time.Advance(TimeSpan.FromMinutes(15));
+        await scheduler.TickAsync(Token);
+        await EndedAsync(2, JobState.Failed);
+        Assert.Equal(1, await NotificationsAsync(BackupJobService.RunFailedCode));
+
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        _factory.Time.Advance(TimeSpan.FromMinutes(30));
+        await scheduler.TickAsync(Token);
+        await EndedAsync(3, JobState.Succeeded);
+        var regular = (await JobAsync(id)).GetProperty("nextRunAt").GetDateTimeOffset() - _factory.Time.GetUtcNow();
+        Assert.InRange(regular, TimeSpan.FromHours(20), TimeSpan.FromHours(24));
+
+        async Task EndedAsync(int runs, JobState state)
+        {
+            await JobTestSupport.WaitUntilAsync(async () => (await RunsAsync(id)).Count == runs, $"run {runs}");
+            var board = (await RunsAsync(id))[0].GetProperty("boardJobId").GetInt64();
+            await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync(board, state);
+        }
+    }
+
+    [Fact]
+    public async Task WhatTheBoxMissedWhileItWasOffRunsSoonAfterTheStart()
+    {
+        var missed = await CreateJobAsync("Media", schedule: "0 0 1 1 *", checkSchedule: "0 0 1 1 *");
+        var fresh = await CreateJobAsync("Other", schedule: "0 0 1 1 *");
+        await _daemon.ScalarAsync<long>("UPDATE backup_jobs SET updated_at = '2020-06-01T00:00:00.0000000Z' WHERE id = @missed RETURNING id", new { missed });
+        using var started = new BackupScheduler(_daemon.Services.GetRequiredService<BackupJobService>(), _factory.Time, NullLogger<BackupScheduler>.Instance);
+
+        Assert.Equal(_factory.Time.GetUtcNow() + BackupRetries.StartDelay, await started.TickAsync(Token));
+        Assert.Empty(await RunsAsync(missed));
+        _factory.Time.Advance(BackupRetries.StartDelay);
+        // The check meets the backup and waits for it.
+        Assert.Equal(_factory.Time.GetUtcNow() + BackupScheduler.BusyRetry, await started.TickAsync(Token));
+
+        await JobTestSupport.WaitUntilAsync(async () => (await JobAsync(missed)).GetProperty("lastRun").ValueKind != JsonValueKind.Null, "the missed run");
+        Assert.Empty(await RunsAsync(fresh));
+    }
+
+    [Fact]
     public async Task AJobWithoutASuccessfulRunIsOverdueOnceUntilItSucceeds()
     {
         var id = await CreateJobAsync("Media", schedule: "0 3 * * *");
@@ -505,7 +558,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     public async Task ARunLeftRunningByARestartBecomesInterrupted()
     {
         var id = await CreateJobAsync("Media");
-        await _factory.ScalarAsync<long>(
+        await _daemon.ScalarAsync<long>(
             "INSERT INTO backup_runs (job_id, kind, trigger, state, started_at) VALUES (@id, 'backup', 'schedule', 'running', '2026-11-01T00:00:00.000Z') RETURNING id", new { id });
 
         await _daemon.Services.GetRequiredService<BackupJobService>().RecoverAsync(Token);
@@ -631,7 +684,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal(ErrorCodes.BackupRepositoryWrongKey, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
         Assert.Equal(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
 
-        await _factory.ScalarAsync<long>("UPDATE backup_jobs SET repository_files = '{}' WHERE id = @id RETURNING id", new { id });
+        await _daemon.ScalarAsync<long>("UPDATE backup_jobs SET repository_files = '{}' WHERE id = @id RETURNING id", new { id });
 
         Assert.Equal(ErrorCodes.BackupRepositoryDamaged, (await RunAsync(id, JobState.Failed)).GetProperty("errorCode").GetString());
         Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
@@ -668,8 +721,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     {
         var id = await CreateTestedJobAsync();
         await ShareGroups.AllocateAsync(_daemon.Services.GetRequiredService<SqliteConnectionFactory>(), _factory.Time, Token);
-        var read = await _factory.ScalarAsync<long>("SELECT read_gid FROM shares WHERE id = @id", new { id = _shareId });
-        var write = await _factory.ScalarAsync<long>("SELECT write_gid FROM shares WHERE id = @id", new { id = _shareId });
+        var read = await _daemon.ScalarAsync<long>("SELECT read_gid FROM shares WHERE id = @id", new { id = _shareId });
+        var write = await _daemon.ScalarAsync<long>("SELECT write_gid FROM shares WHERE id = @id", new { id = _shareId });
         _acl = adopted ? "user::rwx\ngroup:39990:r-x\ngroup:39991:rwx\n" : $"user::rwx\ngroup:{read}:r-x\t#effective:r--\ngroup:{write}:rwx\n";
         using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
         {
@@ -695,7 +748,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(AppRoot, "volumes", "db"));
         File.WriteAllText(Path.Combine(AppRoot, "volumes", "db", "notes.db"), "now");
         File.WriteAllText(Path.Combine(AppRoot, "volumes", "later.txt"), "later");
-        await _factory.ScalarAsync<long>("INSERT INTO app_storage (app_id, user_id, key, value, updated_at) SELECT @AppId, id, 'theme', '\"dark\"', 'x' FROM users RETURNING 1", new { AppId });
+        await _daemon.ScalarAsync<long>("INSERT INTO app_storage (app_id, user_id, key, value, updated_at) SELECT @AppId, id, 'theme', '\"dark\"', 'x' FROM users RETURNING 1", new { AppId });
 
         using var created = await _admin.PostAsync("/api/backups/jobs", Request("Apps", sources: Array.Empty<object>(), apps: [AppId]));
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Token));
@@ -759,7 +812,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
 
         Assert.Equal("then", File.ReadAllText(Path.Combine(AppRoot, "volumes", "db", "notes.db")));
         Assert.False(File.Exists(Path.Combine(AppRoot, "volumes", "later.txt")));
-        Assert.Equal("\"light\"", await _factory.ScalarAsync<string>("SELECT value FROM app_storage WHERE app_id = @AppId", new { AppId }));
+        Assert.Equal("\"light\"", await _daemon.ScalarAsync<string>("SELECT value FROM app_storage WHERE app_id = @AppId", new { AppId }));
         Assert.DoesNotContain(Directory.EnumerateDirectories(AppRoot), folder => Path.GetFileName(folder).StartsWith(".pithyx-restore-", StringComparison.Ordinal));
     }
 
@@ -768,7 +821,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     {
         var (id, version) = await CreateAppJobAsync(new Dictionary<string, string> { ["volumes/db/notes.db"] = "then" });
         const string Backend = """{"compose":"backend/compose.yaml","endpoints":{"api":{"service":"web","port":8080}},"lifecycle":"always"}""";
-        await _factory.ScalarAsync<long>("UPDATE apps SET manifest = json_set(manifest, '$.backend', json(@Backend)) WHERE id = @AppId RETURNING 1", new { Backend, AppId });
+        await _daemon.ScalarAsync<long>("UPDATE apps SET manifest = json_set(manifest, '$.backend', json(@Backend)) WHERE id = @AppId RETURNING 1", new { Backend, AppId });
         await _daemon.Services.GetRequiredService<AppRegistry>().ReloadAsync(Token);
 
         var job = await RestoreAppAsync(id, version, JobState.Failed);
@@ -1300,10 +1353,10 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         [.. JsonDocument.Parse(await _admin.GetStringAsync($"/api/backups/jobs/{id}/runs", Token)).RootElement.GetProperty("runs").EnumerateArray()];
 
     private async Task<long> NotificationsAsync(string? code = null) =>
-        await _factory.ScalarAsync<long>("SELECT count(*) FROM notifications WHERE code LIKE 'backup.%' AND (@code IS NULL OR code = @code)", new { code });
+        await _daemon.ScalarAsync<long>("SELECT count(*) FROM notifications WHERE code LIKE 'backup.%' AND (@code IS NULL OR code = @code)", new { code });
 
     private async Task<List<(string Action, string Target)>> AuditAsync() =>
-        [.. await _factory.QueryAsync<(string, string)>("SELECT action, target FROM audit_log ORDER BY id")];
+        [.. await _daemon.QueryAsync<(string, string)>("SELECT action, target FROM audit_log ORDER BY id")];
 
     private static async Task<string?> FieldAsync(HttpResponseMessage response)
     {

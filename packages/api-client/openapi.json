@@ -14878,7 +14878,7 @@
               "null",
               "string"
             ],
-            "description": "When the schedule runs it next; null when it is disabled.",
+            "description": "When it runs next: at its scheduled time, or before that when a failed run is tried again; null when it is disabled.",
             "format": "date-time"
           },
           "nextCheckAt": {
@@ -15644,7 +15644,7 @@
             "$ref": "#/components/schemas/BackupRunKind"
           },
           "trigger": {
-            "description": "The schedule or an administrator.",
+            "description": "The schedule, also for a missed run and another try, or an administrator.",
             "$ref": "#/components/schemas/BackupRunTrigger"
           },
           "boardJobId": {
