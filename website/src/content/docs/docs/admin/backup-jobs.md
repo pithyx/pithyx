@@ -62,7 +62,7 @@ The box stores the versions after every run and after every change of a version,
 
 ![The guide of a new box backup, first question: a target the box has, a network folder, rented storage, a second Pithyx box or your own server, with the address, user and password](../../../../assets/screenshots/backup-guide.webp)
 
-1. **Where to?** Pick a target the box has, or a new place: a [network folder](/docs/admin/backup-targets/#a-network-folder-smb) of another NAS or PC, rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. A network folder is ready then. For a server the box shows its fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). It does not store the password.
+1. **Where to?** Pick a target the box has, or a new place: a [network folder](/docs/admin/backup-targets/#a-network-folder-smb) of another NAS or PC, rented storage, a second Pithyx box or your own server. For a new place, enter its address, the user and the password there and choose **Connect**. A network folder is ready then. For a server the box shows its fingerprint; confirm it with **This is my server**. The box then signs in once, sets up its own access and tests it ([Targets](/docs/admin/backup-targets/)). The box keeps the password of a network folder, because it needs it for every run; the password of a server it does not store.
 2. **What?** Tick shared folders and home folders. Each shows what its files take.
 3. **Apps?** Tick the [apps](#apps) whose data comes along. The box asks this only when apps are installed.
 4. **When?** Every night, every week, every hour, or **Another time**: at a time of the day, week or month, or a cron expression with five fields (minute, hour, day of the month, month, day of the week), in the box's time zone. Change the name if you like, check the summary and choose **Create and start the backup**.
@@ -108,7 +108,15 @@ To restore from a repository that already exists, for example after a reinstall,
 
 A run takes a ZFS snapshot of every dataset the folders are on and lets restic read the snapshot in place of the live folder. The repository stores the folders and apps under their paths on the box, with owners, permissions, ACLs and modification times. Datasets below the folders, such as the folder of a [server backup](/docs/admin/backup-servers/) in a shared folder, are saved with them; if one of them should be mounted and is not, for example because it is locked, the run fails instead of saving an empty folder ([`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable)). The snapshots exist only while the run lasts and are dropped when it ends. Each run backs up into the backup's repository as a new version; restic saves only what changed since the last one.
 
-Runs and checks are tasks of the box: they show their progress in the backup's details, in [Activity](/docs/admin/backup-activity/) and in the box's task list, run one at a time per backup and can be cancelled with **Cancel**. **Back up now** and **Check now** start one at once. A time the box missed while it was off is not caught up; the overdue warning covers it.
+Runs and checks are tasks of the box: they show their progress in the backup's details, in [Activity](/docs/admin/backup-activity/) and in the box's task list, run one at a time per backup and can be cancelled with **Cancel**. **Back up now** and **Check now** start one at once.
+
+## When a run is missed or fails
+
+- **The box was off** at the scheduled time: the missed backup, check or restore test runs about ten minutes after the start, so encrypted pools and the network have time to come up. However many times were missed, it runs once.
+- **The target did not answer**, the connection broke off, another program held the repository, or the pool with the folders was not there: the box tries the scheduled backup again after 15 minutes, then after 30 minutes, 1 hour, 2 hours and from then on every 4 hours, until it succeeds or the next scheduled time comes. The same goes for a run a restart of the box cut off. The backup shows the time of the next try as its next run, and you are told about the failure once per scheduled time, not for every try.
+- **Anything else**, such as a refused password, a changed host key or a full target, needs you, so the box reports it and waits for the next scheduled time. A run you started with **Back up now** is not tried again either.
+
+[Server backups](/docs/admin/backup-servers/) and [mirrors](/docs/admin/backup-mirrors/) work the same way.
 
 The run's state:
 
