@@ -1,15 +1,15 @@
 ---
-title: 'Logs und Überwachung'
-description: 'Das Protokoll-Center, Support-Pakete, der Ressourcenmonitor und Benachrichtigungen: was sie zeigen, wie lange Daten bleiben und was sie kosten.'
+title: 'Protokoll-Center'
+description: 'Die App Protokoll-Center: Meldungen von Pithyx, System und Apps an einem Ort, wie lange sie aufgehoben werden, wie du sie exportierst, und Support-Pakete für jemanden, der dir hilft.'
 status: ready
 audience: admin
 sidebar:
-  order: 12
+  order: 23
 ---
 
-Zwei Administrator-Apps zeigen, was die Box tut: das Protokoll-Center (Meldungen des Daemons, des Systems und der Apps) und der Ressourcenmonitor (CPU, Arbeitsspeicher, Netzwerk, Platten und Temperaturen). Benachrichtigungen erreichen Menschen im Desktop und über [Benachrichtigungskanäle](/de/docs/admin/notifications/) per E-Mail oder Webhook.
+Das **Protokoll-Center** zeigt, was die Box und ihre Apps melden: Meldungen von Pithyx selbst, vom System und von jeder App, in einer Liste, die du filtern und durchsuchen kannst. Hier schaust du nach, wenn etwas nicht funktioniert. Es ist für Administratoren.
 
-## Das Protokoll-Center
+## Eine Meldung finden
 
 ![Das Protokoll-Center im dunklen Design mit den Quellen, gruppiert nach System und Apps, und ihren Zählern, den Stufen mit der Zahl der Warnungen und Fehler, dem Zeitraum Letzte 24 Stunden, den Einträgen nach Tagen und dem Detailbereich einer Warnung](../../../../../assets/screenshots/logs-center.de.webp)
 
@@ -44,17 +44,3 @@ Das Speicherabbild ist die Ausnahme: Es enthält alles, was der Daemon im Speich
 Die Box erstellt das Paket als Job (auch in der Job-Liste) und schreibt es unter `/var/cache/pithyx/support/` auf die Systemplatte; ohne genug freien Platz startet sie nicht (`system.support.no_space`). Die Box behält ein Paket: Ein neues ersetzt das alte, und ein zweiter Job, während einer läuft, wird abgelehnt (`system.support.busy`). **Herunterladen** speichert die Zip-Datei `pithyx-support-<host>-<datum>-<uhrzeit>.zip`; sie bleibt eine Stunde auf der Box oder bis **Von der Box löschen** und ist nach einem Neustart weg. Die Box schickt sie nirgendwohin: Du gibst die Datei selbst weiter. Jedes Paket wird mit seinen Teilen im Audit-Protokoll vermerkt.
 
 Die Zip-Datei enthält `manifest.json` (Zeit, Host, Version, die Teile und die Dateien, die es nicht gab) und `failures.json` (was nicht gelesen werden konnte und warum, etwa ein Befehl, den es auf der Box nicht gibt, oder `standby` für eine Platte, die schläft: Für ihre SMART-Daten wird sie nicht geweckt), dann einen Ordner pro Teil: `system/`, `storage/`, `network/`, `configuration/` (mit `database/<tabelle>.json`), `logs/` (`log-center.jsonl`, `kernel.txt`), `apps/` und `memory/`.
-
-## Der Ressourcenmonitor
-
-![Der Ressourcenmonitor, Übersicht, mit CPU und ihren Kernen, Arbeitsspeicher mit dem ZFS-Cache, Netzwerk und den Platten während eines Scrubs und den Temperaturen](../../../../../assets/screenshots/monitor-performance.de.webp)
-
-_Die Diagramme der letzten Stunde, hier mit einem Scrub in der letzten Viertelstunde._
-
-Die Navigation des Ressourcenmonitors hat **Übersicht**, **CPU**, **Arbeitsspeicher**, **Platten**, **Netzwerk**, **Temperaturen** und **Prozesse**; die Werkzeugleiste stellt den Zeitraum der Diagramme ein (eine Minute, 10 Minuten oder eine Stunde), und die Statusleiste zeigt Laufzeit und Last. Die Übersicht zeigt CPU und Arbeitsspeicher, Netzwerk und Platten als Summe über alle Schnittstellen und Platten, die Temperaturen und die sechs Prozesse, die gerade am meisten CPU brauchen; die anderen Seiten zeigen ihren Teil, Netzwerk und Platten pro Gerät. Er misst jede Sekunde, und nur, solange jemand zuschaut, Prozesse nur, solange die Übersicht oder **Prozesse** gezeigt wird; der Verlauf wird eine Stunde lang im Arbeitsspeicher gehalten. Der Verlauf deckt also nur die Zeit ab, in der der Monitor irgendwo geöffnet war: Solange niemand zuschaut, wird nichts gemessen, und einen längeren Verlauf (einen Tag oder eine Woche) gibt es nicht.
-
-Er zeigt die CPU insgesamt und pro Kern sowie den Arbeitsspeicher aufgeteilt in Programme, ZFS-Cache (ARC), Seiten-Cache und Frei, dazu Swap. Der ZFS-Cache gibt Speicher sofort ab, sobald Programme ihn brauchen. Der Netzwerkverkehr wird pro Schnittstelle gezeigt, Lesen, Schreiben und Auslastung pro Platte (aus den Zählern des Kernels, sodass eine schlafende Platte weiterschläft) und Temperaturen von den Sensoren; Plattentemperaturen werden hier nicht gelesen. Die Prozessliste zeigt Name, PID, Benutzer, CPU (Anteil aller Kerne zusammen) und Speicher, mit einem Filter. Einstellungen > **Info-Center** zeigt Version, Hostname, Kernel, CPU, Arbeitsspeicher und Laufzeit.
-
-## Benachrichtigungen
-
-Jeder Benutzer hat im Desktop eine Liste (bis zu 200 Einträge, 30 Tage aufbewahrt). Administratoren bekommen Speicherwarnungen (beeinträchtigte oder ausgefallene Pools, fehlende Platten, Datenfehler, 80 und 90 Prozent voll, ausfallende SMART-Werte), Job-Ergebnisse und die Store-Hinweise „App-Updates“ und „Katalog nicht abgerufen“. Apps mit der Berechtigung, Benachrichtigungen zu zeigen, können an den Benutzer senden, der sie nutzt. Administratoren erfahren außerdem von wiederholt falschen Anmeldungen (fünf für einen Namen oder dreißig von einer Adresse innerhalb von fünf Minuten), höchstens einmal pro Stunde je Adresse und Name. Kanäle senden all das per E-Mail oder Webhook: siehe [Benachrichtigungen per E-Mail und Webhook](/de/docs/admin/notifications/).

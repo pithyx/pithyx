@@ -5,20 +5,20 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 9
 ---
 
-Ein **Server-Backup** in der App **Backup** holt Ordner eines Linux-Servers nach Zeitplan auf diese Box. Die Box meldet sich über SSH an und kopiert mit [rsync](https://rsync.samba.org/) in einen Ordner eines freigegebenen Ordners, den sie als eigenes ZFS-Dataset anlegt. Nach jedem Lauf hält sie den Stand des Ordners als ZFS-Snapshot fest: das ist die Version des Laufs. Auf dem Server läuft nichts von Pithyx; er braucht nur SSH und rsync. Server-Backups sind für Administratoren, und die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige wie bei [Box-Backups](/de/docs/admin/backup-jobs/).
+Ein **Server-Backup** in der App **Backup** holt Ordner eines Linux-Servers nach Zeitplan auf diese Box. Die Box meldet sich über SSH an und kopiert mit [rsync](https://rsync.samba.org/) in einen Ordner eines freigegebenen Ordners, den sie als eigenes ZFS-Dataset anlegt. Nach jedem Lauf hält sie den Stand des Ordners als ZFS-Snapshot fest: das ist die Version des Laufs. Auf dem Server läuft nichts von Pithyx; er braucht nur SSH und rsync. Server-Backups sind für Administratoren, und die Box meldet ihnen fehlgeschlagene, unvollständige und überfällige wie bei [Box-Backups](/de/docs/apps/backup/box-backups/).
 
-Die Navigation der App führt sie unter **Auf die Box**: **Server-Backups** und **Server**. Jedes Server-Backup trägt die Markierung **Auf die Box**, und sein Weg führt vom Server in den Ordner auf der Box. Ihre Läufe stehen mit den anderen unter [Aktivität](/de/docs/admin/backup-activity/) und in der [Übersicht](/de/docs/admin/backup-overview/).
+Die Navigation der App führt sie unter **Auf die Box**: **Server-Backups** und **Server**. Jedes Server-Backup trägt die Markierung **Auf die Box**, und sein Weg führt vom Server in den Ordner auf der Box. Ihre Läufe stehen mit den anderen unter [Aktivität](/de/docs/apps/backup/activity/) und in der [Übersicht](/de/docs/apps/backup/overview/).
 
-![Die App Backup, Server-Backups: ein Server-Backup von web01 ausgewählt, mit seinem Weg vom Server in den freigegebenen Ordner Servers, den Ordnern, die es abholt, seinem Dataset, seinen Optionen und seinen letzten Läufen](../../../../../assets/screenshots/backup-pulls.de.webp)
+![Die App Backup, Server-Backups: ein Server-Backup von web01 ausgewählt, mit seinem Weg vom Server in den freigegebenen Ordner Servers, den Ordnern, die es abholt, seinem Dataset, seinen Optionen und seinen letzten Läufen](../../../../../../assets/screenshots/backup-pulls.de.webp)
 
 _Server-Backups listet jedes Backup eines Servers mit seinem Weg, letztem und nächstem Lauf, Größe und den letzten 14 Tagen; das ausgewählte zeigt, was es abholt und wo es landet._
 
 ## Einen Server hinzufügen
 
-Ein Server ist der Rechner, von dem ein Server-Backup liest. Jeder Server hat einen eigenen SSH-Schlüssel, den die Box erzeugt, und den Host-Schlüssel, den du bestätigt hast, wie ein [Backup-Ziel](/de/docs/admin/backup-targets/).
+Ein Server ist der Rechner, von dem ein Server-Backup liest. Jeder Server hat einen eigenen SSH-Schlüssel, den die Box erzeugt, und den Host-Schlüssel, den du bestätigt hast, wie ein [Backup-Ziel](/de/docs/apps/backup/targets/).
 
 1. Öffne **Server** und wähle **Server hinzufügen**.
 2. Gib einen Namen, den Server, den SSH-Port (22, wenn leer) und den Benutzer ein. Damit jede Datei mit ihren Besitzern gesichert wird, melde dich als `root` an; der Schlüssel bleibt so oder so nur lesend.
@@ -39,7 +39,7 @@ Ein fehlgeschlagener Test oder Lauf nennt den Grund, wie bei Zielen ([`backup.ta
 - [`backup.server.rsync_missing`](/de/docs/reference/errors/#backup.server.rsync_missing): rsync oder `rrsync` ist auf dem Server nicht installiert, oder nicht dort, wo die Zeile es erwartet.
 - [`backup.server.refused`](/de/docs/reference/errors/#backup.server.refused): Der Server hat den Ordner abgelehnt, meist weil er nicht unterhalb des Ordners liegt, den der Schlüssel lesen darf, oder nicht existiert.
 
-![Die App Backup, Server: web01, verbunden, mit Benutzer, Port, dem Ordner, unterhalb dessen sein Schlüssel liest, und seinem letzten Test](../../../../../assets/screenshots/backup-servers.de.webp)
+![Die App Backup, Server: web01, verbunden, mit Benutzer, Port, dem Ordner, unterhalb dessen sein Schlüssel liest, und seinem letzten Test](../../../../../../assets/screenshots/backup-servers.de.webp)
 
 ## Ein Server-Backup hinzufügen
 
@@ -51,7 +51,7 @@ Ein fehlgeschlagener Test oder Lauf nennt den Grund, wie bei Zielen ([`backup.ta
 - **Ordner auf dem Server**: ein Pfad pro Zeile, mit `/` am Anfang, ab dem Ordner, den der Schlüssel des Servers lesen darf. Mit `/` als diesem Ordner sind es die Pfade des Servers, zum Beispiel `/etc` oder `/srv/www`; mit `/srv` ist `/www` auf dem Server `/srv/www`. Jeder landet mit diesem Pfad im Ordner auf der Box, aus `/srv/www` wird dort `srv/www`.
 - **Entfernen, was auf dem Server entfernt wurde**: an, dann verschwinden Dateien, die auf dem Server weg sind, auch aus dem Ordner auf der Box; aus, dann bleiben sie. Die Versionen behalten sie so oder so.
 - **Besitzer und Rechte**: **Wie auf dem Server** übernimmt Benutzer- und Gruppen-IDs, Rechte, ACLs und erweiterte Attribute als Zahlen, sodass die Dateien auf der Box den IDs gehören, die sie auf dem Server haben. **Gehören der Box** gibt sie der Box, mit den Rechten des freigegebenen Ordners.
-- **Holt ab**, **Nach Zeitplan ausführen**, **Aufzubewahrende Versionen**, die Download-Grenze, **Als überfällig melden nach Stunden** und **Ausnahmen** (rsync-Muster, zum Beispiel `*.tmp` oder `/var/cache/`) wirken wie bei [Box-Backups](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen).
+- **Holt ab**, **Nach Zeitplan ausführen**, **Aufzubewahrende Versionen**, die Download-Grenze, **Als überfällig melden nach Stunden** und **Ausnahmen** (rsync-Muster, zum Beispiel `*.tmp` oder `/var/cache/`) wirken wie bei [Box-Backups](/de/docs/apps/backup/box-backups/#ein-box-backup-hinzufügen).
 
 Alle, die den freigegebenen Ordner öffnen dürfen, können lesen, was die Box kopiert hat, über jedes Protokoll, über das er freigegeben ist. Wähl für einen Server mit Geheimnissen, etwa `/etc` mit seinen Schlüsseln, einen freigegebenen Ordner, den nur Administratoren öffnen können.
 
@@ -65,7 +65,7 @@ Ein Lauf kopiert die Ordner mit rsync über den Schlüssel des Servers in den Or
 
 Der Reiter **Versionen** auf der Seite eines Server-Backups listet seine Snapshots wie Box-Backups ihre Versionen, mit dem, was jede hinzugefügt hat, den Gründen, aus denen die Aufbewahrung sie behält, und bei der neuesten den Dateien, die rsync hinzugefügt, geändert und entfernt hat. **Vor Löschen schützen** setzt einen ZFS-Hold auf den Snapshot, sodass weder die Aufbewahrung noch sonst etwas ihn entfernt, bis du ihn freigibst. Die Aufbewahrung behält Versionen nach denselben Regeln wie bei Box-Backups, in der Zeitzone der Box.
 
-Der Ordner selbst hat immer den neuesten Stand. Um Dateien aus einer früheren Version zurückzuholen, öffne sie auf der Seite [**Wiederherstellen**](/de/docs/admin/backup-restore/#server-backups) der App (**Durchsuchen und wiederherstellen** an der Version) oder öffne den Ordner in [Dateien](/de/docs/user/files/) und nimm seine früheren Versionen, das sind die Snapshots des Backups. Über SMB zeigen frühere Versionen nur die Snapshots des freigegebenen Ordners selbst, nicht die eines Server-Backups. Ein Lauf schreibt nie auf den Server; das tut nur eine Wiederherstellung dorthin, mit einem Passwort, das du dafür eingibst.
+Der Ordner selbst hat immer den neuesten Stand. Um Dateien aus einer früheren Version zurückzuholen, öffne sie auf der Seite [**Wiederherstellen**](/de/docs/apps/backup/restore/#server-backups) der App (**Durchsuchen und wiederherstellen** an der Version) oder öffne den Ordner in [Dateien](/de/docs/apps/files/) und nimm seine früheren Versionen, das sind die Snapshots des Backups. Über SMB zeigen frühere Versionen nur die Snapshots des freigegebenen Ordners selbst, nicht die eines Server-Backups. Ein Lauf schreibt nie auf den Server; das tut nur eine Wiederherstellung dorthin, mit einem Passwort, das du dafür eingibst.
 
 ## Ein Server-Backup löschen
 

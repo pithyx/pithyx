@@ -5,18 +5,18 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 8
 ---
 
-Ein **Spiegel** ist ein Box-Backup der Art **Spiegel** in der App **Backup**. Er hält eine einfache Kopie von Ordnern aus freigegebenen Ordnern und Home-Ordnern in einem Ordner auf einem [Backup-Ziel](/de/docs/admin/backup-targets/) und bringt sie nach Zeitplan mit [rsync](https://rsync.samba.org/) über SSH auf den neuesten Stand. Die Dateien auf dem Ziel sind gewöhnliche Dateien, die du dort direkt öffnen kannst, ohne die Box und ohne Schlüssel. Spiegel stehen unter **Box-Backups** neben den versionierten Backups, mit der Art **Spiegel** unter ihrem Namen, und ihre Läufe stehen unter [Aktivität](/de/docs/admin/backup-activity/) und in der [Übersicht](/de/docs/admin/backup-overview/).
+Ein **Spiegel** ist ein Box-Backup der Art **Spiegel** in der App **Backup**. Er hält eine einfache Kopie von Ordnern aus freigegebenen Ordnern und Home-Ordnern in einem Ordner auf einem [Backup-Ziel](/de/docs/apps/backup/targets/) und bringt sie nach Zeitplan mit [rsync](https://rsync.samba.org/) über SSH auf den neuesten Stand. Die Dateien auf dem Ziel sind gewöhnliche Dateien, die du dort direkt öffnen kannst, ohne die Box und ohne Schlüssel. Spiegel stehen unter **Box-Backups** neben den versionierten Backups, mit der Art **Spiegel** unter ihrem Namen, und ihre Läufe stehen unter [Aktivität](/de/docs/apps/backup/activity/) und in der [Übersicht](/de/docs/apps/backup/overview/).
 
 :::caution[Ein Spiegel ist kein versioniertes Backup]
-Ein Spiegel behält keine Versionen und ist nicht verschlüsselt. Eine Datei, die auf der Box geändert, beschädigt oder von Schadsoftware verschlüsselt wird, ändert sich beim nächsten Lauf auch auf dem Ziel, und mit **Auf dem Ziel löschen, was hier gelöscht wurde** ist eine versehentlich gelöschte Datei auch in der Kopie weg. Nimm einen Spiegel zusätzlich zu einem [versionierten Box-Backup](/de/docs/admin/backup-jobs/), nicht stattdessen.
+Ein Spiegel behält keine Versionen und ist nicht verschlüsselt. Eine Datei, die auf der Box geändert, beschädigt oder von Schadsoftware verschlüsselt wird, ändert sich beim nächsten Lauf auch auf dem Ziel, und mit **Auf dem Ziel löschen, was hier gelöscht wurde** ist eine versehentlich gelöschte Datei auch in der Kopie weg. Nimm einen Spiegel zusätzlich zu einem [versionierten Box-Backup](/de/docs/apps/backup/box-backups/), nicht stattdessen.
 :::
 
 ## Was das Ziel braucht
 
-Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH starten darf. Ein [Netzwerkordner](/de/docs/admin/backup-targets/#ein-netzwerkordner-smb) kann keinen Spiegel aufnehmen, deshalb bietet der Dialog ihn nicht an. Der SFTP-Ordner des Ziels allein reicht nicht: Lässt das Ziel die Box nur für SFTP herein oder hat es kein rsync, scheitert das Hinzufügen mit [`backup.target.rsync_missing`](/de/docs/reference/errors/#backup.target.rsync_missing).
+Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH starten darf. Ein [Netzwerkordner](/de/docs/apps/backup/targets/#ein-netzwerkordner-smb) kann keinen Spiegel aufnehmen, deshalb bietet der Dialog ihn nicht an. Der SFTP-Ordner des Ziels allein reicht nicht: Lässt das Ziel die Box nur für SFTP herein oder hat es kein rsync, scheitert das Hinzufügen mit [`backup.target.rsync_missing`](/de/docs/reference/errors/#backup.target.rsync_missing).
 
 - Ein Linux-Server mit installiertem rsync funktioniert mit dem Benutzer des Ziels.
 - Nimm auf einer zweiten Pithyx-Box einen Benutzer mit dem Recht **Über SSH mit einer Shell anmelden** und schalte dort unter Einstellungen > **Dateidienste** die **SSH-Anmeldungen** ein. Ein Benutzer nur mit SFTP kann rsync nicht starten.
@@ -24,7 +24,7 @@ Ein Spiegel braucht rsync auf dem Ziel und einen Benutzer, der es über SSH star
 
 ## Einen Spiegel hinzufügen
 
-1. Wähle **Box-Backup hinzufügen** unter **Box-Backups**, beantworte **Wohin?**, **Was?** und **Wann?** wie bei einem [Box-Backup](/de/docs/admin/backup-jobs/#ein-box-backup-hinzufügen) und öffne im letzten Schritt **Weitere Einstellungen**.
+1. Wähle **Box-Backup hinzufügen** unter **Box-Backups**, beantworte **Wohin?**, **Was?** und **Wann?** wie bei einem [Box-Backup](/de/docs/apps/backup/box-backups/#ein-box-backup-hinzufügen) und öffne im letzten Schritt **Weitere Einstellungen**.
 2. Prüf den Namen.
 3. Unter **Zu sichernde Ordner** stehen deine Ordner schon; **Ordner darin** grenzt einen ein.
 4. Wähle unter **Art** den **Spiegel**.
@@ -47,7 +47,7 @@ Ein Lauf vergleicht Größe und Zeit, sieht also nicht, wenn eine Datei auf dem 
 
 ## Aus einem Spiegel wiederherstellen
 
-Die Kopie besteht aus einfachen Dateien auf dem Ziel, also holst du sie mit jedem SFTP-Programm zurück, mit rsync oder über die Dateidienste des Ziels, zum Beispiel SMB auf einer zweiten Box. Ein Spiegel hat keinen Reiter **Versionen**, keinen **Schlüssel** und kein **Wiederherstellung testen** und erscheint nicht unter [Wiederherstellen](/de/docs/admin/backup-restore/) ([`backup.job.unsupported`](/de/docs/reference/errors/#backup.job.unsupported)).
+Die Kopie besteht aus einfachen Dateien auf dem Ziel, also holst du sie mit jedem SFTP-Programm zurück, mit rsync oder über die Dateidienste des Ziels, zum Beispiel SMB auf einer zweiten Box. Ein Spiegel hat keinen Reiter **Versionen**, keinen **Schlüssel** und kein **Wiederherstellung testen** und erscheint nicht unter [Wiederherstellen](/de/docs/apps/backup/restore/) ([`backup.job.unsupported`](/de/docs/reference/errors/#backup.job.unsupported)).
 
 ## Einen Spiegel löschen
 

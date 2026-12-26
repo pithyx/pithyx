@@ -5,12 +5,12 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 10
 ---
 
-**Aktivität** in der App **Backup** zeigt, was gerade läuft, und jeden bisherigen Lauf und jede Prüfung der [Box-Backups](/de/docs/admin/backup-jobs/) und [Server-Backups](/de/docs/admin/backup-servers/). Sie ist wie der Rest der App für Administratoren. Die Zahl neben **Aktivität** in der Navigation zählt die laufenden Läufe.
+**Aktivität** in der App **Backup** zeigt, was gerade läuft, und jeden bisherigen Lauf und jede Prüfung der [Box-Backups](/de/docs/apps/backup/box-backups/) und [Server-Backups](/de/docs/apps/backup/servers/). Sie ist wie der Rest der App für Administratoren. Die Zahl neben **Aktivität** in der Navigation zählt die laufenden Läufe.
 
-![Die App Backup, Aktivität: ein laufendes Backup mit Fortschritt, Geschwindigkeit und Restzeit, darunter der Verlauf der Läufe mit Filtern und die Details eines Laufs mit Warnungen](../../../../../assets/screenshots/backup-activity.de.webp)
+![Die App Backup, Aktivität: ein laufendes Backup mit Fortschritt, Geschwindigkeit und Restzeit, darunter der Verlauf der Läufe mit Filtern und die Details eines Laufs mit Warnungen](../../../../../../assets/screenshots/backup-activity.de.webp)
 
 _Aktivität zeigt oben das laufende Backup und darunter den Verlauf; der ausgewählte Lauf zeigt seine Zahlen und die Dateien, die er nicht sichern konnte._
 
@@ -20,7 +20,7 @@ _Aktivität zeigt oben das laufende Backup und darunter den Verlauf; der ausgew�
 
 ## Verlauf
 
-**Verlauf** listet die Läufe und Prüfungen aller Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**), eine Prüfung (**Prüfen**), ein [Wiederherstellungstest](/de/docs/admin/backup-jobs/#wiederherstellungstest) (**Wiederherstellungstest**) oder eine **Reparatur** war, dem Zustand, den Dateien und den hinzugekommenen Daten.
+**Verlauf** listet die Läufe und Prüfungen aller Backups, die neuesten zuerst, mit ihrem Beginn, ihrer Richtung, dem Backup und ob es ein Backup (**Sichern**), eine Prüfung (**Prüfen**), ein [Wiederherstellungstest](/de/docs/apps/backup/box-backups/#wiederherstellungstest) (**Wiederherstellungstest**) oder eine **Reparatur** war, dem Zustand, den Dateien und den hinzugekommenen Daten.
 
 - **Backup** zeigt nur die Läufe eines Backups.
 - **Zustand** zeigt nur Läufe, die erfolgreich waren, mit Warnungen endeten, fehlschlugen, abgebrochen oder unterbrochen wurden oder noch laufen.

@@ -13,6 +13,7 @@ export interface Section {
 export const sections: Section[] = [
   { id: 'getting-started', directory: 'getting-started' },
   { id: 'user', directory: 'user' },
+  { id: 'apps', directory: 'apps' },
   { id: 'admin', directory: 'admin' },
   { id: 'install', directory: 'install' },
   {

@@ -8,7 +8,7 @@ public sealed class BackupTargetRulesTests
     private const string Key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
 
     [Theory]
-    [InlineData("U123.Your-StorageBox.de", "u123.your-storagebox.de")]
+    [InlineData("U123.Backup.Example.DE", "u123.backup.example.de")]
     [InlineData("192.168.1.20", "192.168.1.20")]
     [InlineData("fd00::1", "fd00::1")]
     [InlineData("[FD00::1]", "fd00::1")]

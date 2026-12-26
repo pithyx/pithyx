@@ -5,18 +5,18 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 8
 ---
 
-A **mirror** is a box backup of the kind **Mirror** in the **Backup** app. It keeps one plain copy of folders of shared folders and homes in a folder on a [backup target](/docs/admin/backup-targets/) and brings it up to date on a schedule with [rsync](https://rsync.samba.org/) over SSH. The files on the target are ordinary files you can open there directly, without the box and without a key. Mirrors are listed under **Box backups** next to the versioned backups, with the kind **Mirror** below their name, and their runs are in [Activity](/docs/admin/backup-activity/) and on the [Overview](/docs/admin/backup-overview/).
+A **mirror** is a box backup of the kind **Mirror** in the **Backup** app. It keeps one plain copy of folders of shared folders and homes in a folder on a [backup target](/docs/apps/backup/targets/) and brings it up to date on a schedule with [rsync](https://rsync.samba.org/) over SSH. The files on the target are ordinary files you can open there directly, without the box and without a key. Mirrors are listed under **Box backups** next to the versioned backups, with the kind **Mirror** below their name, and their runs are in [Activity](/docs/apps/backup/activity/) and on the [Overview](/docs/apps/backup/overview/).
 
 :::caution[A mirror is not a versioned backup]
-A mirror keeps no versions and is not encrypted. A file that is changed, damaged or encrypted by malware on the box is changed on the target as well at the next run, and with **Delete on the target what was deleted here** a file deleted by mistake is gone from the copy too. Use a mirror next to a [versioned box backup](/docs/admin/backup-jobs/), not instead of one.
+A mirror keeps no versions and is not encrypted. A file that is changed, damaged or encrypted by malware on the box is changed on the target as well at the next run, and with **Delete on the target what was deleted here** a file deleted by mistake is gone from the copy too. Use a mirror next to a [versioned box backup](/docs/apps/backup/box-backups/), not instead of one.
 :::
 
 ## What the target needs
 
-A mirror needs rsync on the target and a user who may run it over SSH. A [network folder](/docs/admin/backup-targets/#a-network-folder-smb) cannot hold a mirror, so the dialog does not offer it. The target's SFTP folder alone is not enough: when the target lets the box in for SFTP only, or has no rsync, adding the mirror fails with [`backup.target.rsync_missing`](/docs/reference/errors/#backup.target.rsync_missing).
+A mirror needs rsync on the target and a user who may run it over SSH. A [network folder](/docs/apps/backup/targets/#a-network-folder-smb) cannot hold a mirror, so the dialog does not offer it. The target's SFTP folder alone is not enough: when the target lets the box in for SFTP only, or has no rsync, adding the mirror fails with [`backup.target.rsync_missing`](/docs/reference/errors/#backup.target.rsync_missing).
 
 - A Linux server with rsync installed works with the user of the target.
 - On a second Pithyx box, use a user with the right **Sign in over SSH with a shell**, and switch on **SSH logins** under Settings > **File services** there. A user with SFTP only cannot run rsync.
@@ -24,7 +24,7 @@ A mirror needs rsync on the target and a user who may run it over SSH. A [networ
 
 ## Adding a mirror
 
-1. Choose **Add box backup** on **Box backups**, answer **Where to?**, **What?** and **When?** as for a [box backup](/docs/admin/backup-jobs/#adding-a-box-backup) and open **More settings** in the last step.
+1. Choose **Add box backup** on **Box backups**, answer **Where to?**, **What?** and **When?** as for a [box backup](/docs/apps/backup/box-backups/#adding-a-box-backup) and open **More settings** in the last step.
 2. Check the name.
 3. Under **Folders to back up** your folders are filled in; **Folder inside** narrows one down.
 4. Choose **Mirror** under **Kind**.
@@ -47,7 +47,7 @@ A run compares size and time, so it does not see a file that was damaged on the 
 
 ## Restoring from a mirror
 
-The copy is plain files on the target, so you get them back with any SFTP client, with rsync, or over the target's own file services, for example SMB on a second box. A mirror has no **Versions** tab, no **Key** and no **Test restore**, and does not appear in [Restore](/docs/admin/backup-restore/) ([`backup.job.unsupported`](/docs/reference/errors/#backup.job.unsupported)).
+The copy is plain files on the target, so you get them back with any SFTP client, with rsync, or over the target's own file services, for example SMB on a second box. A mirror has no **Versions** tab, no **Key** and no **Test restore**, and does not appear in [Restore](/docs/apps/backup/restore/) ([`backup.job.unsupported`](/docs/reference/errors/#backup.job.unsupported)).
 
 ## Deleting a mirror
 

@@ -6,6 +6,6 @@ order: 60
 status: ready
 ---
 
-Pithyx wird nur frisch installiert und übernimmt keine Konfiguration anderer Systeme. Vorhandene ZFS-Pools kannst du nach der Installation in den Einstellungen unter Speicher importieren, zuerst schreibgeschützt, damit du sie prüfen kannst.
+Ja, deine Dateien. Pithyx wird frisch installiert und übernimmt keine Benutzer, Einstellungen oder Apps anderer Systeme. Du richtest also die Box ein, kopierst die Dateien über das Netzwerk und behältst das alte NAS, bis du alles geprüft hast. Vorhandene ZFS-Pools kannst du nach der Installation in den Einstellungen unter Speicher importieren, zuerst schreibgeschützt, damit du sie prüfen kannst.
 
-Details: [Speicher und Pools](/de/docs/admin/storage/).
+Details: [Von einem anderen NAS umziehen](/de/docs/install/move-from-nas/).

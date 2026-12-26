@@ -7,7 +7,7 @@ sidebar:
   order: 11
 ---
 
-Settings > **Backup and restore** saves the configuration of the box (users, shared folders, file services, schedules and more) into one password-protected file and restores it later. It does not back up the files on your pools or the data of apps; the **Backup** app sends those to another device or rented storage on a schedule ([Box backups](/docs/admin/backup-jobs/)). Configuration backups are manual: there is no schedule.
+Settings > **Backup and restore** saves the configuration of the box (users, shared folders, file services, schedules and more) into one password-protected file and restores it later. It does not back up the files on your pools or the data of apps; the **Backup** app sends those to another device or rented storage on a schedule ([Box backups](/docs/apps/backup/box-backups/)). Configuration backups are manual: there is no schedule.
 
 ## Creating a backup
 
@@ -32,7 +32,7 @@ Categories you can choose when restoring:
 - **Certificates and keys**: the box's certificate authority and certificates, uploaded certificates of reverse proxy hosts, and the SSH host keys, when present.
 - **Reverse proxy**: proxy hosts (with Basic Auth users as hashes), redirect hosts, streams, what unknown names get, the sign-in address and the Let's Encrypt account (its certificates come with **Certificates and keys**).
 - **Apps**: the app registry, permissions, folder mappings, catalogs and the app pool. The apps' files and data stay on the pool.
-- **Backup app**: the [targets](/docs/admin/backup-targets/) of the Backup app with their SSH keys and confirmed host keys or, for network folders, their passwords, its [box backups](/docs/admin/backup-jobs/) with their repository keys and runs, so a restored box reads its backups again, and its [servers and server backups](/docs/admin/backup-servers/) with their keys, host keys and versions. The data of server backups stays in their folders on the pool.
+- **Backup app**: the [targets](/docs/apps/backup/targets/) of the Backup app with their SSH keys and confirmed host keys or, for network folders, their passwords, its [box backups](/docs/apps/backup/box-backups/) with their repository keys and runs, so a restored box reads its backups again, and its [servers and server backups](/docs/apps/backup/servers/) with their keys, host keys and versions. The data of server backups stays in their folders on the pool.
 
 Not included: files on pools, app data, logs, Docker data, sessions, jobs, notifications and the kinds of app notifications users muted, the recycle bin index, and the network settings (cards are named differently on other hardware). The keys of encrypted pools in the key vault are never included either: after a reinstall, unlock each encrypted pool once with its key ([Encryption](/docs/admin/storage/#encryption)).
 
@@ -50,4 +50,4 @@ A checked backup waits 15 minutes ([`system.backup.restore_expired`](/docs/refer
 
 A backup made by a newer Pithyx cannot be restored ([`system.backup.too_new`](/docs/reference/errors/#system.backup.too_new)); a wrong password gives [`system.backup.password_wrong`](/docs/reference/errors/#system.backup.password_wrong). Restoring works from Settings on a box that finished first setup; it is not part of the setup itself.
 
-After new disks the shared folders and homes are known again but empty pools do not have them. A box backup brings them back: [With the configuration backup](/docs/admin/backup-restore/#with-the-configuration-backup).
+After new disks the shared folders and homes are known again but empty pools do not have them. A box backup brings them back: [With the configuration backup](/docs/apps/backup/restore/#with-the-configuration-backup).

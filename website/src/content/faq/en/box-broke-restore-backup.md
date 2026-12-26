@@ -10,4 +10,4 @@ Install Pithyx on the new box, make a pool and a shared folder, then choose **Op
 
 If you also have a configuration backup of the old box, it is even easier: make a pool with the same name, restore the configuration, then restore every folder where it was. Users, rights and keys come back with it. Apps are installed again in the Store first, then their data goes back the same way.
 
-Details: [Backups of another box](/docs/admin/backup-restore/#backups-of-another-box).
+Details: [Backups of another box](/docs/apps/backup/restore/#backups-of-another-box).

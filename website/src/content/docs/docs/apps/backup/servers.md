@@ -5,20 +5,20 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 9
 ---
 
-A **server backup** in the **Backup** app pulls folders of a Linux server onto this box on a schedule. The box signs in over SSH and copies with [rsync](https://rsync.samba.org/) into a folder of a shared folder, which it makes as a ZFS dataset of its own. After each run it keeps the folder's state as a ZFS snapshot: that is the run's version. Nothing of Pithyx runs on the server; it needs only SSH and rsync. Server backups are for administrators, and the box reports failed, incomplete and overdue ones to them as it does for [box backups](/docs/admin/backup-jobs/).
+A **server backup** in the **Backup** app pulls folders of a Linux server onto this box on a schedule. The box signs in over SSH and copies with [rsync](https://rsync.samba.org/) into a folder of a shared folder, which it makes as a ZFS dataset of its own. After each run it keeps the folder's state as a ZFS snapshot: that is the run's version. Nothing of Pithyx runs on the server; it needs only SSH and rsync. Server backups are for administrators, and the box reports failed, incomplete and overdue ones to them as it does for [box backups](/docs/apps/backup/box-backups/).
 
-The navigation of the app has them under **Onto this box**: **Server backups** and **Servers**. Every server backup carries the tag **Onto this box**, and its route reads from the server to the folder on the box. Their runs are in [Activity](/docs/admin/backup-activity/) and on the [Overview](/docs/admin/backup-overview/) with the others.
+The navigation of the app has them under **Onto this box**: **Server backups** and **Servers**. Every server backup carries the tag **Onto this box**, and its route reads from the server to the folder on the box. Their runs are in [Activity](/docs/apps/backup/activity/) and on the [Overview](/docs/apps/backup/overview/) with the others.
 
-![The Backup app, Server backups: a server backup of web01 selected, with its route from the server into the shared folder Servers, the folders it pulls, its dataset and options and its recent runs](../../../../assets/screenshots/backup-pulls.webp)
+![The Backup app, Server backups: a server backup of web01 selected, with its route from the server into the shared folder Servers, the folders it pulls, its dataset and options and its recent runs](../../../../../assets/screenshots/backup-pulls.webp)
 
 _Server backups lists every backup of a server with its route, last and next run, size and the last 14 days; the selected one shows what it pulls and where it lands._
 
 ## Adding a server
 
-A server is the machine a server backup reads from. Each server has its own SSH key, made by the box, and the host key you confirmed, as a [backup target](/docs/admin/backup-targets/) does.
+A server is the machine a server backup reads from. Each server has its own SSH key, made by the box, and the host key you confirmed, as a [backup target](/docs/apps/backup/targets/) does.
 
 1. Open **Servers** and choose **Add server**.
 2. Enter a name, the server, the SSH port (22 when left empty) and the user. To keep every file with its owners, sign in as `root`; the key stays read-only either way.
@@ -39,7 +39,7 @@ A failed test or run names the reason, as for targets ([`backup.target.unreachab
 - [`backup.server.rsync_missing`](/docs/reference/errors/#backup.server.rsync_missing): rsync or `rrsync` is not installed on the server, or not where the line expects it.
 - [`backup.server.refused`](/docs/reference/errors/#backup.server.refused): the server refused the folder, usually because it is not below the folder the key may read, or it does not exist.
 
-![The Backup app, Servers: web01, connected, with its user, port, the folder its key may read below and its last test](../../../../assets/screenshots/backup-servers.webp)
+![The Backup app, Servers: web01, connected, with its user, port, the folder its key may read below and its last test](../../../../../assets/screenshots/backup-servers.webp)
 
 ## Adding a server backup
 
@@ -51,7 +51,7 @@ A failed test or run names the reason, as for targets ([`backup.target.unreachab
 - **Folders on the server**: one path per line, starting with `/`, from the folder the server's key may read. With `/` as that folder they are the server's paths, for example `/etc` or `/srv/www`; with `/srv`, `/www` is `/srv/www` on the server. Each lands in the folder on the box with that path, so `/srv/www` becomes `srv/www` there.
 - **Remove what was removed on the server**: on, files gone on the server go from the folder on the box too; off, they stay. The versions keep them either way.
 - **Owners and permissions**: **As on the server** keeps user and group ids, permissions, ACLs and extended attributes as numbers, so the files on the box belong to the ids they have on the server. **Owned by the box** gives them to the box with the permissions of the shared folder.
-- **Pulls**, **Run on schedule**, **Versions to keep**, the download limit, **Report as overdue after hours** and **Excludes** (rsync patterns, for example `*.tmp` or `/var/cache/`) work as for [box backups](/docs/admin/backup-jobs/#adding-a-box-backup).
+- **Pulls**, **Run on schedule**, **Versions to keep**, the download limit, **Report as overdue after hours** and **Excludes** (rsync patterns, for example `*.tmp` or `/var/cache/`) work as for [box backups](/docs/apps/backup/box-backups/#adding-a-box-backup).
 
 Everybody who may open the shared folder can read what the box copied, over every protocol it is shared with. For a server with secrets, such as `/etc` with its keys, choose a shared folder only administrators can open.
 
@@ -65,7 +65,7 @@ A run copies the folders with rsync over the server's key into the backup's fold
 
 The **Versions** tab of a server backup's page lists its snapshots as box backups list theirs, with what each added, the reasons the retention kept it and, for the newest, the files rsync added, changed and removed. **Protect from deletion** puts a ZFS hold on the snapshot, so neither the retention nor anything else removes it until you release it. The retention keeps versions with the same rules as for box backups, in the box's time zone.
 
-The live folder always holds the newest state. To get files back from an earlier version, open it in the app's [**Restore**](/docs/admin/backup-restore/#server-backups) page (**Browse and restore** on the version), or open the folder in [Files](/docs/user/files/) and use its previous versions, which are the backup's snapshots. Over SMB, previous versions show only the snapshots of the shared folder itself, not those of a server backup. A run never writes to the server; only a restore back onto it does, with a password you enter for it.
+The live folder always holds the newest state. To get files back from an earlier version, open it in the app's [**Restore**](/docs/apps/backup/restore/#server-backups) page (**Browse and restore** on the version), or open the folder in [Files](/docs/apps/files/) and use its previous versions, which are the backup's snapshots. Over SMB, previous versions show only the snapshots of the shared folder itself, not those of a server backup. A run never writes to the server; only a restore back onto it does, with a password you enter for it.
 
 ## Deleting a server backup
 

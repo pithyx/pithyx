@@ -3,7 +3,7 @@
     "title": "Targets",
     "toolbar": "Targets",
     "add": "Add target",
-    "intro": "A target is a place outside the box that backups go to: a server the box reaches over SSH, for example a storage box you rent, or a folder that another NAS or PC shares in your network (SMB).",
+    "intro": "A target is a place outside the box that backups go to: a server the box reaches over SSH, for example storage you rent, or a folder that another NAS or PC shares in your network (SMB).",
     "emptyTitle": "No target yet",
     "empty": "Add the server or network folder your backups should go to.",
     "loading": "Loading targets",
@@ -54,7 +54,7 @@
     "confirm": "This is my server",
     "saved": "{name} is saved. Add its public key on the server, then test the connection.",
     "continue": "Continue to the backup",
-    "first": "First the place your backup goes to: a server you reach over SSH, such as a storage box you rent, or a network folder. Then you pick the folders and the schedule.",
+    "first": "First the place your backup goes to: a server you reach over SSH, such as storage you rent, or a network folder. Then you pick the folders and the schedule.",
     "found": "The box found {host}. This fingerprint identifies the server; compare it if your provider shows one. From now on the box connects to no other server for this address.",
     "fingerprintHelp": "Where do I find the fingerprint?",
     "settingUp": "Setting up the access…",
@@ -96,7 +96,7 @@
     "add": "Add box backup",
     "list": "Box backups",
     "loading": "Loading backups",
-    "intro": "Copies of this box's folders and apps on another server or a second box. If the box breaks or a file is lost, you get it back from there.",
+    "intro": "Copies of this box's folders and apps on another device, rented storage or a second box. If the box breaks or a file is lost, you get it back from there.",
     "emptyTitle": "No box backup yet",
     "empty": "Add the first backup of shared folders, homes and apps to a target.",
     "status": {
@@ -752,7 +752,7 @@
       },
       "storage": {
         "title": "Rented storage",
-        "text": "For example a storage box on the internet"
+        "text": "For example storage space on the internet"
       },
       "box": {
         "title": "Second Pithyx box",

@@ -18,7 +18,7 @@ Every user gets a home folder of their own: a private place for files that only 
 | SFTP           | The folder `home`              | The folder `homes`, one folder per user                      |
 | WebDAV and FTP | The folder `home` at the top   | The folder `homes`, one folder per user                      |
 
-A home is used like a shared folder: it has its own [recycle bin](/docs/user/files/#the-recycle-bin), files created there belong to the user, and the user needs the right for a protocol to reach it over that protocol (see [File services](/docs/admin/file-services/)). Nobody else can be given access to a home, and it never appears in Settings > **Shared folders**. Apps that may read the user's shared folders see the user's own home as well, never anybody else's.
+A home is used like a shared folder: it has its own [recycle bin](/docs/apps/files/#the-recycle-bin), files created there belong to the user, and the user needs the right for a protocol to reach it over that protocol (see [File services](/docs/admin/file-services/)). Nobody else can be given access to a home, and it never appears in Settings > **Shared folders**. Apps that may read the user's shared folders see the user's own home as well, never anybody else's.
 
 :::caution
 Files deleted in the SMB share `homes` do not go to a recycle bin; they are gone. Each home is a dataset of its own, and Samba cannot move a file across them. Over `home`, in Files, SFTP, WebDAV and FTP the recycle bin works as usual.

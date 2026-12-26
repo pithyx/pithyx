@@ -5,18 +5,18 @@ status: ready
 audience: admin
 since: '1.4.0'
 sidebar:
-  order: 11
+  order: 6
 ---
 
-**Wiederherstellen** in der App **Backup** öffnet die Versionen eines [Box-Backups](/de/docs/admin/backup-jobs/) oder [Server-Backups](/de/docs/admin/backup-servers/), zeigt ihre Ordner und Dateien und holt Dateien und Ordner auf die Box zurück: an ihren Ort oder in einen anderen Ordner. Es steht in der Navigation der App unter **Überblick**; **Durchsuchen und wiederherstellen** an einer Version auf der Seite eines Backups öffnet dieselbe Seite bei dieser Version. Wiederherstellen ist für Administratoren.
+**Wiederherstellen** in der App **Backup** öffnet die Versionen eines [Box-Backups](/de/docs/apps/backup/box-backups/) oder [Server-Backups](/de/docs/apps/backup/servers/), zeigt ihre Ordner und Dateien und holt Dateien und Ordner auf die Box zurück: an ihren Ort oder in einen anderen Ordner. Es steht in der Navigation der App unter **Überblick**; **Durchsuchen und wiederherstellen** an einer Version auf der Seite eines Backups öffnet dieselbe Seite bei dieser Version. Wiederherstellen ist für Administratoren.
 
-![Die App Backup, Wiederherstellen: das Backup Documents und eine seiner Versionen, eine Zeitleiste der Versionen, der Ordner Documents/Taxes/2025 mit markierten neuen und geänderten Dateien und rechts die Versionen der gewählten Datei](../../../../../assets/screenshots/backup-restore.de.webp)
+![Die App Backup, Wiederherstellen: das Backup Documents und eine seiner Versionen, eine Zeitleiste der Versionen, der Ordner Documents/Taxes/2025 mit markierten neuen und geänderten Dateien und rechts die Versionen der gewählten Datei](../../../../../../assets/screenshots/backup-restore.de.webp)
 
 _Wiederherstellen zeigt einen Ordner so, wie er in der gewählten Version war; die rechts gewählte Datei zeigt ihre Versionen, und die Leiste unten stellt wieder her, was angehakt ist._
 
 ## Eine Version wählen
 
-Die Werkzeugleiste wählt das Backup und seine Version; **Ältere Version** und **Neuere Version** gehen durch die Versionen, und die Zeitleiste darunter zeigt jede Version zu ihrer Zeit, geschützte markiert. Es sind die Versionen, die die Box nach ihrem letzten Lauf gespeichert hat ([Versionen](/de/docs/admin/backup-jobs/#versionen)).
+Die Werkzeugleiste wählt das Backup und seine Version; **Ältere Version** und **Neuere Version** gehen durch die Versionen, und die Zeitleiste darunter zeigt jede Version zu ihrer Zeit, geschützte markiert. Es sind die Versionen, die die Box nach ihrem letzten Lauf gespeichert hat ([Versionen](/de/docs/apps/backup/box-backups/#versionen)).
 
 Die Box liest eine Version, indem sie das Repository des Backups schreibgeschützt einhängt. Der erste Ordner eines Backups dauert einen Moment, weil restic den Index des Repositorys vom Ziel liest; danach öffnet jeder Ordner aus dem Einhängepunkt. Das Einhängen endet zehn Minuten nach dem letzten Lesen und vor einem Lauf, einer Prüfung oder einer Änderung des Schutzes dieses Backups; die Seite hängt es dann von selbst wieder ein. Eine Version, die neuer ist als das Einhängen, hängt es ebenfalls neu ein.
 
@@ -39,9 +39,9 @@ Nach jedem Lauf trägt die Box die Namen der neuen Version in einen Index neben 
 Hake Dateien und Ordner an (die Auswahl bleibt beim Wechsel der Version für Einträge, die es in der neuen gibt) und wähle **Wiederherstellen…** in der Leiste unten:
 
 - **Wohin**: **An den ursprünglichen Ort** legt jeden Eintrag zurück in seinen Ordner, und fehlende Ordner darüber werden wieder angelegt. **In einen anderen Ordner** legt jeden Eintrag unter seinem Namen in einen Ordner eines freigegebenen Ordners oder Homes, den du wählst.
-- **Wenn eine Datei schon da ist**: **Beide behalten** legt die wiederhergestellte Datei daneben als `<name> (version yyyy-MM-dd HH.mm UTC)<endung>`, so wie [vorherige Versionen](/de/docs/user/files/#frühere-versionen) in Dateien wiederhergestellt werden, und lässt eine Datei mit derselben Größe und Zeit wie die vorhandene aus, weil sich nichts geändert hat, ebenso einen symbolischen Link mit demselben Ziel; **Ersetzen** setzt die wiederhergestellte Datei an ihre Stelle; **Lassen** behält die vorhandene Datei und lässt die wiederhergestellte weg. Ein Ordner, der schon da ist, wird mit dem wiederhergestellten zusammengeführt, und ein Ordner ersetzt nie eine Datei oder umgekehrt: Beide bleiben.
+- **Wenn eine Datei schon da ist**: **Beide behalten** legt die wiederhergestellte Datei daneben als `<name> (version yyyy-MM-dd HH.mm UTC)<endung>`, so wie [vorherige Versionen](/de/docs/apps/files/#frühere-versionen) in Dateien wiederhergestellt werden, und lässt eine Datei mit derselben Größe und Zeit wie die vorhandene aus, weil sich nichts geändert hat, ebenso einen symbolischen Link mit demselben Ziel; **Ersetzen** setzt die wiederhergestellte Datei an ihre Stelle; **Lassen** behält die vorhandene Datei und lässt die wiederhergestellte weg. Ein Ordner, der schon da ist, wird mit dem wiederhergestellten zusammengeführt, und ein Ordner ersetzt nie eine Datei oder umgekehrt: Beide bleiben.
 
-Eine Datei, deren Daten im Backup beschädigt sind, nimmt nie den Platz einer heilen ein: Was davon lesbar war, liegt als `<name> (damaged) (version ...)<endung>` neben den anderen, egal was du oben gewählt hast, und die Wiederherstellung endet mit [`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) und den Namen der Dateien. Der Rest wird wiederhergestellt. [Repariere](/de/docs/admin/backup-jobs/#schäden-und-reparatur) das Backup oder nimm die Datei aus einer älteren Version.
+Eine Datei, deren Daten im Backup beschädigt sind, nimmt nie den Platz einer heilen ein: Was davon lesbar war, liegt als `<name> (damaged) (version ...)<endung>` neben den anderen, egal was du oben gewählt hast, und die Wiederherstellung endet mit [`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) und den Namen der Dateien. Der Rest wird wiederhergestellt. [Repariere](/de/docs/apps/backup/box-backups/#schäden-und-reparatur) das Backup oder nimm die Datei aus einer älteren Version.
 
 Dateien kommen mit Besitzer, Gruppe, Rechten, ACLs und Zeiten zurück. Kommen sie in einen anderen freigegebenen Ordner oder ein anderes Home als das, aus dem sie stammen, oder stammen sie von einer anderen Box, bekommen sie stattdessen den Besitzer und die Rechte des Ordners, in den sie kommen, damit dessen Benutzer sie öffnen können. Eine Wiederherstellung ist eine Aufgabe der Box: Ihr Fortschritt steht in der Aufgabenliste und auf der Seite, und am Ende sagt die Seite, wie viele Einträge sie wiederhergestellt, ersetzt, daneben gelegt und ausgelassen hat. Eine Wiederherstellung wartet, solange ein Lauf oder eine Prüfung desselben Backups läuft ([`backup.job.busy`](/de/docs/reference/errors/#backup.job.busy)).
 
@@ -51,7 +51,7 @@ Jede Wiederherstellung und jeder Download steht im Log Center in der Quelle **au
 
 ## Apps
 
-Oben zeigt eine Version auch die [Apps](/de/docs/admin/backup-jobs/#apps), die sie enthält. Hake eine App an und stell sie **An den ursprünglichen Ort** wieder her, dann hat sie wieder den Stand dieser Version: ihre Dateien, ihre Datenbanken und was sie sich für jeden Benutzer merkt. Was sie seitdem gespeichert hat, wird ersetzt, denn die Dateien einer App gehören zusammen; die Frage nach schon vorhandenen Dateien kommt deshalb nicht.
+Oben zeigt eine Version auch die [Apps](/de/docs/apps/backup/box-backups/#apps), die sie enthält. Hake eine App an und stell sie **An den ursprünglichen Ort** wieder her, dann hat sie wieder den Stand dieser Version: ihre Dateien, ihre Datenbanken und was sie sich für jeden Benutzer merkt. Was sie seitdem gespeichert hat, wird ersetzt, denn die Dateien einer App gehören zusammen; die Frage nach schon vorhandenen Dateien kommt deshalb nicht.
 
 Die App hält für die Wiederherstellung an und startet danach mit den wiederhergestellten Daten. Startet sie damit nicht, oder ist eine ihrer Dateien im Backup beschädigt, behält sie ihre Daten von vorher oder bekommt sie zurück, und die Wiederherstellung endet mit [`backup.restore.failed`](/de/docs/reference/errors/#backup.restore.failed) und dem Grund. Auch nach einem Stromausfall mittendrin hat die App ihre Daten von vorher.
 
@@ -73,7 +73,7 @@ Der Dialog bietet drei Orte an:
 
 **Vorhandenes Backup öffnen** öffnet ein Box-Backup, das schon auf einem Ziel liegt: von einer Box, die kaputtging, von dieser vor einer Neuinstallation oder von deiner anderen Box.
 
-1. **Wo?** Wähle ein Ziel, das die Box schon hat, oder richte den Ort mit Benutzer und Passwort ein, wie bei einem [neuen Box-Backup](/de/docs/admin/backup-jobs/).
+1. **Wo?** Wähle ein Ziel, das die Box schon hat, oder richte den Ort mit Benutzer und Passwort ein, wie bei einem [neuen Box-Backup](/de/docs/apps/backup/box-backups/).
 2. **Welches Backup?** Die Box durchsucht den Ordner des Ziels, zwei Ordner tief, und listet die Backups auf, die sie findet, mit der Zahl ihrer Versionen. Wähle eins und gib seinen Schlüssel ein, den die alte Box beim Anlegen des Backups gezeigt hat.
 
 Die Seite zeigt dann seine Versionen, und du stellst wie gewohnt wieder her. Ordner, die diese Box nicht kennt, erscheinen mit ihrem Pfad auf der alten Box, etwa `tank/photos`, und können nur **in einen anderen Ordner**; liegt wieder ein freigegebener Ordner am selben Pfad, geht auch **An den ursprünglichen Ort**. Das Öffnen ändert nichts an den Versionen des Backups, und es läuft nie von selbst: Unter **Box-Backups** steht dabei **Zum Wiederherstellen geöffnet**. Willst du darin weitersichern, zum Beispiel auf der neu installierten Box, füge unter **Bearbeiten** Ordner hinzu und schalte es ein.

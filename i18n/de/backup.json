@@ -3,7 +3,7 @@
     "title": "Ziele",
     "toolbar": "Ziele",
     "add": "Ziel hinzufügen",
-    "intro": "Ein Ziel ist ein Ort außerhalb der Box, an den Backups gehen: ein Server, den die Box über SSH erreicht, zum Beispiel eine gemietete Storage-Box, oder ein Ordner, den ein anderes NAS oder ein PC in deinem Netzwerk freigibt (SMB).",
+    "intro": "Ein Ziel ist ein Ort außerhalb der Box, an den Backups gehen: ein Server, den die Box über SSH erreicht, zum Beispiel gemieteter Speicherplatz, oder ein Ordner, den ein anderes NAS oder ein PC in deinem Netzwerk freigibt (SMB).",
     "emptyTitle": "Noch kein Ziel",
     "empty": "Füge den Server oder Netzwerkordner hinzu, auf den deine Backups sollen.",
     "loading": "Ziele werden geladen",
@@ -54,7 +54,7 @@
     "confirm": "Das ist mein Server",
     "saved": "{name} ist gespeichert. Trag seinen öffentlichen Schlüssel auf dem Server ein und teste dann die Verbindung.",
     "continue": "Weiter zum Backup",
-    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel eine gemietete Storage-Box, oder ein Netzwerkordner. Danach wählst du Ordner und Zeitplan.",
+    "first": "Zuerst der Ort, an den dein Backup geht: ein Server, den du über SSH erreichst, zum Beispiel gemieteter Speicherplatz, oder ein Netzwerkordner. Danach wählst du Ordner und Zeitplan.",
     "found": "Die Box hat {host} gefunden. Dieser Fingerabdruck weist den Server aus; vergleich ihn, falls dein Anbieter einen zeigt. Ab jetzt verbindet sich die Box unter dieser Adresse mit keinem anderen Server.",
     "fingerprintHelp": "Wo finde ich den Fingerabdruck?",
     "settingUp": "Der Zugang wird eingerichtet…",
@@ -96,7 +96,7 @@
     "add": "Box-Backup hinzufügen",
     "list": "Box-Backups",
     "loading": "Backups werden geladen",
-    "intro": "Kopien von Ordnern und Apps dieser Box auf einem anderen Server oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
+    "intro": "Kopien von Ordnern und Apps dieser Box auf einem anderen Gerät, gemietetem Speicher oder einer zweiten Box. Geht die Box kaputt oder eine Datei verloren, holst du sie von dort zurück.",
     "emptyTitle": "Noch kein Box-Backup",
     "empty": "Füge das erste Backup von freigegebenen Ordnern, Home-Ordnern und Apps auf ein Ziel hinzu.",
     "status": {
@@ -752,7 +752,7 @@
       },
       "storage": {
         "title": "Gemieteter Speicher",
-        "text": "Zum Beispiel eine Storage-Box im Internet"
+        "text": "Zum Beispiel Speicherplatz im Internet"
       },
       "box": {
         "title": "Zweite Pithyx-Box",

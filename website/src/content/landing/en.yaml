@@ -26,7 +26,7 @@ features:
         icon: 'files',
         title: 'Files and sharing',
         text: 'A file manager in the browser with a recycle bin and previous versions, and shared folders over SMB 3, SFTP, WebDAV and FTP.',
-        href: '/docs/user/files/',
+        href: '/docs/apps/files/',
       }
     - {
         icon: 'apps',
@@ -48,13 +48,13 @@ features:
       }
     - {
         icon: 'updates',
-        title: 'Updates and backup',
-        text: 'Signed system updates with a snapshot before each one and an automatic way back when the new version fails its check. Users, shared folders and settings go into one backup file encrypted with your password.',
-        href: '/docs/install/updates/',
+        title: 'Backup and updates',
+        text: 'Encrypted backups of folders and apps to another NAS, a PC, rented storage or a second box, with versions and a restore test every month. Signed system updates go back by themselves when the new version fails its check.',
+        href: '/docs/apps/backup/',
       }
 why:
   title: Why Pithyx
-  intro: 'Pithyx is for people who want their files and apps on hardware they own, managed in a browser, without an account anywhere. Version 1.0 is marked beta: we consider it stable, but it still has to prove itself in everyday use, so keep a backup.'
+  intro: 'Pithyx is for people who want their files and apps on hardware they own, managed in a browser, without an account anywhere. It is marked beta: we consider it stable, but it still has to prove itself in everyday use, so keep a backup.'
   items:
     - {
         title: 'Free and open',
@@ -164,6 +164,6 @@ ai:
   copied: Copied
 cta:
   title: Want to try it?
-  text: 'Pithyx 1.0 is marked beta. The guide walks you through the image, the USB stick and the web installer. Keep a backup of data you care about.'
+  text: 'Pithyx is marked beta. The guide walks you through the image, the USB stick and the web installer. Keep a backup of data you care about.'
   primary: { label: How to install, href: /docs/install/usb-stick/ }
   secondary: { label: Star on GitHub, href: https://github.com/pithyx/pithyx }
