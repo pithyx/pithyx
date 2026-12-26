@@ -118,11 +118,11 @@ async function saveLocal(
 
 /**
  * Saves every locked image per architecture with the local Docker into `folder`, and returns them as package files
- * `backend/images/<arch>/<config digest>.tar`. It first saves what Docker already has, by the image id of the classic
- * image store (the config digest) or by the platform manifest's digest (the containerd image store, where the image id
- * is the manifest's or the index's digest), and checks that the archive holds the locked config. Anything else is
- * pulled by the manifest's digest first; an image `pithyx build` made for this machine (`pithyx.local/*`) is never
- * pulled. A failure names every attempt.
+ * `backend/images/<arch>/<config digest>.tar`. It first saves what Docker already has, by the image id of the
+ * classic image store (the config digest) or by the locked digest or the platform manifest's (the containerd image
+ * store, which knows an image with an index only by the index's digest), and checks that the archive holds the
+ * locked config. Anything else is pulled by the manifest's digest first; an image `pithyx build` made for this
+ * machine (`pithyx.local/*`) is never pulled. A failure names every attempt.
  */
 export async function saveImages(
   lock: ImagesLock,
@@ -131,7 +131,7 @@ export async function saveImages(
 ): Promise<PackageEntry[]> {
   const entries: PackageEntry[] = [];
   for (const [reference, platforms] of Object.entries(lock.images)) {
-    const { registry, repository } = parseReference(reference);
+    const { registry, repository, digest } = parseReference(reference);
     const name = registry === 'registry-1.docker.io' ? repository : `${registry}/${repository}`;
     for (const arch of ARCHITECTURES) {
       const platform = platforms[arch];
@@ -144,17 +144,11 @@ export async function saveImages(
         continue;
       }
       const pinned = `${name}@${platform.manifest}`;
+      const local = [platform.config, `${name}@${digest}`, pinned, platform.manifest];
       const file = join(folder, `${arch}-${hex}.tar`);
       const failures: string[] = [];
       console.log(`Saving ${pinned} for ${arch}`);
-      let saved = await saveLocal(
-        run,
-        [platform.config, pinned, platform.manifest],
-        arch,
-        hex,
-        file,
-        failures,
-      );
+      let saved = await saveLocal(run, [...new Set(local)], arch, hex, file, failures);
       if (!saved && registry === LOCAL_PREFIX) {
         throw new Error(
           `${pinned} was built for this machine, but the local Docker does not have it; run pithyx build again.\n  ${failures.join('\n  ')}`,
