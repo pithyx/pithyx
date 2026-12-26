@@ -2490,7 +2490,7 @@
       "params": {
         "path": "backups/media"
       },
-      "expected": "There is already a repository in backups/media. To use it, connect it with its key instead of making a new one."
+      "expected": "There is already a backup in the folder backups/media. Give the new one another name, or choose Restore > Open an existing backup to go on with the old one and its key."
     },
     "backup.repository.locked": {
       "params": {},

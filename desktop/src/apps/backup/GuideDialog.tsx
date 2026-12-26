@@ -1,7 +1,7 @@
 import type { PithyxApp } from '@pithyx/sdk';
 import { Button, Checkbox, Dialog, Radio, RadioGroup, Select, TextField } from '@pithyx/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../desktop/format';
 import { ErrorNotice } from '../../errors/ErrorNotice';
@@ -394,6 +394,18 @@ export function GuideDialog({
       </Button>
     );
 
+  // On a small screen the answer of the server appears below the fields, out of sight.
+  const content = useRef<HTMLDivElement>(null);
+  const answered = [connect, find, found, openBackup, create].some((call) => call.isError);
+  const waiting = connect.isPending || find.isPending;
+  useEffect(() => {
+    if (answered || waiting) {
+      content.current
+        ?.querySelector(answered ? '[role=alert]' : '[role=status]')
+        ?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [answered, waiting]);
+
   return (
     <Dialog
       isOpen
@@ -419,7 +431,7 @@ export function GuideDialog({
         </>
       }
     >
-      <div className={styles.form}>
+      <div ref={content} className={styles.form}>
         <ol className={styles.guideSteps} aria-label={t('guide.steps')}>
           {steps.map((entry, index) => (
             <li
