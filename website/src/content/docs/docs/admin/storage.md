@@ -28,7 +28,7 @@ A disk is **Not available** when:
 A disk **Needs confirmation** when it has partitions, file systems or other signatures, or has not been checked yet. For a disk with contents Pithyx says "Holds data" and lists the partitions, file systems and signatures it found. Type its serial number exactly as shown to use it. Empty disks are **Available**. A replacement disk (see below) always needs its serial, even when it is empty.
 
 :::danger[Everything on a confirmed disk is lost]
-Confirming with the serial number clears the disk: Pithyx runs `zpool labelclear -f` on pool members, then `wipefs --all` on the partitions and the disk. There is no undo. Check the serial against the label on the disk.
+Confirming with the serial number clears the disk: Pithyx stops software RAIDs of another system on it (`mdadm --stop`), runs `zpool labelclear -f` on pool members, then `wipefs --all` on the partitions and the disk. There is no undo. Check the serial against the label on the disk.
 :::
 
 If a disk changed after the plan was shown, nothing is changed and you get [`storage.plan.stale`](/docs/reference/errors/#storage.plan.stale). A plan expires after 10 minutes ([`storage.plan.expired`](/docs/reference/errors/#storage.plan.expired)); show it again.

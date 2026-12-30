@@ -103,6 +103,30 @@ public sealed class ZfsPlansTests
             steps.Take(3).Select(Line));
     }
 
+    [Fact]
+    public void SoftwareRaidsOfAnotherSystemAreStoppedOnceBeforeTheirDisksAreCleared()
+    {
+        BlockDevice Partition(string name, params BlockDevice[] children) =>
+            new(name, $"/dev/{name}", $"scsi-{name}", "8:1", "part", "linux_raid_member", [], children);
+        var inner = new BlockDevice("md0p1", "/dev/md0p1", null, "259:0", "part", "zfs_member", [], []);
+        var system = new BlockDevice("md0", "/dev/md0", null, "9:0", "raid1", null, [], [inner]);
+        var incomplete = new BlockDevice("md127", "/dev/md127", null, "9:127", "md", null, [], []);
+        var first = Disk("a", new(["gpt"]), Partition("a1", system), Partition("a3", incomplete));
+        var second = Disk("b", new(["gpt"]), Partition("b1", system));
+
+        var steps = ZfsPlans.CreatePool("tank", "mirror", [first, second]);
+
+        Assert.Equal(
+            [
+                ["mdadm", "--stop", "/dev/md0"],
+                ["mdadm", "--stop", "/dev/md127"],
+                ["wipefs", "--all", "/dev/disk/by-id/scsi-a1", "/dev/disk/by-id/scsi-a3", "/dev/disk/by-id/scsi-a"],
+                ["wipefs", "--all", "/dev/disk/by-id/scsi-b1", "/dev/disk/by-id/scsi-b"],
+            ],
+            steps.Take(4).Select(Line));
+        Assert.Equal([["id-a", "id-b"], ["id-a"]], steps.Take(2).Select(step => step.DiskIds));
+    }
+
     [Theory]
     [InlineData("Tank")]
     [InlineData("1tank")]

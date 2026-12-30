@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).
 - `pithyx pack --images` finds an image `pithyx build` made on a Docker with the containerd image store, the default of new installations of Docker 29; it asked for a digest that store does not know and said to build again (#486).
 
 ## [1.4.0] - 2026-12-26

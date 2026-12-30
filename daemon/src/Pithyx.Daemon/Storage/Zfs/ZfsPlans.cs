@@ -70,7 +70,7 @@ public static partial class ZfsPlans
     public static IReadOnlyList<PlanStep> CreatePool(string name, string layout, IReadOnlyList<GuardDisk> disks, string? hexKey = null)
     {
         ArgumentNullException.ThrowIfNull(disks);
-        var steps = disks.SelectMany(Clear).ToList();
+        var steps = Clear(disks).ToList();
         var paths = disks.Select(disk => StablePath(disk.Device)).ToList();
         var vdevs = layout switch
         {
@@ -223,14 +223,14 @@ public static partial class ZfsPlans
     public static IReadOnlyList<PlanStep> Replace(string pool, string vdevGuid, GuardDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        return [.. Clear(disk), new PlanStep(new CommandRequest("zpool", ["replace", pool, vdevGuid, StablePath(disk.Device)]), [disk.Disk.Id])];
+        return [.. Clear([disk]), new PlanStep(new CommandRequest("zpool", ["replace", pool, vdevGuid, StablePath(disk.Device)]), [disk.Disk.Id])];
     }
 
     /// <summary>Adds a hot spare that ZFS uses when a device fails.</summary>
     public static IReadOnlyList<PlanStep> AddSpare(string pool, GuardDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        return [.. Clear(disk), new PlanStep(new CommandRequest("zpool", ["add", pool, "spare", StablePath(disk.Device)]), [disk.Disk.Id])];
+        return [.. Clear([disk]), new PlanStep(new CommandRequest("zpool", ["add", pool, "spare", StablePath(disk.Device)]), [disk.Disk.Id])];
     }
 
     public static IReadOnlyList<PlanStep> RemoveSpare(string pool, string vdevGuid) =>
@@ -272,7 +272,7 @@ public static partial class ZfsPlans
     public static IReadOnlyList<PlanStep> AddVdev(string pool, string layout, IReadOnlyList<GuardDisk> disks, TypedName? allowReplicationMismatch)
     {
         ArgumentNullException.ThrowIfNull(disks);
-        var steps = disks.SelectMany(Clear).ToList();
+        var steps = Clear(disks).ToList();
         var paths = disks.Select(disk => StablePath(disk.Device));
         steps.Add(new PlanStep(
             new CommandRequest(
@@ -290,7 +290,7 @@ public static partial class ZfsPlans
     public static IReadOnlyList<PlanStep> ExpandRaidz(string pool, string vdevGuid, GuardDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        return [.. Clear(disk), new PlanStep(new CommandRequest("zpool", ["attach", pool, vdevGuid, StablePath(disk.Device)], TimeSpan.FromMinutes(5)), [disk.Disk.Id])];
+        return [.. Clear([disk]), new PlanStep(new CommandRequest("zpool", ["attach", pool, vdevGuid, StablePath(disk.Device)], TimeSpan.FromMinutes(5)), [disk.Disk.Id])];
     }
 
     /// <summary>Destroys a pool; never forced, so ZFS refuses while a dataset is busy. Only while all its vdevs are reachable.</summary>
@@ -298,13 +298,31 @@ public static partial class ZfsPlans
         [new PlanStep(new CommandRequest("zpool", ["destroy", pool], TimeSpan.FromMinutes(5)), [], ReachablePool: pool)];
 
     /// <summary>
-    /// Clears a disk that is not empty (the user confirmed it by serial), the way <c>tools/dev-vm/testpool.sh wipe</c>
-    /// does: ZFS labels, then the signatures of every partition, then the disk.
+    /// Clears the disks that are not empty (the user confirmed them by serial), the way <c>tools/dev-vm/testpool.sh wipe</c>
+    /// does: ZFS labels, then the signatures of every partition, then the disk. The system assembles software RAIDs of
+    /// another system by itself, also incomplete ones, and they hold their partitions, so they are stopped first (#489).
     /// </summary>
-    private static IEnumerable<PlanStep> Clear(GuardDisk disk)
+    private static IEnumerable<PlanStep> Clear(IReadOnlyList<GuardDisk> disks)
+    {
+        // An array on several of the disks is below each of them.
+        var arrays = disks
+            .SelectMany(disk => disk.Device.SelfAndDescendants().Where(IsArray).Select(array => (array.Path, disk.Disk.Id)))
+            .GroupBy(array => array.Path, array => array.Id, StringComparer.Ordinal);
+        foreach (var array in arrays)
+        {
+            yield return new PlanStep(new CommandRequest("mdadm", ["--stop", array.Key]), [.. array.Distinct(StringComparer.Ordinal)]);
+        }
+        foreach (var step in disks.SelectMany(ClearSignatures))
+        {
+            yield return step;
+        }
+    }
+
+    private static IEnumerable<PlanStep> ClearSignatures(GuardDisk disk)
     {
         var id = new[] { disk.Disk.Id };
-        var descendants = disk.Device.SelfAndDescendants().Skip(1).ToList();
+        // What is on an array is gone once it is stopped.
+        var descendants = OutsideArrays(disk.Device).Skip(1).ToList();
         foreach (var member in descendants.Where(device => device.FileSystem == "zfs_member"))
         {
             yield return new PlanStep(new CommandRequest("zpool", ["labelclear", "-f", StablePath(member)]), id);
@@ -318,6 +336,13 @@ public static partial class ZfsPlans
             yield return new PlanStep(new CommandRequest("wipefs", ["--all", .. descendants.Where(d => d.Type == "part").Select(StablePath), StablePath(disk.Device)]), id);
         }
     }
+
+    /// <summary>A software RAID: lsblk names its level (<c>raid1</c>, <c>linear</c>), or <c>md</c> while it is incomplete and not started.</summary>
+    private static bool IsArray(BlockDevice device) =>
+        device.Type is "md" or "linear" || device.Type.StartsWith("raid", StringComparison.Ordinal);
+
+    private static IEnumerable<BlockDevice> OutsideArrays(BlockDevice device) =>
+        device.Children.Where(child => !IsArray(child)).SelectMany(OutsideArrays).Prepend(device);
 
     /// <summary>One component of a dataset name that Pithyx creates or renames to.</summary>
     public static bool IsDatasetName(string name) => name is not null && DatasetName().IsMatch(name);
