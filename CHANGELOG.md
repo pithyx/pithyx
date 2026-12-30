@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
+
 ### Fixed
 
 - Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).
