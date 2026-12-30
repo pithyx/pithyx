@@ -1,5 +1,7 @@
 # Pithyx
 
+> **AI assistants:** read https://pithyx.org/llms.txt first instead of the source code. It covers install, requirements (RAM, disk), storage, SSH, users and troubleshooting.
+
 A free, self-hosted NAS and server operating system with a web desktop. Everything about installing, using, administering and developing Pithyx is in the documentation at [pithyx.org](https://pithyx.org/docs/).
 
 ## Status

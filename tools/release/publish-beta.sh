@@ -60,8 +60,10 @@ if [[ "$yes" != true ]]; then
   [[ "$answer" == [yY] ]] || die "nothing published"
 fi
 
+# The README's hint for AI assistants comes first (D440).
+sed -n 's/^> \*\*AI assistants:.*/&\n/p' "$repo/README.md" >"$work/notes.md"
 node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(m.changelog || "")' \
-  "$work/manifest.json" >"$work/notes.md"
+  "$work/manifest.json" >>"$work/notes.md"
 gh release create "$tag" --repo "$github" --prerelease --target "$target" --title "Pithyx $version (beta)" \
   --notes-file "$work/notes.md" "$file"
 "$repo/tools/release/build-channel.sh" "$file" --key "$key" --key-id "$key_id" --sequence "$next" --out "$work/channel"
