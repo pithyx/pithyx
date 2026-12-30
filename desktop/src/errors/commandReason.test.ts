@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandOutput, commandReason } from './commandOutput';
+import { commandReason } from './commandReason';
 
 describe('the message of a failed command', () => {
   it.each([
@@ -11,10 +11,5 @@ describe('the message of a failed command', () => {
     ["cannot open 'tank': no such pool", undefined],
   ])('%s', (output, reason) => {
     expect(commandReason(output)).toBe(reason);
-  });
-
-  it('is empty without one', () => {
-    expect(commandOutput({ stderr: ' busy\n' })).toBe('busy');
-    expect(commandOutput({ exitCode: 1 })).toBe('');
   });
 });

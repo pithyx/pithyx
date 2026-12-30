@@ -11,8 +11,3 @@ const reasons: readonly [CommandReason, RegExp][] = [
 export function commandReason(output: string): CommandReason | undefined {
   return reasons.find(([, pattern]) => pattern.test(output))?.[0];
 }
-
-/** What the failed command of an error said (`params.stderr`), English as the program wrote it. */
-export function commandOutput(params: Record<string, unknown>): string {
-  return typeof params.stderr === 'string' ? params.stderr.trim() : '';
-}
