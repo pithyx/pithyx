@@ -93,6 +93,15 @@ Ein Pool, der zuletzt von einem anderen System benutzt wurde, zeigt „Von einem
 Speicher hat keine Schaltfläche, um eine einzelne Platte später in einen Spiegel zu verwandeln.
 :::
 
+## Wenn ein Speicherbefehl fehlschlägt
+
+Lehnt ZFS oder ein anderes Werkzeug einen Schritt ab, zeigt der Dialog den Fehler [`storage.command.failed`](/de/docs/reference/errors/#storage.command.failed) mit dem Grund in einfachen Worten, wenn Pithyx ihn kennt, darunter die Meldung des Werkzeugs auf Englisch und einen Link zum Eintrag des Fehlers in dieser Doku. Schritte nach dem fehlgeschlagenen werden nicht ausgeführt. Das Log Center hat den ganzen Befehl unter **System**.
+
+- **Etwas benutzt es noch** ("Device or resource busy", "pool is busy"): Ein Programm oder ein Benutzer hat dort eine Datei offen. Schließ sie und versuch es erneut. Nach einem Neustart der Box hält nichts mehr etwas offen.
+- **Kein Platz mehr**: Lösch Dateien und die Snapshots, die gelöschte Dateien festhalten.
+- **Nur lesen**: Ein Pool, der nur lesend importiert wurde, bleibt es, bis du ihn exportierst und neu importierst.
+- **Eine Platte hat nicht geantwortet** ("Input/output error"): Sieh dir die Platte unter **Platten** und ihre Kabel an, bevor du es erneut versuchst.
+
 ## Verschlüsselung
 
 Ein Pool wird beim Anlegen verschlüsselt oder nie: Der Assistent fragt „Soll der Pool verschlüsselt werden?“, und nachträglich lässt sich ein Pool nicht verschlüsseln. **Mit einem Schlüssel verschlüsseln** nutzt die native Verschlüsselung von ZFS (AES-256-GCM) auf `<pool>/pithyx`, sodass alles, was Pithyx auf dem Pool ablegt, mit einem Schlüssel verschlüsselt ist: freigegebene Ordner, Home-Ordner, Apps und ihre Daten, das Log-Archiv und die Vorschaubilder. Das Wurzel-Dataset des Pools enthält keine Daten und bleibt unverschlüsselt.

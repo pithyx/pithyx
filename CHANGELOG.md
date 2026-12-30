@@ -8,10 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- When a storage command fails, the dialog says why: the reason in plain words when Pithyx knows it, such as a disk that is still in use, the tool's own message and a link to the docs. Snapshots, scrubs, imports and app data report the message too, not only pool actions (#495).
 - The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
 
 ### Fixed
 
+- Pools: when an export or destroy fails because something still uses the pool, the folders ZFS had already unmounted are mounted again; home folders could be empty until the next restart (#500).
 - Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).
 - `pithyx pack --images` finds an image `pithyx build` made on a Docker with the containerd image store, the default of new installations of Docker 29; it asked for a digest that store does not know and said to build again (#486).
 
