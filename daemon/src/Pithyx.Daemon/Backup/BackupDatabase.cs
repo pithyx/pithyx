@@ -216,6 +216,11 @@ public static class BackupDatabase
                 var before = categories.Contains(BackupCategory.Backups) ? "backup.shares" : "temp.restore_shares";
                 await connection.ExecuteAsync(FollowShares(before), transaction: transaction);
             }
+            if ((users || shares || categories.Contains(BackupCategory.Backups)) && !(users && shares && categories.Contains(BackupCategory.Backups)))
+            {
+                // The ids stored in a version fit only the users and shared folders it was made with (D446).
+                await connection.ExecuteAsync("UPDATE main.backup_versions SET own = 0", transaction: transaction);
+            }
             // The first column of each row names the table with a broken key.
             var broken = (await connection.QueryAsync<string>("PRAGMA main.foreign_key_check", transaction: transaction)).Distinct(StringComparer.Ordinal).ToList();
             if (broken.Count > 0)

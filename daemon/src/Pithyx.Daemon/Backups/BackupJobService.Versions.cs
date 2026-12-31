@@ -20,7 +20,7 @@ public sealed partial class BackupJobService
         """
         SELECT id AS Id, snapshot AS Snapshot, time AS Time, files AS Files, bytes AS Bytes, added_bytes AS AddedBytes,
             files_added AS FilesAdded, files_changed AS FilesChanged, files_removed AS FilesRemoved, protected AS Protected,
-            keep AS Keep, changes AS Changes, paths AS Paths, tested_at AS TestedAt
+            keep AS Keep, changes AS Changes, paths AS Paths, tested_at AS TestedAt, own AS Own
         FROM backup_versions
         """;
 
@@ -149,8 +149,9 @@ public sealed partial class BackupJobService
             await connection.ExecuteAsync(
                 """
                 INSERT INTO backup_versions (job_id, snapshot, origin, time, files, bytes, added_bytes, files_added, files_changed,
-                    files_removed, protected, keep, changes, paths)
-                VALUES (@jobId, @Id, @Origin, @time, @Files, @Bytes, @AddedBytes, @FilesAdded, @FilesChanged, @removed, @protect, @keep, @changes, @paths)
+                    files_removed, protected, keep, changes, paths, own)
+                VALUES (@jobId, @Id, @Origin, @time, @Files, @Bytes, @AddedBytes, @FilesAdded, @FilesChanged, @removed, @protect, @keep, @changes, @paths,
+                    @isMade OR EXISTS (SELECT 1 FROM backup_runs WHERE job_id = @jobId AND kind IN ('backup', 'repair') AND snapshot = @Origin))
                 ON CONFLICT (job_id, origin) DO UPDATE SET
                     snapshot = excluded.snapshot,
                     time = excluded.time,
@@ -163,7 +164,8 @@ public sealed partial class BackupJobService
                     protected = excluded.protected,
                     keep = CASE WHEN @keepKnown THEN excluded.keep ELSE keep END,
                     changes = coalesce(excluded.changes, changes),
-                    paths = excluded.paths
+                    paths = excluded.paths,
+                    own = max(own, excluded.own)
                 """,
                 new
                 {
@@ -184,6 +186,7 @@ public sealed partial class BackupJobService
                         ? JsonSerializer.Serialize(diff!.Changes.Select(change => new { path = ShareRelative(change.Path, sources), change = Text(change.Change) }), _json)
                         : null,
                     paths = snapshot.Paths.Count > 0 ? JsonSerializer.Serialize(snapshot.Paths) : null,
+                    isMade = snapshot == newest,
                 },
                 transaction);
         }
@@ -265,6 +268,7 @@ public sealed partial class BackupJobService
         public string? Changes { get; init; }
         public string? Paths { get; init; }
         public string? TestedAt { get; init; }
+        public long Own { get; init; }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Version {Snapshot} of backup job {JobId} protected: {Protected}")]

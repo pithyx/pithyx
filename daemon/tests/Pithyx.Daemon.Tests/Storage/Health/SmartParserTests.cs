@@ -81,6 +81,16 @@ public sealed class SmartParserTests
         Assert.Equal(("warning", 24L, 2L, 5L, "failed"), (warning.State, warning.ReallocatedSectors, warning.PendingSectors, warning.MediaErrors, warning.LastSelfTest));
     }
 
+    // The output of a real SAS disk (smartmontools 7.5) without its name and serial number.
+    [Fact]
+    public void ARealSasDiskIsReadAsTheHandWrittenOnes()
+    {
+        var reading = SmartParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "smart", "real-sas-healthy.json")), 0);
+
+        Assert.Equal(("passed", 0L, 0L, 0L, "passed"), (reading.State, reading.ReallocatedSectors, reading.PendingSectors, reading.MediaErrors, reading.LastSelfTest));
+        Assert.Equal((38, 39165L), (reading.TemperatureCelsius, reading.PowerOnHours));
+    }
+
     [Theory]
     [InlineData(0, "passed")]
     [InlineData(2, "aborted")]
