@@ -666,7 +666,8 @@
     },
     "disk": {
       "not_found": "Die Platte ist nicht mehr vorhanden. Lade die Liste neu und wähle noch einmal.",
-      "refused": "Die Platte darf nicht verwendet werden: {reason, select, system_disk {sie enthält das System} mounted {ein Dateisystem darauf ist in Benutzung} pool_member {sie gehört zu einem Pool} not_test_disk {sie ist keine eingetragene Testplatte} other {sie ist nicht sicher verwendbar}}."
+      "refused": "Die Platte darf nicht verwendet werden: {reason, select, system_disk {sie enthält das System} mounted {ein Dateisystem darauf ist in Benutzung} pool_member {sie gehört zu einem Pool} not_test_disk {sie ist keine eingetragene Testplatte} other {sie ist nicht sicher verwendbar}}.",
+      "too_small": "{disk} ist zu klein: Eine Spiegelplatte muss mindestens so groß sein wie die Platte, die sie spiegelt."
     },
     "encryption": {
       "unavailable": "Diese Box kann keine Pools verschlüsseln. Ein Pool lässt sich nur beim Anlegen verschlüsseln; leg ihn also nur dann unverschlüsselt an, wenn das für seine Daten in Ordnung ist.",
@@ -724,6 +725,7 @@
     },
     "vdev": {
       "not_found": "Der Pool hat dieses Gerät nicht (mehr). Lade neu und wähle noch einmal.",
+      "not_mirror": "Nur eine einzelne Platte oder ein Spiegel kann eine Spiegelplatte bekommen; {vdev} ist keins von beiden.",
       "not_raidz": "Nur eine RAID-Z-Gruppe lässt sich um eine Platte erweitern; {vdev} ist keine."
     },
     "volume": {

@@ -284,10 +284,11 @@ public static partial class ZfsPlans
     }
 
     /// <summary>
-    /// Attaches a disk to a raidz vdev (OpenZFS 2.3 RAID-Z expansion); ZFS then spreads the data over one more disk. The
-    /// vdev is named by its GUID, which <c>zpool attach</c> accepts like its name <c>raidz1-0</c>.
+    /// Attaches a disk to a raidz vdev (OpenZFS 2.3 RAID-Z expansion), over which ZFS then spreads the data, or to a
+    /// single disk or a disk of a mirror, which ZFS then copies onto it. The vdev is named by its GUID, which
+    /// <c>zpool attach</c> accepts like its name <c>raidz1-0</c>.
     /// </summary>
-    public static IReadOnlyList<PlanStep> ExpandRaidz(string pool, string vdevGuid, GuardDisk disk)
+    public static IReadOnlyList<PlanStep> Attach(string pool, string vdevGuid, GuardDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
         return [.. Clear([disk]), new PlanStep(new CommandRequest("zpool", ["attach", pool, vdevGuid, StablePath(disk.Device)], TimeSpan.FromMinutes(5)), [disk.Disk.Id])];

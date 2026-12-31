@@ -462,7 +462,14 @@
       "button": "Platten hinzufügen…",
       "title": "Platten zu {pool} hinzufügen",
       "explain": "Die gewählten Platten werden eine neue Gruppe in {pool}, und der Pool wächst um ihren Platz. Daten, die schon auf dem Pool liegen, bleiben, wo sie sind.",
-      "run": "Platten hinzufügen"
+      "run": "Platten hinzufügen",
+      "singleHint": "Die Daten auf {pool} liegen auf einer einzelnen Platte. Willst du sie schützen, wähle stattdessen „Spiegelplatte hinzufügen…“ bei dieser Platte. Platten, die du hier hinzufügst, machen den Pool nur größer; fällt eine davon aus, sind die Daten verloren, und sie lassen sich nie wieder entfernen."
+    },
+    "mirror": {
+      "button": "Spiegelplatte hinzufügen…",
+      "title": "Spiegelplatte zu {pool} hinzufügen",
+      "explain": "Die Platte wird eine Kopie von {vdev}: ZFS kopiert die Daten darauf und hält ab dann beide gleich, sodass die Daten den Ausfall einer Platte überstehen. Der Pool bleibt dabei nutzbar und wird nicht größer. Die neue Platte muss mindestens so groß sein.",
+      "run": "Spiegelplatte hinzufügen"
     },
     "expand": {
       "button": "Um eine Platte erweitern…",

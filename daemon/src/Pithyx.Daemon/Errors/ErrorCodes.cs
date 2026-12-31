@@ -1421,7 +1421,7 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string StorageAlertNotFound = "storage.alert.not_found";
 
-    /// <summary>A storage command of a plan failed; <c>params.command</c> is the program, <c>params.exitCode</c> its exit code.</summary>
+    /// <summary>A storage command of a plan failed; <c>params.command</c> is the program, <c>params.exitCode</c> its exit code, <c>params.stderr</c> the first 500 characters of what it said.</summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string StorageCommandFailed = "storage.command.failed";
 
@@ -1492,6 +1492,10 @@ public static class ErrorCodes
     /// <summary>A disk named in the request does not exist (any more); <c>params.disk</c> is its id.</summary>
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string StorageDiskNotFound = "storage.disk.not_found";
+
+    /// <summary>A mirror disk is smaller than the group it would join; <c>params.disk</c> is its device name.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string StorageDiskTooSmall = "storage.disk.too_small";
 
     /// <summary>The disk guard refused a disk; <c>params.disk</c> is its id and <c>params.reason</c> the guard's reason.</summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
@@ -1720,6 +1724,10 @@ public static class ErrorCodes
     /// <summary>A volume that is not sparse must fit the free space; <c>params.availableBytes</c> is what the pool has.</summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string StorageVolumeTooLarge = "storage.volume.too_large";
+
+    /// <summary>Only a single disk or a mirror takes a mirror disk; <c>params.vdev</c> is the vdev's name.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string StorageVdevNotMirror = "storage.vdev.not_mirror";
 
     /// <summary>Only a raidz vdev can be expanded by a disk; <c>params.vdev</c> is the vdev's name.</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]

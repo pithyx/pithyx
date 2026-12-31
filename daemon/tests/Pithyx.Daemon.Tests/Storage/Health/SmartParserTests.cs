@@ -71,6 +71,30 @@ public sealed class SmartParserTests
     }
 
     [Fact]
+    public void ASasDiskWarnsAboutDefectsUncorrectedErrorsAndAFailedSelfTestBeforeItCallsItselfFailing()
+    {
+        var healthy = Parse("sas-healthy", 0);
+        var warning = Parse("sas-warning", 0);
+
+        Assert.Equal(("passed", 0L, 0L, 0L, "passed"), (healthy.State, healthy.ReallocatedSectors, healthy.PendingSectors, healthy.MediaErrors, healthy.LastSelfTest));
+        Assert.Equal((36, 41200L), (healthy.TemperatureCelsius, healthy.PowerOnHours));
+        Assert.Equal(("warning", 24L, 2L, 5L, "failed"), (warning.State, warning.ReallocatedSectors, warning.PendingSectors, warning.MediaErrors, warning.LastSelfTest));
+    }
+
+    [Theory]
+    [InlineData(0, "passed")]
+    [InlineData(2, "aborted")]
+    [InlineData(3, "failed")]
+    [InlineData(7, "failed")]
+    [InlineData(15, "running")]
+    public void TheNewestSelfTestOfASasDiskCounts(int result, string expected)
+    {
+        var json = $$"""{ "smart_status": { "passed": true }, "scsi_self_test_0": { "result": { "value": {{result}} } }, "scsi_self_test_1": { "result": { "value": 5 } } }""";
+
+        Assert.Equal(expected, SmartParser.Parse(json, 0).LastSelfTest);
+    }
+
+    [Fact]
     public void AQemuDiskIsUnsupportedBecauseItIsVirtual()
     {
         var reading = Parse("qemu-scsi", 4);

@@ -91,9 +91,20 @@ A pool last used by another system shows "Used by another system". It needs **Im
 
 **Expand with a disk…** widens a RAID-Z group by one disk. The pool stays usable, the step is irreversible and asks for the pool name, one expansion runs at a time ([`storage.pool.expanding`](/docs/reference/errors/#storage.pool.expanding)), and data already on the pool keeps its old ratio of data to parity until it is written again.
 
-:::note
-Storage has no button to turn a single disk into a mirror later.
+**Add a mirror disk…** at a single disk turns it into a mirror, and at a mirror it adds one more copy. ZFS copies the data onto the new disk while the pool stays usable, and the data is protected once that copy is done. The pool does not get larger, and the new disk has to be at least as large as the pool ([`storage.disk.too_small`](/docs/reference/errors/#storage.disk.too_small)). RAID-Z groups cannot get mirror disks ([`storage.vdev.not_mirror`](/docs/reference/errors/#storage.vdev.not_mirror)).
+
+:::caution
+To protect a pool of one disk, use **Add a mirror disk…** and not **Add disks…**: a second single disk only makes the pool larger, and losing either disk then loses everything.
 :::
+
+## When a storage command fails
+
+If ZFS or another tool refuses a step, the dialog shows the error [`storage.command.failed`](/docs/reference/errors/#storage.command.failed) with the reason in plain words when Pithyx knows it, the tool's own message below it, in English, and a link to the error's entry in these docs. Steps after the failed one are not run. The Log Center has the whole command under **System**.
+
+- **Something is still using it** ("Device or resource busy", "pool is busy"): a program or a user has a file open there. Close it and try again. After a restart of the box nothing holds it any more.
+- **No space left**: delete files, and snapshots that hold deleted files.
+- **Read-only**: a pool that was imported read-only stays so until you export it and import it again.
+- **A disk did not answer** ("Input/output error"): look at the disk under **Disks** and at its cables before you try again.
 
 ## Encryption
 
@@ -145,4 +156,4 @@ Keys go to ZFS on standard input, never as a command argument, and never appear 
 Administrators get a desktop notification when a storage alert appears or worsens, and a second one that starts with "Resolved:" and names the problem when it clears. Alerts cover: pool suspended, degraded, faulted or offline, a missing disk, data errors, scrub errors, a pool 80 percent full (warning) or 90 percent full (critical), and failing or worrying SMART values. You can mute an alert for yourself.
 
 - **Scrub now**, pause, resume and stop. A schedule per pool: Off, Weekly or Monthly (default Monthly).
-- SMART is read with `smartctl -n standby` (30 second timeout), so sleeping disks stay asleep. States: Healthy, Warning, Failing, No SMART, Unknown. Short self-tests run weekly and long ones monthly by default; a sleeping disk is skipped and retried later, never woken.
+- SMART is read with `smartctl -n standby` (30 second timeout), so sleeping disks stay asleep. States: Healthy, Warning, Failing, No SMART, Unknown. Reallocated or pending sectors, media errors or a failed self-test are a Warning; for SAS disks these are the grown defects, the pending defects and the uncorrected read, write and verify errors. Short self-tests run weekly and long ones monthly by default; a sleeping disk is skipped and retried later, never woken.

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Storage: **Add a mirror disk…** turns a pool of a single disk into a mirror, so the data survives a failed disk, and adds further copies to a mirror. **Add disks…** points to it when the pool is a single disk (#484).
+- When a storage command fails, the dialog says why: the reason in plain words when Pithyx knows it, such as a disk that is still in use, the tool's own message and a link to the docs. Snapshots, scrubs, imports and app data report the message too, not only pool actions (#495).
 - The image includes the QEMU guest agent: in a virtual machine the host shows the addresses of the box, shuts it down cleanly and freezes the system disk for its backups. It stays off on real hardware (#497).
 - The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
 - Docs: **Pithyx in a virtual machine** with Proxmox VE as the example (#493), **Troubleshooting** with error messages word for word, and the way to an SSH login step by step (#494).
@@ -19,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Disk health: a SAS disk with new defects, uncorrected errors or a failed self-test shows a warning. Until now it counted as healthy until it reported its own failure (#498).
+- Pools: when an export or destroy fails because something still uses the pool, the folders ZFS had already unmounted are mounted again; home folders could be empty until the next restart (#500).
 - **Restore** in the **Backup** app decides for each restored entry whether it needs the rights of the folder it goes into. One file with the rights of another folder, such as one moved there over SSH, made every file restored with it lose its owner and its own rights (D441, #502).
 - Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).
 - `pithyx pack --images` finds an image `pithyx build` made on a Docker with the containerd image store, the default of new installations of Docker 29; it asked for a digest that store does not know and said to build again (#486).

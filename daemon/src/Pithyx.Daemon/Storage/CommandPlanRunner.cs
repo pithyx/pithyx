@@ -1,6 +1,7 @@
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Files;
+using Pithyx.Daemon.Storage.Zfs;
 
 namespace Pithyx.Daemon.Storage;
 
@@ -69,6 +70,7 @@ public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateServic
                 state.RequireReachable(pool);
             }
 
+            var mounted = Unmounts(step.Command) ? MountedDatasets(step.Command.Arguments[^1]) : [];
             var result = await RunStepAsync(step.Command, cancellationToken);
             for (var retry = 0; retry < BusyRetries && PoolIsBusy(step.Command, result); retry++)
             {
@@ -77,21 +79,15 @@ public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateServic
                 await Task.Delay(BusyRetryDelay, time, cancellationToken);
                 result = await RunStepAsync(step.Command, cancellationToken);
             }
-            if (result.ExitCode != 0 && Zfs.ImportPlans.AsksForForce(step.Command, result))
+            if (result.ExitCode != 0 && ImportPlans.AsksForForce(step.Command, result))
             {
                 // ZFS found the pool in use by another system after all; only a new plan with the typed name may force it.
                 throw new PithyxException(ErrorCodes.StorageImportForceRequired);
             }
             if (result.ExitCode != 0)
             {
-                throw new PithyxException(
-                    ErrorCodes.StorageCommandFailed,
-                    new Dictionary<string, object?>
-                    {
-                        ["command"] = step.Command.FileName,
-                        ["exitCode"] = result.ExitCode,
-                        ["stderr"] = Truncate(result.StandardError.Trim(), MaxStderrLength),
-                    });
+                await MountAgainAsync(mounted);
+                throw StorageCommandError.Of(step.Command.FileName, result);
             }
             touched.UnionWith(step.DiskIds);
         }
@@ -108,15 +104,36 @@ public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateServic
 
     internal static readonly TimeSpan BusyRetryDelay = TimeSpan.FromSeconds(1);
 
-    private const int MaxStderrLength = 500;
-
     internal static bool PoolIsBusy(CommandRequest command, CommandResult result) =>
         result.ExitCode != 0
         && command.FileName == "zpool"
         && command.Arguments is ["export" or "destroy", ..]
         && result.StandardError.Contains("pool is busy", StringComparison.Ordinal);
 
-    private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
+    private static bool Unmounts(CommandRequest command) => command.FileName == "zpool" && command.Arguments is ["export" or "destroy", ..];
+
+    private List<string> MountedDatasets(string pool) =>
+        [.. facts.Current().Mounts
+            .Where(mount => mount.FileSystem == "zfs" && (mount.Source == pool || mount.Source.StartsWith(pool + "/", StringComparison.Ordinal)) && !mount.Source.Contains('@', StringComparison.Ordinal))
+            .Select(mount => mount.Source)
+            .Distinct(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// ZFS unmounts a pool's datasets one after the other and stops at the first that is in use, without mounting the
+    /// earlier ones again: the pool would stay in use with folders missing (#500). A mount that fails is in the log.
+    /// </summary>
+    private async Task MountAgainAsync(List<string> mounted)
+    {
+        if (mounted.Count == 0)
+        {
+            return;
+        }
+        var still = facts.Current().Mounts.Select(mount => mount.Source).ToHashSet(StringComparer.Ordinal);
+        foreach (var dataset in mounted.Where(dataset => !still.Contains(dataset)))
+        {
+            await RunStepAsync(EncryptionCommands.Mount(dataset), CancellationToken.None);
+        }
+    }
 
     /// <summary>
     /// A command that waits in the kernel, like a <c>zpool destroy</c> on a pool whose disks stopped answering, cannot be

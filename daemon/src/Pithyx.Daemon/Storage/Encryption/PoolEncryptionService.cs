@@ -554,9 +554,7 @@ public sealed partial class PoolEncryptionService(
     {
         if (result.ExitCode != 0)
         {
-            throw new PithyxException(
-                ErrorCodes.StorageCommandFailed,
-                new Dictionary<string, object?> { ["command"] = command, ["exitCode"] = result.ExitCode, ["stderr"] = result.StandardError.Trim() });
+            throw StorageCommandError.Of(command, result);
         }
     }
 

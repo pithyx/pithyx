@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from '@pithyx/ui';
 import { IconAlertCircle } from '../ui/icons';
+import { CommandDetails } from './CommandDetails';
 import type { DescribedError } from './describe';
 import styles from './ErrorNotice.module.css';
 
@@ -52,6 +53,7 @@ export function ErrorNotice({ error, className }: { error: DescribedError; class
         <IconAlertCircle size={18} stroke={1.75} aria-hidden className={styles.icon} />
         {message}
       </p>
+      <CommandDetails error={error} />
     </div>
   );
 }
