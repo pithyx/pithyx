@@ -34,14 +34,22 @@ Pithyx läuft in einer virtuellen Maschine mit UEFI-Firmware, ausgeschaltetem Se
      --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0 \
      --scsihw virtio-scsi-single --scsi0 local-lvm:40 \
      --ide2 local:iso/pithyx-<version>-amd64.iso,media=cdrom \
-     --net0 virtio,bridge=vmbr0 --boot 'order=scsi0;ide2'
+     --net0 virtio,bridge=vmbr0 --boot 'order=scsi0;ide2' --agent enabled=1
    ```
 
 3. Füg die Datenplatten hinzu (nächster Abschnitt), oder mach das nach der Installation.
 4. Starte die Maschine und öffne ihre Konsole. Auf der leeren Systemplatte gibt es nichts zu starten, also startet das Image und zeigt die Adresse des Installers. Öffne sie in einem Browser und folge [Der Installer](/de/docs/install/installer/).
 5. Nach der Installation startet die Maschine von selbst von der Systemplatte. Nimm das Image aus dem CD-Laufwerk, wann es dir passt; der Hinweis, den USB-Stick abzuziehen, meint hier dasselbe.
 
-Die Konsole der Maschine zeigt die Adresse der installierten Box. Die Übersicht der Maschine im Host zeigt sie nicht, weil das Image keinen Gast-Agenten enthält.
+Die Konsole der Maschine zeigt die Adresse der installierten Box. Mit eingeschaltetem Gast-Agenten zeigt sie auch die Übersicht der Maschine im Host.
+
+## Gast-Agent
+
+Seit Version 1.4.1 enthält Pithyx den QEMU-Gast-Agenten. Er läuft nur in einer virtuellen Maschine, die ihm seinen Kanal anbietet (**Optionen** > **QEMU Guest Agent** in Proxmox VE, `--agent enabled=1` auf der Kommandozeile); auf echter Hardware bleibt er aus. Fahre die Maschine nach dem Einschalten herunter und starte sie neu.
+
+- Der Host zeigt die Adressen der Box und fährt sie sauber herunter.
+- Für einen Snapshot oder ein Backup friert der Host die Systemplatte kurz ein, damit die Kopie in sich stimmig ist. Schreibzugriffe darauf warten so lange. Die Pools werden nicht eingefroren und brauchen es nicht: ZFS ist auf der Platte immer in sich stimmig, aber einer Kopie des Pools durch den Host können die letzten Sekunden fehlen.
+- Der Host kann über den Agenten Befehle als root in der Box ausführen. Wer den Host kontrolliert, kontrolliert die Box ohnehin; schalte die Option aus, wenn du diesen Weg nicht willst.
 
 ## Ganze Platten durchreichen
 

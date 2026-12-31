@@ -264,11 +264,16 @@ public sealed class ShareApiTests : IAsyncLifetime
 
         // A change anna has no part in: she learns that something changed, but not what.
         (await _admin.PatchAsJsonAsync($"/api/shares/{_shared}", new { description = "Secret project" }, Token)).EnsureSuccessStatusCode();
-        var changed = await ReceiveAsync(socket);
-        Assert.Equal(("event", "shares/list"), (changed.GetProperty("type").GetString(), changed.GetProperty("topic").GetString()));
-        var data = changed.GetProperty("data");
-        Assert.Equal(["revision"], data.EnumerateObject().Select(property => property.Name));
-        Assert.NotEqual(revision, data.GetProperty("revision").GetInt64());
+        JsonElement changed, data;
+        do
+        {
+            changed = await ReceiveAsync(socket);
+            Assert.Equal(("event", "shares/list"), (changed.GetProperty("type").GetString(), changed.GetProperty("topic").GetString()));
+            data = changed.GetProperty("data");
+            Assert.Equal(["revision"], data.EnumerateObject().Select(property => property.Name));
+        }
+        // The first pool scan announces a revision too; a snapshot read just before its event already has it.
+        while (data.GetProperty("revision").GetInt64() == revision);
         Assert.DoesNotContain("Shared", changed.GetRawText(), StringComparison.Ordinal);
 
         await _admin.SetShareAccessAsync(_shared, anna, "read");

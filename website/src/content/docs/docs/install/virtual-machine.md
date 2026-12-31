@@ -34,14 +34,22 @@ Pithyx runs in a virtual machine with UEFI firmware, Secure Boot off, at least 2
      --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0 \
      --scsihw virtio-scsi-single --scsi0 local-lvm:40 \
      --ide2 local:iso/pithyx-<version>-amd64.iso,media=cdrom \
-     --net0 virtio,bridge=vmbr0 --boot 'order=scsi0;ide2'
+     --net0 virtio,bridge=vmbr0 --boot 'order=scsi0;ide2' --agent enabled=1
    ```
 
 3. Add the data disks (next section), or do that after the installation.
 4. Start the machine and open its console. The empty system disk has nothing to start, so the image starts and shows the address of the installer. Open it in a browser and follow [The installer](/docs/install/installer/).
 5. After the installation the machine starts from the system disk by itself. Remove the image from the CD drive when it suits you; the note to pull the USB stick means the same here.
 
-The console of the machine shows the address of the installed box. The host's own page of the machine does not, because the image does not include a guest agent.
+The console of the machine shows the address of the installed box, and with the guest agent switched on so does the host's own page of the machine.
+
+## Guest agent
+
+Pithyx includes the QEMU guest agent since version 1.4.1. It runs only in a virtual machine that offers the agent's channel (**Options** > **QEMU Guest Agent** in Proxmox VE, `--agent enabled=1` on the command line); on real hardware it stays off. After switching it on, shut the machine down and start it again.
+
+- The host shows the addresses of the box and shuts it down cleanly.
+- For a snapshot or backup the host freezes the system disk for a moment, so its copy is consistent. Writes to it wait meanwhile. The pools are not frozen and need no freezing: ZFS is always consistent on the disk, but a copy of a pool made by the host may miss the last seconds of writes.
+- The host can run commands as root in the box through the agent. Whoever controls the host controls the box in any case; switch the option off if you do not want this way in.
 
 ## Passing whole disks through
 

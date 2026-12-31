@@ -97,6 +97,15 @@ A pool last used by another system shows "Used by another system". It needs **Im
 To protect a pool of one disk, use **Add a mirror disk…** and not **Add disks…**: a second single disk only makes the pool larger, and losing either disk then loses everything.
 :::
 
+## When a storage command fails
+
+If ZFS or another tool refuses a step, the dialog shows the error [`storage.command.failed`](/docs/reference/errors/#storage.command.failed) with the reason in plain words when Pithyx knows it, the tool's own message below it, in English, and a link to the error's entry in these docs. Steps after the failed one are not run. The Log Center has the whole command under **System**.
+
+- **Something is still using it** ("Device or resource busy", "pool is busy"): a program or a user has a file open there. Close it and try again. After a restart of the box nothing holds it any more.
+- **No space left**: delete files, and snapshots that hold deleted files.
+- **Read-only**: a pool that was imported read-only stays so until you export it and import it again.
+- **A disk did not answer** ("Input/output error"): look at the disk under **Disks** and at its cables before you try again.
+
 ## Encryption
 
 A pool is encrypted when it is created, or never: the wizard asks "Should the pool be encrypted?", and a pool cannot be encrypted afterwards. **Encrypt with a key** uses ZFS native encryption (AES-256-GCM) on `<pool>/pithyx`, so everything Pithyx keeps on the pool is encrypted with one key: shared folders, home folders, apps and their data, the log archive and the thumbnails. The pool's own root dataset holds no data and stays unencrypted.

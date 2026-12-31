@@ -116,9 +116,7 @@ public static class StorageHealthEndpoints
         var result = await commands.RunAsync(command, cancellationToken);
         if (result.ExitCode != 0)
         {
-            throw new PithyxException(
-                ErrorCodes.StorageCommandFailed,
-                new Dictionary<string, object?> { ["command"] = command.FileName, ["exitCode"] = result.ExitCode });
+            throw StorageCommandError.Of(command.FileName, result);
         }
         return TypedResults.NoContent();
     }
