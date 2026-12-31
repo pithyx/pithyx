@@ -1,0 +1,15 @@
+
+snapshot 476d3ee4 of [/tank/media] at 2026-12-31 02:53:30.344610524 +0100 CET by gabriel@dev01
+  file "/tank/media/bad\xffname \"q\" $x \\": removed missing content
+  file "/tank/media/Schräge\tNamen/one": removed missing content
+  dir "/tank/media/b/c": replaced with empty directory
+  file "/tank/media/size": fixed incorrect size
+would save new snapshot
+
+snapshot 4baeab24 of [/tank/media/b/c] at 2026-12-31 02:53:29.760398499 +0100 CET by gabriel@dev01
+  dir "/": not readable
+would delete empty snapshot
+
+snapshot 87a0dfd8 of [/tank/media] at 2026-12-31 02:54:30.344610524 +0100 CET by gabriel@dev01
+
+would modify 2 snapshots

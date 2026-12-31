@@ -2465,9 +2465,10 @@
     },
     "backup.repair.incomplete": {
       "params": {
+        "reason": "removed",
         "count": 1
       },
-      "expected": "The newest version is intact again. 1 place in older versions could not be healed, because their files changed on the box since."
+      "expected": "The backup is intact again. 1 file or folder of older versions could not be healed, because the box no longer has the content. The repair took them out of these versions; everything else in them can be restored."
     },
     "backup.test.failed": {
       "params": {

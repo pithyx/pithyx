@@ -177,10 +177,63 @@ public sealed class ResticTests
     [InlineData("Fatal: config or key 14003d77 is damaged: ciphertext verification failed", true)]
     [InlineData("tree 0ead4881: file \"foto.raw\" blob cbb774c4 not found in index", true)]
     [InlineData("panic: runtime error: invalid memory address or nil pointer dereference\ngithub.com/restic/restic/internal/walker.walk({0x1143910}", true)]
+    [InlineData("Fatal: Unknown blob <data/cbb774c4>", true)]
+    [InlineData("Fatal: index is not complete", true)]
     [InlineData("subprocess ssh: Connection closed by remote host", false)]
     [InlineData("open /tank/media/a.txt: permission denied", false)]
     public void DamageOnTheTargetIsToldFromATargetThatDoesNotAnswer(string message, bool damage) =>
         Assert.Equal(damage, ResticOutput.IsDamage(message));
+
+    [Fact]
+    public void WhatVersionsMissIsReadFromTheDryRunOfARepair()
+    {
+        var lost = new ResticLost();
+        foreach (var line in File.ReadLines(Path.Combine(RepositoryFiles.Root, "daemon", "tests", "fixtures", "backups", "restic-repair-snapshots.stdout")))
+        {
+            lost.Read(line);
+        }
+
+        Assert.Equal(["476d3ee4", "4baeab24"], lost.Versions.Select(version => version.Snapshot));
+        Assert.Equal(
+            [
+                new ResticLostEntry("/tank/media/bad\uFFFDname \"q\" $x \\", false),
+                new ResticLostEntry("/tank/media/Schräge\tNamen/one", false),
+                new ResticLostEntry("/tank/media/b/c", true),
+            ],
+            lost.Versions[0].Entries);
+        Assert.Equal([new ResticLostEntry("/", true)], lost.Versions[1].Entries);
+    }
+
+    [Theory]
+    [InlineData("a\\\\x41", "a\\x41")]
+    [InlineData("\\x07\\a\\n\\v", "\u0007\u0007\n\v")]
+    [InlineData("\\u202e\\U000e0001", "\u202e\U000e0001")]
+    [InlineData("\\xc3\\xff", "\uFFFD\uFFFD")]
+    public void NamesQuotedByResticBecomeTheirText(string quoted, string text) => Assert.Equal(text, ResticLost.Unquote(quoted));
+
+    // restic then calls folders lost that are only out of reach, and still ends with 0.
+    [Theory]
+    [InlineData("Load(<data/4b93788a57>, 244, 253) failed: open data/4b/4b93788a57: permission denied", true)]
+    [InlineData("Load(<data/4b93788a57>, 0, 0) returned error, retrying after 1.2s: connection lost", true)]
+    [InlineData("Load: connection lost", true)]
+    [InlineData("subprocess ssh: ** WARNING: connection is not using a post-quantum key exchange algorithm.", false)]
+    [InlineData("", false)]
+    public void AFailedReadIsToldFromDataThatIsGone(string message, bool failed) => Assert.Equal(failed, ResticOutput.ReadFailed(message));
+
+    [Fact]
+    public void LostFilesAreTakenOutOfAVersionByTheirExactPaths()
+    {
+        Assert.Equal(["repair", "snapshots", "--dry-run"], ResticCommands.FindLost([], null));
+        Assert.Equal(["repair", "snapshots", "--dry-run", "--", "476d3ee4"], ResticCommands.FindLost([], "476d3ee4"));
+        Assert.Equal(
+            ["rewrite", "--forget", "--exclude", @"/tank/a\*\[1]", "--exclude", "/tank/bad?", "--", "476d3ee4"],
+            ResticCommands.TakeOut([], "476d3ee4", ["/tank/a*[1]", "/tank/bad\uFFFD"]));
+        Assert.Equal(
+            ["restore", "--target", "/t", "--include", "/tank", "--include", @"!/tank/a\*", "--", "476d3ee4"],
+            ResticCommands.Restore([], "476d3ee4", "/t", ["/tank"], ["/tank/a*"]));
+        var paths = Enumerable.Range(0, 30_000).Select(index => "/tank/media/" + index.ToString("D40", System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.InRange(ResticCommands.Fitting(paths).Count, 10_000, 20_000);
+    }
 
     [Fact]
     public void ACheckNamesTheDamagedPacksAndAnUnreadableVersion()
