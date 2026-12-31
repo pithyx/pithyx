@@ -1,8 +1,9 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import changelog from '../../../CHANGELOG.md?raw';
 import { errorCodesMarkdown } from './errorCodes.ts';
 import { faqCategories } from './faqCategories.ts';
 import { t, type Key, type Locale } from './i18n.ts';
-import { allSections, type Section } from './sections.ts';
+import { allSections, sections, type Section } from './sections.ts';
 
 export type { Locale };
 export type DocEntry = CollectionEntry<'docs'>;
@@ -60,8 +61,36 @@ function sectionRank(id: string): number {
   return section ? allSections.indexOf(section) : allSections.length;
 }
 
-function sidebarOrder(entry: DocEntry): number {
-  return entry.data.sidebar.order ?? Number.MAX_SAFE_INTEGER;
+/**
+ * Compares pages as the sidebar shows them: folder by folder, each folder where its index page puts it, or after the
+ * pages beside it when it has none.
+ */
+function sidebarComparer(entries: DocEntry[]): (a: DocEntry, b: DocEntry) => number {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const steps = (entry: DocEntry) => {
+    const segments = entry.id.split('/');
+    return segments.map((segment, index) => {
+      const page = byId.get(segments.slice(0, index + 1).join('/'));
+      return {
+        order: page?.data.sidebar.order ?? Number.MAX_SAFE_INTEGER,
+        name: page?.data.title ?? segment,
+      };
+    });
+  };
+  return (a, b) => {
+    const [left, right] = [steps(a), steps(b)];
+    for (const [index, step] of left.entries()) {
+      const other = right[index];
+      if (!other) {
+        return 1;
+      }
+      const difference = step.order - other.order || step.name.localeCompare(other.name);
+      if (difference !== 0) {
+        return difference;
+      }
+    }
+    return left.length - right.length;
+  };
 }
 
 /** Docs pages of one locale in sidebar order: the index, the sections in order, then the FAQ. */
@@ -71,6 +100,7 @@ export async function docsInOrder(locale: Locale, section?: Section): Promise<Do
     (entry) => localeOf(entry.id) === locale && isDocsPage(entry.id),
   );
   const wanted = section ? [section, ...(section.children ?? [])] : undefined;
+  const compare = sidebarComparer(entries);
   return entries
     .filter((entry) => {
       if (!wanted) {
@@ -79,12 +109,7 @@ export async function docsInOrder(locale: Locale, section?: Section): Promise<Do
       const own = sectionOf(entry.id);
       return own !== undefined && wanted.includes(own);
     })
-    .sort(
-      (a, b) =>
-        sectionRank(a.id) - sectionRank(b.id) ||
-        sidebarOrder(a) - sidebarOrder(b) ||
-        a.data.title.localeCompare(b.data.title),
-    );
+    .sort((a, b) => sectionRank(a.id) - sectionRank(b.id) || compare(a, b));
 }
 
 export async function faqInOrder(locale: Locale): Promise<FaqEntry[]> {
@@ -98,9 +123,9 @@ export async function faqInOrder(locale: Locale): Promise<FaqEntry[]> {
   );
 }
 
-export function faqMarkdown(entries: FaqEntry[]): string {
+export function faqMarkdown(entries: FaqEntry[], site: URL): string {
   return entries
-    .map((entry) => `## ${entry.data.question}\n\n${(entry.body ?? '').trim()}\n`)
+    .map((entry) => `## ${entry.data.question}\n\n${toPlainMarkdown(entry.body ?? '', site)}\n`)
     .join('\n');
 }
 
@@ -116,9 +141,15 @@ function absolute(site: URL, path: string): string {
   return new URL(path, site).href;
 }
 
+/** Links between docs pages lead to the Markdown twins, so whoever follows one stays in plain text. */
+function textLink(site: URL, path: string): string {
+  const page = /^((?:\/de)?\/docs(?:\/[^#.]+?)?)\/?(#.*)?$/.exec(path);
+  return absolute(site, page ? `${page[1] ?? ''}.md${page[2] ?? ''}` : path);
+}
+
 /**
  * MDX bodies turned into plain Markdown for the twins and bundles: imports go, Starlight components become lists and
- * bold labels, asides become quotes, source comments go, and site links become absolute. Fenced code stays exactly as
+ * bold labels, asides become quotes, source comments go, and site links become absolute links to the twins. Fenced code stays exactly as
  * written. Authors write plain Markdown where they can; scripts/check-build.ts fails when a component survives or a
  * code line of the page is missing.
  */
@@ -134,7 +165,7 @@ export function toPlainMarkdown(body: string, site: URL): string {
         continue;
       }
       lines.push(
-        line.replace(/\]\((\/[^)\s]*)\)/g, (_, path: string) => `](${absolute(site, path)})`),
+        line.replace(/\]\((\/[^)\s]*)\)/g, (_, path: string) => `](${textLink(site, path)})`),
       );
     }
   };
@@ -220,7 +251,7 @@ async function generatedMarkdown(entry: DocEntry, site: URL): Promise<string> {
     case 'overview':
       return overviewMarkdown(locale, site);
     case 'faq':
-      return faqMarkdown(await faqInOrder(locale));
+      return faqMarkdown(await faqInOrder(locale), site);
     case 'error-codes':
       return errorCodesMarkdown(locale);
     case undefined:
@@ -266,66 +297,169 @@ export function bundleUrl(locale: Locale, section?: Section): string {
     : `${localePrefix(locale)}/llms-full.txt`;
 }
 
-/** /llms.txt in the llmstxt.org format: a title, a summary, then sections of links with one line each. */
+/** The newest release in the changelog, which the published docs describe. */
+function releasedVersion(): string {
+  const version = /^## \[(\d[^\]]*)\]/m.exec(changelog)?.[1];
+  if (version === undefined) {
+    throw new Error('CHANGELOG.md names no release');
+  }
+  return version;
+}
+
+/** What people ask assistants for most, with the page that answers it. */
+const commonTasks: { key: Key; page: string }[] = [
+  { key: 'llms.task.virtualMachine', page: 'docs/install/virtual-machine' },
+  { key: 'llms.task.requirements', page: 'docs/getting-started/requirements' },
+  { key: 'llms.task.pool', page: 'docs/admin/storage' },
+  { key: 'llms.task.user', page: 'docs/admin/users-and-groups' },
+  { key: 'llms.task.ssh', page: 'docs/admin/security' },
+  { key: 'llms.task.password', page: 'docs/install/recovery' },
+  { key: 'llms.task.error', page: 'docs/admin/troubleshooting' },
+];
+
+/** The areas whose pages /llms.txt leaves to an index of their own, so that it stays short. */
+export const llmsIndexes = {
+  'developers-index': ['developers', 'sdk', 'project'],
+  'reference-index': ['reference'],
+} as const;
+
+export type LlmsIndex = keyof typeof llmsIndexes;
+
+function listItem(site: URL, title: string, path: string, description: string): string {
+  return `- [${title}](${absolute(site, path)}): ${description}`;
+}
+
+/** One heading with links per area, children after their parent. */
+async function areaLinks(locale: Locale, site: URL, areas: Section[]): Promise<string[]> {
+  const entries = await docsInOrder(locale);
+  return areas
+    .flatMap((area) => [area, ...(area.children ?? [])])
+    .flatMap((area) => {
+      const pages = entries.filter((entry) => sectionOf(entry.id)?.id === area.id);
+      return pages.length === 0
+        ? []
+        : [
+            `## ${sectionLabel(locale, area)}`,
+            pages
+              .map((page) =>
+                listItem(site, page.data.title, markdownUrl(page.id), page.data.description),
+              )
+              .join('\n'),
+          ];
+    });
+}
+
+function indexUrl(locale: Locale, index: LlmsIndex): string {
+  return `${localePrefix(locale)}/llms/${index}.txt`;
+}
+
+function size(locale: Locale, text: string): string {
+  const kilobytes = Math.ceil(Buffer.byteLength(text) / 1000);
+  return kilobytes < 1000
+    ? `${String(kilobytes)} KB`
+    : `${(kilobytes / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
+}
+
+/**
+ * /llms.txt in the llmstxt.org format: a title, a summary, common tasks, then every page for people who use or run a
+ * box, the indexes of the other areas and, last, the bundles with their size.
+ */
 export async function llmsIndex(locale: Locale, site: URL): Promise<string> {
   const entries = await docsInOrder(locale);
-  const link = (title: string, path: string, description: string) =>
-    `- [${title}](${absolute(site, path)}): ${description}`;
-
-  const out = [
+  const item = (title: string, path: string, description: string) =>
+    listItem(site, title, path, description);
+  const indexed: readonly string[] = Object.values(llmsIndexes).flat();
+  const top = entries.filter((entry) => sectionOf(entry.id) === undefined);
+  const faq = await faqBundle(locale, site);
+  const bundles = await Promise.all(
+    [undefined, ...allSections].map(async (section) =>
+      item(
+        section ? sectionLabel(locale, section) : 'llms-full.txt',
+        bundleUrl(locale, section),
+        `${size(locale, await llmsBundle(locale, site, section))}. ${section ? sectionSummary(locale, section) : t(locale, 'llms.everything')}`,
+      ),
+    ),
+  );
+  const other: Locale = locale === 'en' ? 'de' : 'en';
+  return [
     `# Pithyx`,
     `> ${t(locale, 'llms.summary')}`,
-    t(locale, 'llms.usage', { full: absolute(site, bundleUrl(locale)) }),
-    `## ${t(locale, 'llms.bundles')}`,
-  ];
-  out.push(
+    t(locale, 'llms.version', {
+      version: releasedVersion(),
+      date: new Date().toISOString().slice(0, 10),
+    }),
+    t(locale, 'llms.usage'),
+    ...(entries.every((entry) => entry.data.status === 'ready')
+      ? []
+      : [t(locale, 'llms.unchecked')]),
+    `## ${t(locale, 'llms.tasks')}`,
+    commonTasks
+      .map(({ key, page }) => {
+        const entry = entries.find((candidate) => baseId(candidate.id) === page);
+        if (!entry) {
+          throw new Error(`${page} is missing for ${locale}`);
+        }
+        return item(t(locale, key), markdownUrl(entry.id), entry.data.title);
+      })
+      .join('\n'),
+    '## Pithyx',
+    top
+      .map((page) => item(page.data.title, markdownUrl(page.id), page.data.description))
+      .join('\n'),
+    ...(await areaLinks(
+      locale,
+      site,
+      sections.filter((section) => !indexed.includes(section.id)),
+    )),
+    `## ${t(locale, 'llms.indexes')}`,
     [
-      link('llms-full.txt', bundleUrl(locale), t(locale, 'llms.everything')),
-      ...allSections.map((section) =>
-        link(
-          sectionLabel(locale, section),
-          bundleUrl(locale, section),
-          sectionSummary(locale, section),
-        ),
+      item(
+        t(locale, 'llms.index.developers'),
+        indexUrl(locale, 'developers-index'),
+        t(locale, 'llms.index.developers.summary'),
       ),
-      link('FAQ', `${localePrefix(locale)}/llms/faq.txt`, t(locale, 'llms.faq')),
+      item(
+        t(locale, 'llms.index.reference'),
+        indexUrl(locale, 'reference-index'),
+        t(locale, 'llms.index.reference.summary'),
+      ),
     ].join('\n'),
-  );
-
-  const grouped = new Map<string, DocEntry[]>();
-  for (const entry of entries) {
-    const key = sectionOf(entry.id)?.id ?? '';
-    grouped.set(key, [...(grouped.get(key) ?? []), entry]);
-  }
-  const groups: [string, DocEntry[]][] = [
-    ['Pithyx', grouped.get('') ?? []],
-    ...allSections.map((section): [string, DocEntry[]] => [
-      section.children ? '' : sectionLabel(locale, section),
-      grouped.get(section.id) ?? [],
-    ]),
-  ];
-  for (const [title, pages] of groups) {
-    if (title === '' || pages.length === 0) {
-      continue;
-    }
-    out.push(
-      `## ${title}`,
-      pages
-        .map((page) => link(page.data.title, markdownUrl(page.id), page.data.description))
-        .join('\n'),
-    );
-  }
-
-  const other: Locale = locale === 'en' ? 'de' : 'en';
-  out.push(
+    `## ${t(locale, 'llms.bundles')}`,
+    t(locale, 'llms.bundles.usage'),
+    [
+      ...bundles,
+      item(
+        'FAQ',
+        `${localePrefix(locale)}/llms/faq.txt`,
+        `${size(locale, faq)}. ${t(locale, 'llms.faq')}`,
+      ),
+    ].join('\n'),
     `## ${t(locale, 'llms.optional')}`,
-    link(
+    item(
       t(locale, 'llms.otherLanguageName'),
       `${localePrefix(other)}/llms.txt`,
       t(locale, 'llms.otherLanguage'),
     ),
-  );
-  return out.join('\n\n').concat('\n');
+  ]
+    .join('\n\n')
+    .concat('\n');
+}
+
+/** The second level: links only, for the areas /llms.txt does not list page by page. */
+export async function llmsAreaIndex(locale: Locale, site: URL, index: LlmsIndex): Promise<string> {
+  const areas: readonly string[] = llmsIndexes[index];
+  const name = index === 'developers-index' ? 'developers' : 'reference';
+  return [
+    `# Pithyx: ${t(locale, `llms.index.${name}`)}`,
+    `> ${t(locale, `llms.index.${name}.summary`)}`,
+    ...(await areaLinks(
+      locale,
+      site,
+      sections.filter((section) => areas.includes(section.id)),
+    )),
+  ]
+    .join('\n\n')
+    .concat('\n');
 }
 
 /** A bundle: every page of one section (or of all of them, plus the FAQ entries) as one Markdown text. */

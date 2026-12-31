@@ -1,13 +1,13 @@
 ---
 title: 'Dateidienste'
-description: 'SMB, SFTP, WebDAV und FTP ein- oder ausschalten, mit ihren Ports, Standardwerten und Grenzen.'
+description: 'SMB, SFTP, WebDAV, FTP und SSH-Anmeldungen ein- oder ausschalten, mit ihren Ports, Standardwerten und Grenzen.'
 status: ready
 audience: admin
 sidebar:
   order: 7
 ---
 
-Dateidienste lassen andere Computer freigegebene Ordner über das Netzwerk öffnen. Einstellungen > **Dateidienste** hat einen Schalter pro Dienst: SMB, SFTP, WebDAV und FTP. Benutzer melden sich mit ihrem Pithyx-Benutzernamen und Passwort an. Pithyx hat kein NFS und keinen Gastzugang. Bei einer frischen Installation ist SMB an und die anderen Dienste sind aus.
+Dateidienste lassen andere Computer freigegebene Ordner über das Netzwerk öffnen. Einstellungen > **Dateidienste** hat einen Schalter pro Dienst: SMB, SFTP, WebDAV und FTP, und einen für [SSH-Anmeldungen](#ssh-anmeldungen). Benutzer melden sich mit ihrem Pithyx-Benutzernamen und Passwort an. Pithyx hat kein NFS und keinen Gastzugang. Bei einer frischen Installation ist SMB an und die anderen Dienste sind aus.
 
 Welcher Benutzer welchen Dienst nutzen darf, wird pro Benutzer oder Gruppe festgelegt (siehe [Berechtigungen](/de/docs/admin/permissions/)); welche Ordner ein Dienst anbietet, wird pro Ordner festgelegt ([Freigegebene Ordner](/de/docs/admin/shared-folders/)). Ein Benutzer, dessen Passwort Pithyx für SMB und SFTP noch nicht kennt, muss sich einmal im Web anmelden, oder ein Administrator setzt ein neues Passwort.
 
@@ -25,11 +25,15 @@ Der Ordner [Apps](/de/docs/admin/shared-folders/#der-ordner-apps) mit den Daten 
 
 Schalte **Freigegebene Ordner über SFTP anbieten** ein. Es ist verschlüsselte Dateiübertragung über SSH, zum Beispiel mit FileZilla, WinSCP oder dem Befehl `sftp`: `sftp://<adresse>`. Benutzer sehen nur ihre freigegebenen Ordner und bekommen keine Shell. SFTP nutzt das `sshd` des Systems über eine Drop-in-Datei, mit dem Passwort des Benutzers oder einem Schlüssel. Ein Schlüssel kommt in die Datei `.ssh/authorized_keys` im Home-Ordner des Benutzers (über SFTP: `home/.ssh/authorized_keys`), einer pro Zeile; eine andere Pithyx-Box legt ihren dort selbst ab, wenn sie diese als [Backup-Ziel](/de/docs/apps/backup/targets/#eine-zweite-pithyx-box) nutzt. Ein Schlüssel gilt weiter, wenn sich das Passwort ändert; entferne seine Zeile, um ihn auszusperren. Das Ausschalten von SFTP hindert nur Pithyx-Benutzer daran, hereinzukommen; SSH für andere Konten wird nicht gestoppt. Das Einschalten führt `systemctl enable --now ssh.service` aus. Die sshd-Konfiguration wird mit `sshd -t` geprüft und zurückgesetzt, wenn sie abgelehnt wird. SSH mit einer Shell ist ein eigener Schalter, siehe [Sicherheit](/de/docs/admin/security/#ssh).
 
+## SSH-Anmeldungen
+
+**Benutzer mit dem Recht zur SSH-Anmeldung mit einer Shell anmelden lassen** öffnet eine Befehlszeile auf der Box über SSH, auf Port 22. Der Schalter ist standardmäßig aus und wirkt nur für Benutzer mit dem Recht „Über SSH mit einer Shell anmelden“; Administratoren haben es bereits. Für SFTP brauchst du ihn nicht. Alle Schritte, auch für einen Schlüssel: [SSH Schritt für Schritt](/de/docs/admin/security/#ssh-schritt-für-schritt).
+
 ## WebDAV
 
 Wird vom Daemon selbst unter `/webdav/` auf der Webadresse der Box angeboten (`https://<box-adresse>:7484/webdav/`), mit Basic-Authentifizierung über Pithyx-Name und -Passwort. Die Wurzel listet die freigegebenen Ordner, die der Benutzer nutzen darf; Gelöschtes geht in den Papierkorb. Ein Benutzer braucht das WebDAV-Recht und den Ordnerschalter **Über WebDAV anbieten**.
 
-:::caution[Noch keine Verschlüsselung]
+:::note[Erst dem Zertifikat vertrauen]
 WebDAV läuft über das HTTPS der Box. Programme, die Zertifikate prüfen (Windows, macOS), verbinden sich, sobald das Gerät dem Root-Zertifikat der Box vertraut; siehe [Zertifikate](/de/docs/admin/certificates/).
 :::
 
