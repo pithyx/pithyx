@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Updated the build tools and the website's packages (Vite 8.4, Vitest 5.1, Astro 7.5), which fixes the known weaknesses in them. Nothing of it ships on the box (#507).
 - Docs for AI assistants: `llms.txt` starts with common tasks and the version, lists the pages for people who use or run a box and leaves the rest to `llms/developers-index.txt` and `llms/reference-index.txt`; the bundles come last, with their size. Links in the Markdown pages and the FAQ bundle lead to Markdown pages with their full address (D442, #492).
 
 ### Fixed
