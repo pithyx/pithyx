@@ -42,6 +42,27 @@ Das Ausschalten eines der beiden stoppt SSH für die eigenen Konten des Systems 
 
 Der Administrator, den du im Installer angelegt hast, ist in der Gruppe `sudo` und bekommt mit `sudo` und seinem eigenen Passwort root (er muss sich seit der Installation einmal an der Weboberfläche angemeldet haben, damit das System das Passwort kennt). Andere Administratoren bekommen kein `sudo`. Root selbst bleibt gesperrt; was du damit machst, entscheidest du. `sudo`, `nano`, `htop`, `curl`, `wget` und `git` sind installiert.
 
+### SSH Schritt für Schritt
+
+1. **Recht**: Öffne unter Einstellungen > **Benutzer und Gruppen** die Rechte des Benutzers und setz den Haken bei **Über SSH mit einer Shell anmelden**. Dieser Schritt wird leicht vergessen. Administratoren haben das Recht bereits.
+2. **Schalter**: Schalte unter Einstellungen > **Dateidienste** bei **SSH-Anmeldungen** den Schalter **Benutzer mit dem Recht zur SSH-Anmeldung mit einer Shell anmelden lassen** ein. Das öffnet auch Port 22 in der Firewall.
+3. **Passwort**: Der Benutzer meldet sich einmal am Web-Desktop an, falls er das seit der Installation noch nicht getan hat, damit das System das Passwort kennt.
+4. **Anmelden** von einem anderen Computer:
+
+   ```sh
+   ssh <benutzer>@<box-adresse>
+   ```
+
+5. **Schlüssel** (wenn du magst): Leg den öffentlichen Schlüssel in die Datei `.ssh/authorized_keys` im [Home-Ordner](/de/docs/admin/home-folders/) des Benutzers, einen pro Zeile. Unter Linux und macOS erledigt das:
+
+   ```sh
+   ssh-copy-id <benutzer>@<box-adresse>
+   ```
+
+   Der Home-Ordner liegt auf einem Pool. Ein Schlüssel funktioniert also erst, wenn die Box einen Pool hat, und nur, solange dieser Pool entsperrt ist. Das Passwort gilt neben dem Schlüssel weiter.
+
+Wird die Anmeldung abgelehnt, hilft die [Fehlerhilfe](/de/docs/admin/troubleshooting/#permission-denied-über-ssh).
+
 ## Zwei-Faktor-Anmeldung
 
 Jeder Benutzer kann die Zwei-Faktor-Anmeldung (TOTP) in **Persönliche Einstellungen** unter **Zwei-Faktor-Authentifizierung** einschalten: den QR-Code scannen oder den Schlüssel eingeben, einen Code eingeben, **Einschalten** wählen und die 10 Wiederherstellungscodes aufbewahren, die einmal angezeigt werden; jeder gilt einmal. Die Codes nutzen SHA-1, 6 Stellen und 30 Sekunden. Gib bei der Anmeldung den Code ein oder wähle „Stattdessen einen Wiederherstellungscode verwenden“; die Abfrage ist 5 Minuten gültig. Zum Ausschalten braucht es das Passwort. Nach 5 fehlgeschlagenen Versuchen für einen Benutzer von einer Adresse oder 30 von einer Adresse in 5 Minuten werden weitere Versuche eine Zeit lang abgelehnt. Sitzungen enden nach 7 Tagen ohne Nutzung oder nach insgesamt 30 Tagen.
