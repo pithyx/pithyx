@@ -626,49 +626,66 @@ public sealed partial class BackupJobService
         {
             return;
         }
-        // Everything of one share carries the same groups, so one entry of each folder of the version tells.
         foreach (var source in sources.Where(source => !sources.Any(other => other != source && source.Path.StartsWith(other.Path + "/", StringComparison.Ordinal))))
         {
-            var held = paths.Where(path => path == source.Path || path.StartsWith(source.Path + "/", StringComparison.Ordinal)).ToList();
-            string? sample = null;
-            foreach (var path in held)
-            {
-                var slash = path.LastIndexOf('/');
-                using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
-                if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..])?.Kind is FsKind.File or FsKind.Folder)
-                {
-                    sample = path;
-                    break;
-                }
-            }
-            if (sample is null)
+            var held = paths.Where(path => (path == source.Path || path.StartsWith(source.Path + "/", StringComparison.Ordinal)) && IsStaged(restored, path)).ToList();
+            var foreign = await ForeignAsync(held, path => HandlePath(restored) + path, read, write, cancellationToken);
+            if (foreign.Count == 0)
             {
                 continue;
             }
-            var acl = await commands.RunAsync(new Commands.CommandRequest("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", HandlePath(restored) + sample]), cancellationToken);
-            if (acl.ExitCode != 0 || Users.ShareAcls.ParseGetfacl(acl.StandardOutput).Any(entry =>
-                entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{read}:"), StringComparison.Ordinal)
-                || entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{write}:"), StringComparison.Ordinal)))
+            // From another box or share as a whole, everything is; otherwise the others keep their owner and rights (#502).
+            string[] tops = foreign.Count == held.Count ? [HandlePath(restored) + source.Path] : [.. foreign.Select(path => HandlePath(restored) + path)];
+            foreach (var top in tops)
             {
-                continue;
-            }
-            var top = HandlePath(restored) + source.Path;
-            // The owner first: changing it takes setuid bits away.
-            Commands.CommandRequest[] steps =
-            [
-                new("chown", ["-R", "-h", "-P", "--reference=" + HandlePath(place) + "/.", "--", top], Users.ShareAcls.WalkTimeout),
-                .. Users.ShareAcls.Commands(top, Users.ShareAcls.Entries(read, write)),
-            ];
-            foreach (var step in steps)
-            {
-                var result = await commands.RunAsync(step, cancellationToken);
-                if (result.ExitCode != 0)
-                {
-                    LogCopyAcrossFailed(result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
-                    throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
-                }
+                await AdoptAsync(top, place, read, write, cancellationToken);
             }
             LogAdopted(source.Path, shareRoot);
+        }
+    }
+
+    private static bool IsStaged(SafeFileHandle restored, string path)
+    {
+        var slash = path.LastIndexOf('/');
+        using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
+        return parent is not null && FileService.TryStat(parent, path[(slash + 1)..])?.Kind is FsKind.File or FsKind.Folder;
+    }
+
+    /// <summary>The entries whose ACL names neither group of the share; a folder stands for everything in it.</summary>
+    private async Task<List<string>> ForeignAsync(List<string> held, Func<string, string> staged, long read, long write, CancellationToken cancellationToken)
+    {
+        string[] groups = [string.Create(CultureInfo.InvariantCulture, $"group:{read}:"), string.Create(CultureInfo.InvariantCulture, $"group:{write}:")];
+        var foreign = new List<string>();
+        foreach (var batch in held.Chunk(100))
+        {
+            var acls = await commands.RunAsync(new Commands.CommandRequest("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", .. batch.Select(staged)]), cancellationToken);
+            // One block per entry, in the order asked, with an empty line behind each.
+            var blocks = acls.StandardOutput.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+            if (acls.ExitCode != 0 || blocks.Length != batch.Length)
+            {
+                continue;
+            }
+            foreign.AddRange(batch.Where((_, index) => !Users.ShareAcls.ParseGetfacl(blocks[index]).Any(entry => groups.Any(group => entry.StartsWith(group, StringComparison.Ordinal)))));
+        }
+        return foreign;
+    }
+
+    private async Task AdoptAsync(string top, SafeFileHandle place, long read, long write, CancellationToken cancellationToken)
+    {
+        // The owner first: changing it takes setuid bits away.
+        Commands.CommandRequest[] steps =
+        [
+            new("chown", ["-R", "-h", "-P", "--reference=" + HandlePath(place) + "/.", "--", top], Users.ShareAcls.WalkTimeout),
+            .. Users.ShareAcls.Commands(top, Users.ShareAcls.Entries(read, write)),
+        ];
+        foreach (var step in steps)
+        {
+            var result = await commands.RunAsync(step, cancellationToken);
+            if (result.ExitCode != 0)
+            {
+                LogCopyAcrossFailed(result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
+            }
         }
     }
 
