@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - When a storage command fails, the dialog says why: the reason in plain words when Pithyx knows it, such as a disk that is still in use, the tool's own message and a link to the docs. Snapshots, scrubs, imports and app data report the message too, not only pool actions (#495).
+- The image includes the QEMU guest agent: in a virtual machine the host shows the addresses of the box, shuts it down cleanly and freezes the system disk for its backups. It stays off on real hardware (#497).
 - The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
 - Docs: **Pithyx in a virtual machine** with Proxmox VE as the example (#493), **Troubleshooting** with error messages word for word, and the way to an SSH login step by step (#494).
 
