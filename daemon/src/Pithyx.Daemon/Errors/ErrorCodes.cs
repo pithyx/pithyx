@@ -1493,6 +1493,10 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string StorageDiskNotFound = "storage.disk.not_found";
 
+    /// <summary>A mirror disk is smaller than the group it would join; <c>params.disk</c> is its device name.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string StorageDiskTooSmall = "storage.disk.too_small";
+
     /// <summary>The disk guard refused a disk; <c>params.disk</c> is its id and <c>params.reason</c> the guard's reason.</summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string StorageDiskRefused = "storage.disk.refused";
@@ -1720,6 +1724,10 @@ public static class ErrorCodes
     /// <summary>A volume that is not sparse must fit the free space; <c>params.availableBytes</c> is what the pool has.</summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string StorageVolumeTooLarge = "storage.volume.too_large";
+
+    /// <summary>Only a single disk or a mirror takes a mirror disk; <c>params.vdev</c> is the vdev's name.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string StorageVdevNotMirror = "storage.vdev.not_mirror";
 
     /// <summary>Only a raidz vdev can be expanded by a disk; <c>params.vdev</c> is the vdev's name.</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]

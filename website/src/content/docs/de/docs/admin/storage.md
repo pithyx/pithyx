@@ -91,8 +91,10 @@ Ein Pool, der zuletzt von einem anderen System benutzt wurde, zeigt „Von einem
 
 **Um eine Platte erweitern…** erweitert eine RAID-Z-Gruppe um eine Platte. Der Pool bleibt nutzbar, der Schritt ist nicht umkehrbar und verlangt den Pool-Namen, es läuft immer nur eine Erweiterung ([`storage.pool.expanding`](/de/docs/reference/errors/#storage.pool.expanding)), und Daten, die schon auf dem Pool liegen, behalten ihr altes Verhältnis von Daten zu Parität, bis sie neu geschrieben werden.
 
-:::note
-Speicher hat keine Schaltfläche, um eine einzelne Platte später in einen Spiegel zu verwandeln.
+**Spiegelplatte hinzufügen…** macht aus einer einzelnen Platte einen Spiegel und fügt einem Spiegel eine weitere Kopie hinzu. ZFS kopiert die Daten auf die neue Platte, während der Pool nutzbar bleibt; geschützt sind sie, sobald diese Kopie fertig ist. Der Pool wird nicht größer, und die neue Platte muss mindestens so groß sein wie der Pool ([`storage.disk.too_small`](/de/docs/reference/errors/#storage.disk.too_small)). RAID-Z-Gruppen können keine Spiegelplatten bekommen ([`storage.vdev.not_mirror`](/de/docs/reference/errors/#storage.vdev.not_mirror)).
+
+:::caution
+Um einen Pool aus einer Platte zu schützen, nimm **Spiegelplatte hinzufügen…** und nicht **Platten hinzufügen…**: Eine zweite einzelne Platte macht den Pool nur größer, und fällt dann eine der beiden aus, ist alles verloren.
 :::
 
 ## Wenn ein Speicherbefehl fehlschlägt

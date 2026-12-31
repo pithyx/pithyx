@@ -182,8 +182,8 @@ public sealed class PoolOperationPlansTests
                 ["wipefs", "--all", "/dev/disk/by-id/scsi-a-part1", "/dev/disk/by-id/scsi-a"],
                 ["zpool", "attach", "tank", "456", "/dev/disk/by-id/scsi-a"],
             ],
-            ZfsPlans.ExpandRaidz("tank", "456", old).Select(Line));
-        Assert.Equal([["zpool", "attach", "tank", "456", "/dev/disk/by-id/scsi-b"]], ZfsPlans.ExpandRaidz("tank", "456", Disk("b", new([]))).Select(Line));
+            ZfsPlans.Attach("tank", "456", old).Select(Line));
+        Assert.Equal([["zpool", "attach", "tank", "456", "/dev/disk/by-id/scsi-b"]], ZfsPlans.Attach("tank", "456", Disk("b", new([]))).Select(Line));
     }
 
     [Theory]

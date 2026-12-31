@@ -91,8 +91,10 @@ A pool last used by another system shows "Used by another system". It needs **Im
 
 **Expand with a disk…** widens a RAID-Z group by one disk. The pool stays usable, the step is irreversible and asks for the pool name, one expansion runs at a time ([`storage.pool.expanding`](/docs/reference/errors/#storage.pool.expanding)), and data already on the pool keeps its old ratio of data to parity until it is written again.
 
-:::note
-Storage has no button to turn a single disk into a mirror later.
+**Add a mirror disk…** at a single disk turns it into a mirror, and at a mirror it adds one more copy. ZFS copies the data onto the new disk while the pool stays usable, and the data is protected once that copy is done. The pool does not get larger, and the new disk has to be at least as large as the pool ([`storage.disk.too_small`](/docs/reference/errors/#storage.disk.too_small)). RAID-Z groups cannot get mirror disks ([`storage.vdev.not_mirror`](/docs/reference/errors/#storage.vdev.not_mirror)).
+
+:::caution
+To protect a pool of one disk, use **Add a mirror disk…** and not **Add disks…**: a second single disk only makes the pool larger, and losing either disk then loses everything.
 :::
 
 ## When a storage command fails

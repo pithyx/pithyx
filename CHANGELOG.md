@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Storage: **Add a mirror disk…** turns a pool of a single disk into a mirror, so the data survives a failed disk, and adds further copies to a mirror. **Add disks…** points to it when the pool is a single disk (#484).
 - When a storage command fails, the dialog says why: the reason in plain words when Pithyx knows it, such as a disk that is still in use, the tool's own message and a link to the docs. Snapshots, scrubs, imports and app data report the message too, not only pool actions (#495).
 - The image includes the QEMU guest agent: in a virtual machine the host shows the addresses of the box, shuts it down cleanly and freezes the system disk for its backups. It stays off on real hardware (#497).
 - The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
