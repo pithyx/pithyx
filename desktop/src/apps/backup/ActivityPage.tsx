@@ -551,6 +551,7 @@ export function ActivityPage({
       {history.isError && <ErrorNotice error={describeProblem(history.error)} />}
       <DataTable
         aria-label={t('activity.historyTitle')}
+        {...(selected === undefined ? {} : { className: styles.besideRun })}
         columns={columns}
         items={runs}
         getKey={(run) => run.id}
