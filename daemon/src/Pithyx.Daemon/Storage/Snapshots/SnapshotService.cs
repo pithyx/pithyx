@@ -351,9 +351,7 @@ public sealed partial class SnapshotService : IDisposable
         var result = await _commands.RunAsync(SnapshotPlans.List, cancellationToken);
         if (result.ExitCode != 0)
         {
-            throw new PithyxException(
-                ErrorCodes.StorageCommandFailed,
-                new Dictionary<string, object?> { ["command"] = SnapshotPlans.List.FileName, ["exitCode"] = result.ExitCode });
+            throw StorageCommandError.Of(SnapshotPlans.List.FileName, result);
         }
         _inventory.Replace(ZfsSnapshotParser.Parse(result.StandardOutput));
     }
@@ -364,9 +362,7 @@ public sealed partial class SnapshotService : IDisposable
         if (result.ExitCode != 0)
         {
             LogCommandFailed(command.FileName, command.Arguments, result.ExitCode, result.StandardError);
-            throw new PithyxException(
-                ErrorCodes.StorageCommandFailed,
-                new Dictionary<string, object?> { ["command"] = command.FileName, ["exitCode"] = result.ExitCode });
+            throw StorageCommandError.Of(command.FileName, result);
         }
     }
 

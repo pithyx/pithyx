@@ -52,7 +52,15 @@
   "error": {
     "title": "Etwas ist schiefgelaufen",
     "close": "Schließen",
-    "network": "Der Daemon ist nicht erreichbar. Prüf die Verbindung und versuch es erneut."
+    "network": "Der Daemon ist nicht erreichbar. Prüf die Verbindung und versuch es erneut.",
+    "command": {
+      "busy": "Die Platte, der Pool oder der Ordner wird noch benutzt. Schließ offene Dateien und Programme, die darauf zugreifen, und versuch es erneut; benutzt sie nichts, starte die Box neu.",
+      "noSpace": "Es ist kein Platz mehr frei. Lösch, was du nicht brauchst, auch alte Snapshots, und versuch es erneut.",
+      "readOnly": "Im Moment lässt sich hier nur lesen, also nichts ändern.",
+      "disk": "Eine Platte hat nicht geantwortet oder einen Fehler gemeldet. Prüf die Platten in Einstellungen > Speicher.",
+      "output": "Der Befehl hat gemeldet:",
+      "docs": "Mehr zu diesem Fehler in der Doku"
+    }
   },
   "realtime": {
     "reconnecting": "Verbindung verloren. Neuer Versuch läuft…",

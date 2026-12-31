@@ -240,7 +240,7 @@ public sealed class StoragePlanner(
         var properties = await commands.RunAsync(ImportPlans.MountProperties(pool.Name), cancellationToken);
         if (properties.ExitCode != 0)
         {
-            throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "zfs", ["exitCode"] = properties.ExitCode });
+            throw StorageCommandError.Of("zfs", properties);
         }
         var mounts = ImportPlans.DecideMounts(ZfsDatasetParser.ParseProperties(properties.StandardOutput), current.Mounts);
         // Datasets that get canmount=noauto change the pool, so the user types its name for them as for a forced import.

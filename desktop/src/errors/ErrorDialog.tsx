@@ -2,6 +2,7 @@ import { IconAlertTriangle } from '../ui/icons';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, UiProvider } from '@pithyx/ui';
 import { useFormatLocale } from '../i18n';
+import { CommandDetails } from './CommandDetails';
 import type { DescribedError } from './describe';
 import { useErrorMessage, useLogRequestId } from './ErrorNotice';
 import { closeError, useErrorStore } from './errorStore';
@@ -9,7 +10,12 @@ import { closeError, useErrorStore } from './errorStore';
 function ErrorContent({ error }: { error: DescribedError }) {
   const message = useErrorMessage(error);
   useLogRequestId(error);
-  return <p>{message}</p>;
+  return (
+    <>
+      <p>{message}</p>
+      <CommandDetails error={error} />
+    </>
+  );
 }
 
 /** Errors that do not belong to a form: the translated message. */
