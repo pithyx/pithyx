@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-31
+
+Still codename Phoenix (D374). Mostly fixes for the **Backup** app, found by tests on a box with a real disk and rented storage whose files, connection, power and stored data were broken on purpose: a backup with lost data can be restored and cleaned up again, and restored files keep their owner and rights. Also new: a pool of a single disk becomes a mirror, failed storage commands say why, SAS disks warn before they fail, and the image brings the guest agent for virtual machines. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.1. Like the releases before it is marked beta on the stable channel. A box on 1.0.0 or newer updates to it with one file.
+
 ### Added
 
 - Storage: **Add a mirror disk…** turns a pool of a single disk into a mirror, so the data survives a failed disk, and adds further copies to a mirror. **Add disks…** points to it when the pool is a single disk (#484).
@@ -598,7 +602,8 @@ The first release, codename Pyxis (D345, D366): the NAS core, the file services,
 - SMB sessions end when their user's groups change (D353): smbd kept a session's groups from its start, so a new right did not apply and a revoked shared folder stayed usable over SMB until the user signed out of the computer. The daemon now ends the user's sessions after the change, and the client reconnects with the current rights.
 - The command log no longer records the output of commands that print secrets: creating a configuration backup ran `pdbedit -L -w` and wrote every user's NT password hash into the Log Center and the log files at Info level. The output of `pdbedit`, `smbpasswd` and `chpasswd` is now always masked, and other callers mark secret output per command (the catalog deploy key's `ssh-keygen`).
 
-[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.4.0...dev
+[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.4.1...dev
+[1.4.1]: https://github.com/pithyx/pithyx/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/pithyx/pithyx/compare/v1.2.0...v1.4.0
 [1.2.0]: https://github.com/pithyx/pithyx/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/pithyx/pithyx/compare/v1.0.0...v1.1.0

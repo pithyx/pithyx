@@ -19,7 +19,7 @@ wipefs: error: /dev/disk/by-id/...-part1: probing initialization failed: Device 
 
 Mit dieser Meldung bricht das Anlegen eines Pools auf gebrauchten Platten ab, wenn sie in einem Software-RAID eines anderen Systems waren, etwa eines NAS. Die Box startet so ein altes RAID von selbst, und das RAID hält die Platte fest.
 
-- **Nach 1.4.0**: Pithyx stoppt das alte RAID selbst, sobald du die Platte mit ihrer Seriennummer bestätigt hast. Aktualisiere die Box und leg den Pool noch einmal an.
+- **Ab 1.4.1**: Pithyx stoppt das alte RAID selbst, sobald du die Platte mit ihrer Seriennummer bestätigt hast. Aktualisiere die Box und leg den Pool noch einmal an.
 - **Mit 1.4.0 und älter**: Stoppe das RAID von Hand als root über [SSH](/de/docs/admin/security/#ssh-schritt-für-schritt). `lsblk` zeigt, welche `md`-Geräte auf der Datenplatte liegen.
 
   ```sh
