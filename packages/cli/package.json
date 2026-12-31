@@ -72,9 +72,9 @@
   "devDependencies": {
     "@pithyx/ui": "workspace:*",
     "@types/node": "^24.13.6",
-    "vite": "^8.3.1",
+    "vite": "^8.4.6",
     "vite-plugin-dts": "^5.1.1",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   },
   "publishConfig": {
     "access": "public",
