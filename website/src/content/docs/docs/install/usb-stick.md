@@ -55,6 +55,6 @@ sudo dd if=pithyx-<version>-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsy
 
 On Windows and macOS, use a graphical image writer of your choice, or `dd` on macOS. The stick starts in UEFI mode only; it has no legacy BIOS boot.
 
-The installer is tested in virtual machines (QEMU with KVM and UEFI firmware), with the image attached as a USB stick. Starting it as a virtual CD or on a range of real hardware has not been tested.
+In a virtual machine you need no stick: attach the image as a virtual CD (see [Pithyx in a virtual machine](/docs/install/virtual-machine/)). The installer is tested in virtual machines (QEMU with KVM and UEFI firmware), with the image as a USB stick and as a virtual CD; it has not been tested on a range of real hardware.
 
 When the stick is ready, continue with [Firmware and boot](/docs/install/firmware-and-boot/).
