@@ -20,11 +20,12 @@ import styles from './Storage.module.css';
 import { describeProblem, guardReason } from './shared';
 import { useFormatLocale } from '../../i18n';
 
-export type PoolChange = 'pool.import' | 'pool.export' | 'pool.vdev.add' | 'pool.raidz.expand';
+export type PoolChange =
+  'pool.import' | 'pool.export' | 'pool.vdev.add' | 'pool.mirror.attach' | 'pool.raidz.expand';
 
 /**
- * Importing a previewed pool for use, exporting a pool, adding disks as a new vdev and expanding a raidz vdev by one
- * disk. Each shows the exact commands first; where the daemon says so (an irreversible or mismatched vdev, datasets
+ * Importing a previewed pool for use, exporting a pool, adding disks as a new vdev, adding a disk to a mirror (or turning
+ * a single disk into one) and expanding a raidz vdev by one disk. Each shows the exact commands first; where the daemon says so (an irreversible or mismatched vdev, datasets
  * that get `canmount=noauto`), the pool's name is typed before the commands can run.
  */
 export function PoolChangeDialog({
@@ -84,10 +85,10 @@ export function PoolChangeDialog({
     },
   });
   const { run, job } = useRunPlan(app);
-  const needsDisks = action === 'pool.vdev.add' || action === 'pool.raidz.expand';
-  const ready =
-    !needsDisks ||
-    (action === 'pool.raidz.expand' ? selected.length === 1 : effectiveLayout !== null);
+  const joinsVdev = action === 'pool.raidz.expand' || action === 'pool.mirror.attach';
+  const needsDisks = action === 'pool.vdev.add' || joinsVdev;
+  const ready = !needsDisks || (joinsVdev ? selected.length === 1 : effectiveLayout !== null);
+  const dataVdevs = pool.vdevs.filter(({ role }) => role === 'data');
 
   function choose(ids: readonly string[]) {
     setSelected(ids);
@@ -98,7 +99,7 @@ export function PoolChangeDialog({
     <Dialog
       isOpen
       isDismissable={job === null || isFinished(job)}
-      tone={action === 'pool.import' ? 'default' : 'danger'}
+      tone={isHarmless(action) ? 'default' : 'danger'}
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -119,7 +120,7 @@ export function PoolChangeDialog({
                 label={t(`change.${key}.run`)}
                 run={run}
                 job={job}
-                danger={action !== 'pool.import'}
+                danger={!isHarmless(action)}
               />
             ) : (
               <Button
@@ -138,6 +139,11 @@ export function PoolChangeDialog({
     >
       <div className={styles.form}>
         <p>{t(`change.${key}.explain`, { pool: pool.name, vdev: vdev?.name ?? '' })}</p>
+        {action === 'pool.vdev.add' &&
+          dataVdevs.length === 1 &&
+          dataVdevs[0]?.children.length === 0 && (
+            <p className={styles.notice}>{t('change.add.singleHint', { pool: pool.name })}</p>
+          )}
         {needsDisks && (
           <DiskChoice
             disks={disks}
@@ -204,6 +210,11 @@ export function PoolChangeDialog({
   );
 }
 
+/** Neither takes anything away from the pool. */
+function isHarmless(action: PoolChange) {
+  return action === 'pool.import' || action === 'pool.mirror.attach';
+}
+
 function changeKey(action: PoolChange, pool: Pool) {
   switch (action) {
     case 'pool.import':
@@ -212,6 +223,8 @@ function changeKey(action: PoolChange, pool: Pool) {
       return pool.readOnly ? 'discard' : 'export';
     case 'pool.vdev.add':
       return 'add';
+    case 'pool.mirror.attach':
+      return 'mirror';
     case 'pool.raidz.expand':
       return 'expand';
   }

@@ -289,6 +289,32 @@ public sealed class PoolOperationsIntegrationTests
     }
 
     [Fact]
+    public async Task ASingleDiskBecomesAMirrorThatSurvivesTheLossOfTheFirstDisk()
+    {
+        FileVdevs.RequireEnabled();
+        await using var vdevs = FileVdevs.Create(1);
+        await vdevs.CreatePoolAsync();
+        var mountPoint = Path.Combine(vdevs.Directory, "data");
+        await vdevs.RunAsync("zfs", ["create", "-o", $"mountpoint={mountPoint}", $"{vdevs.PoolName}/data"]);
+        var data = new byte[32 * 1024 * 1024];
+        Random.Shared.NextBytes(data);
+        await File.WriteAllBytesAsync(Path.Combine(mountPoint, "blob"), data, Token);
+        var single = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
+
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, single.VdevGuid, FileDisk(vdevs.AddFile("vdev1.img"), 1)));
+        await vdevs.RunAsync("zpool", ["wait", "-t", "resilver", vdevs.PoolName]);
+
+        var mirror = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
+        Assert.Equal(("mirror", 2), (mirror.Type, mirror.Children.Count));
+        // A third disk joins the mirror through one of its disks, and the first can go.
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, mirror.Children[0].VdevGuid, FileDisk(vdevs.AddFile("vdev2.img"), 2)));
+        await vdevs.RunAsync("zpool", ["wait", "-t", "resilver", vdevs.PoolName]);
+        await vdevs.RunAsync("zpool", ["offline", vdevs.PoolName, single.VdevGuid]);
+        Assert.Equal(3, Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs).Children.Count);
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(mountPoint, "blob"), Token));
+    }
+
+    [Fact]
     public async Task ARaidzGrowsByOneDiskAndReportsTheExpansion()
     {
         FileVdevs.RequireEnabled();
@@ -307,7 +333,7 @@ public sealed class PoolOperationsIntegrationTests
         var raidz = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
         Assert.Null(Find(await ReadAsync(vdevs), vdevs)!.Expansion);
 
-        await RunAsync(vdevs, ZfsPlans.ExpandRaidz(vdevs.PoolName, raidz.VdevGuid, FileDisk(vdevs.AddFile("vdev3.img"), 3)));
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, raidz.VdevGuid, FileDisk(vdevs.AddFile("vdev3.img"), 3)));
 
         var status = await vdevs.RecordAsync("zfs-raidz-expanding", "zpool-status", "pithyxtestr", "zpool", ZfsBackend.Status.Arguments);
         await vdevs.RecordAsync("zfs-raidz-expanding", "zpool-list", "pithyxtestr", "zpool", ZfsBackend.List.Arguments);

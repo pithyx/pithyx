@@ -451,6 +451,45 @@ public sealed class PoolOperationPlannerTests : IDisposable
         Assert.Equal(ErrorCodes.StoragePoolExpanding, await ErrorAsync(request with { Pool = "pithyxtestr", Vdev = await RaidzGuidAsync() }));
     }
 
+    [Fact]
+    public async Task ASingleDiskOrAMirrorGetsAMirrorDiskWithoutTypingTheName()
+    {
+        Pools("zfs-mirror-single");
+        await _state.RefreshPoolsAsync(Token);
+        var single = Assert.Single(_pools.Current.Pools.Single(pool => pool.Name == "pithyxtests").Vdevs);
+        var mirror = _pools.Current.Pools.Single(pool => pool.Name == "pithyxtestm").Vdevs[0];
+        var request = new StoragePlanRequest("pool.mirror.attach", "pithyxtests", DiskIds: ["serial-VYXTEST02"], Vdev: single.VdevGuid);
+
+        var result = await PlanAsync(request);
+
+        Assert.Equal(
+            [["zpool", "attach", "pithyxtests", single.VdevGuid, "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi2"]],
+            result.Plan!.Steps.Select(Line));
+        Assert.False(result.RequiresConfirmName);
+        // zpool attach wants a disk of the mirror, not the mirror.
+        var third = await PlanAsync(request with { Pool = "pithyxtestm", Vdev = mirror.VdevGuid });
+        Assert.Equal(mirror.Children[0].VdevGuid, third.Plan!.Steps[^1].Command.Arguments[2]);
+        var withData = await PlanAsync(request with { DiskIds = ["serial-VYXTEST01"] });
+        Assert.Equal(GuardDecision.NeedsSerialConfirmation, Assert.Single(withData.Verdicts).Decision);
+        Assert.Equal(ErrorCodes.StorageVdevNotFound, await ErrorAsync(request with { Vdev = "1" }));
+        Assert.Equal(ErrorCodes.StoragePoolDiskCount, await ErrorAsync(request with { DiskIds = ["serial-VYXTEST02", "serial-VYXTEST03"] }));
+        Pools("zfs-raidz1");
+        Assert.Equal(ErrorCodes.StorageVdevNotMirror, await ErrorAsync(request with { Pool = "pithyxtestr", Vdev = "8912351914708349237" }));
+    }
+
+    [Fact]
+    public async Task AMirrorDiskThatIsTooSmallIsRefusedBeforeItIsErased()
+    {
+        Pools("zfs-mirror-single");
+        await _state.RefreshPoolsAsync(Token);
+        var single = Assert.Single(_pools.Current.Pools.Single(pool => pool.Name == "pithyxtests").Vdevs);
+        var lsblk = System.Text.Json.Nodes.JsonNode.Parse(Read("default", "lsblk"))!;
+        lsblk["blockdevices"]!.AsArray().Single(device => device!["serial"]?.GetValue<string>() == "VYXTEST02")!["size"] = 1_000_000_000;
+        _commands.Results["lsblk"] = Ok(lsblk.ToJsonString());
+
+        Assert.Equal(ErrorCodes.StorageDiskTooSmall, await ErrorAsync(new StoragePlanRequest("pool.mirror.attach", "pithyxtests", DiskIds: ["serial-VYXTEST02"], Vdev: single.VdevGuid)));
+    }
+
     private async Task<string> RaidzGuidAsync()
     {
         await _state.RefreshPoolsAsync(Token);
