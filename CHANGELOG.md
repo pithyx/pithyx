@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Storage: **Add a mirror disk…** turns a pool of a single disk into a mirror, so the data survives a failed disk, and adds further copies to a mirror. **Add disks…** points to it when the pool is a single disk (#484).
 - The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
 - Docs: **Pithyx in a virtual machine** with Proxmox VE as the example (#493), **Troubleshooting** with error messages word for word, and the way to an SSH login step by step (#494).
 

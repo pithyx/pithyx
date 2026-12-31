@@ -24,9 +24,10 @@ export type PoolChange =
   'pool.import' | 'pool.export' | 'pool.vdev.add' | 'pool.mirror.attach' | 'pool.raidz.expand';
 
 /**
- * Importing a previewed pool for use, exporting a pool, adding disks as a new vdev, adding a disk to a mirror (or turning
- * a single disk into one) and expanding a raidz vdev by one disk. Each shows the exact commands first; where the daemon says so (an irreversible or mismatched vdev, datasets
- * that get `canmount=noauto`), the pool's name is typed before the commands can run.
+ * Importing a previewed pool for use, exporting a pool, adding disks as a new vdev, adding a disk to a mirror (or
+ * turning a single disk into one) and expanding a raidz vdev by one disk. Each shows the exact commands first; where
+ * the daemon says so (an irreversible or mismatched vdev, datasets that get `canmount=noauto`), the pool's name is
+ * typed before the commands can run.
  */
 export function PoolChangeDialog({
   app,
