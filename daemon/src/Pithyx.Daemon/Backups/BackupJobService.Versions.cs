@@ -151,7 +151,7 @@ public sealed partial class BackupJobService
                 INSERT INTO backup_versions (job_id, snapshot, origin, time, files, bytes, added_bytes, files_added, files_changed,
                     files_removed, protected, keep, changes, paths, own)
                 VALUES (@jobId, @Id, @Origin, @time, @Files, @Bytes, @AddedBytes, @FilesAdded, @FilesChanged, @removed, @protect, @keep, @changes, @paths,
-                    @isMade OR EXISTS (SELECT 1 FROM backup_runs WHERE job_id = @jobId AND kind = 'backup' AND snapshot = @Origin))
+                    @isMade OR EXISTS (SELECT 1 FROM backup_runs WHERE job_id = @jobId AND kind IN ('backup', 'repair') AND snapshot = @Origin))
                 ON CONFLICT (job_id, origin) DO UPDATE SET
                     snapshot = excluded.snapshot,
                     time = excluded.time,

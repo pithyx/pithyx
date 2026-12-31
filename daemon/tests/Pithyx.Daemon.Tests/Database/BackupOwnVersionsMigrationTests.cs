@@ -32,14 +32,14 @@ public sealed class BackupOwnVersionsMigrationTests : IDisposable
                 INSERT INTO backup_jobs (id, name, kind, target_id, repository, repository_key, sources, schedule, enabled, created_at, updated_at)
                 VALUES (7, 'Media', 'versioned', 1, 'media', 'KEY', '[]', '0 3 * * *', 1, 'x', 'x');
                 INSERT INTO backup_runs (job_id, kind, trigger, state, started_at, snapshot)
-                VALUES (7, 'backup', 'manual', 'succeeded', 's', 'made'), (7, 'test', 'manual', 'succeeded', 's', 'tested');
-                INSERT INTO backup_versions (job_id, snapshot, origin, time) VALUES (7, 'rewritten', 'made', 't'), (7, 'tested', 'tested', 't'), (7, 'other', 'other', 't');
+                VALUES (7, 'backup', 'manual', 'succeeded', 's', 'made'), (7, 'repair', 'manual', 'succeeded', 's', 'repaired'), (7, 'test', 'manual', 'succeeded', 's', 'tested');
+                INSERT INTO backup_versions (job_id, snapshot, origin, time) VALUES (7, 'rewritten', 'made', 't'), (7, 'repaired', 'repaired', 't'), (7, 'tested', 'tested', 't'), (7, 'other', 'other', 't');
                 """);
         }
 
         await runner.RunAsync([.. Migration.Embedded().Where(migration => migration.Version <= 56)], Token);
 
         await using var connection = await connections.OpenAsync(Token);
-        Assert.Equal(["made"], await connection.QueryAsync<string>("SELECT origin FROM backup_versions WHERE own = 1"));
+        Assert.Equal(["made", "repaired"], await connection.QueryAsync<string>("SELECT origin FROM backup_versions WHERE own = 1 ORDER BY origin"));
     }
 }
