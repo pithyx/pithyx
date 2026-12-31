@@ -266,6 +266,20 @@ public sealed class BackupDatabaseTests : IAsyncLifetime
         Assert.Equal("""[{"shareId":1,"path":""}]""", await SourcesAsync());
     }
 
+    [Theory]
+    [InlineData(true, BackupCategory.Users, BackupCategory.SharedFolders, BackupCategory.Backups)]
+    [InlineData(false, BackupCategory.SharedFolders, BackupCategory.Backups)]
+    [InlineData(false, BackupCategory.Backups)]
+    public async Task VersionsStayThisBoxsOwnOnlyWithTheUsersAndSharedFoldersTheyWereMadeWith(bool own, params BackupCategory[] categories)
+    {
+        await JobAsync(_backup, "[]");
+        await _backup.ExecuteAsync("INSERT INTO backup_versions (job_id, snapshot, origin, time, own) SELECT id, 'abc', 'abc', 't', 1 FROM backup_jobs");
+
+        await RestoreAsync(categories);
+
+        Assert.Equal(own, await _live.ExecuteScalarAsync<bool>("SELECT own FROM backup_versions"));
+    }
+
     [Fact]
     public async Task StorageAndSystemLeaveUsersAndSharedFoldersAlone()
     {

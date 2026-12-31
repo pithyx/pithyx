@@ -846,6 +846,46 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal(adopted ? 2 : 0, _commands.Calls.Count(call => call.FileName == "setfacl" && call.Arguments.Contains(ShareAcls.Entries(read, write))));
     }
 
+    // The owner's decision on #518: what this box backed up comes back as it was, also with the rights of another folder of the box.
+    [Theory]
+    [InlineData("share", true, false, false)]
+    [InlineData("group", true, false, false)]
+    [InlineData("none", true, false, false)]
+    [InlineData("gone", true, false, true)]
+    [InlineData("share", false, false, true)]
+    [InlineData("none", false, false, true)]
+    [InlineData("share", true, true, true)]
+    public async Task AVersionOfThisBoxKeepsOwnersAndRightsWhereItWas(string groups, bool own, bool elsewhere, bool adopted)
+    {
+        var id = await CreateTestedJobAsync();
+        await _daemon.ScalarAsync<long>("INSERT INTO shares (name, path, dataset, created_at, updated_at) VALUES ('Other', @path, 'pithyxtestm/other', 'x', 'x') RETURNING id", new { path = SharePath + "-other" });
+        await _daemon.ScalarAsync<long>("INSERT INTO id_allocations (id, kind, name, allocated_at) VALUES (39980, 'group', 'family', 'x') RETURNING id");
+        await _daemon.ScalarAsync<long>("INSERT INTO groups (id, name, created_at, updated_at) VALUES (39980, 'family', 'x', 'x') RETURNING id");
+        await ShareGroups.AllocateAsync(_daemon.Services.GetRequiredService<SqliteConnectionFactory>(), _factory.Time, Token);
+        var gid = groups switch
+        {
+            "share" => await _daemon.ScalarAsync<long>("SELECT write_gid FROM shares WHERE name = 'Other'"),
+            "group" => 39980,
+            _ => 39990,
+        };
+        Directory.CreateDirectory(Path.Combine(SharePath, "Restored"));
+        _acl = groups == "none" ? "user::rwx\ngroup::r-x\nother::---\n" : $"user::rwx\ngroup::---\ngroup:{gid}:rwx\n";
+        if (!own)
+        {
+            await _daemon.ScalarAsync<long>("DELETE FROM backup_runs RETURNING 1");
+            await _daemon.ScalarAsync<long>("UPDATE backup_versions SET own = 0 RETURNING 1");
+        }
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        _commands.ClearCalls();
+
+        await RestoreAsync(id, new { versionId = version, paths = RestoredTestFiles, destination = elsewhere ? new { shareId = _shareId, path = "Restored" } : null, conflict = "overwrite" });
+
+        Assert.Equal(adopted, _commands.Calls.Any(call => call.FileName == "chown" && call.Arguments.Contains("-h")));
+    }
+
     // Found on a test box: one file moved into the share with the rights of another folder took the owner of every file restored with it (#502).
     [Fact]
     public async Task OnlyTheFilesWithTheGroupsOfAnotherShareGetNewRightsWhenOthersHaveTheRightOnes()
