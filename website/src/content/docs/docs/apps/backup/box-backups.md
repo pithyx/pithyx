@@ -73,7 +73,7 @@ The box makes an encrypted repository at the place, starts the first backup and 
 
 A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions, checks the repository every Sunday at 05:00, reading 5 percent of the data, and tests on the first of every month at 06:00 with up to 50 GB [whether it can be restored](#restore-test).
 
-Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable).
+Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable). So does a shared folder that was deleted; a new one with the same name does not take its place, so choose it again under **Folders**.
 
 The target and the repository of a box backup stay as they are; for another target or repository, add a new box backup. Everything else can be changed with **Edit**.
 
