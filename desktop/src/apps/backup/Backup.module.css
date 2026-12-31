@@ -433,6 +433,7 @@
 
 .unreadable {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -441,6 +442,7 @@
 
 .unreadable > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Beside the details pane the name and the route need the room; the pane shows the next run, the size and the last runs. */
