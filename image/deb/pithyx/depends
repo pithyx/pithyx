@@ -18,6 +18,9 @@ git openssh-client
 # Backups (D414, D415, D419): restic for versioned backups over SFTP, rsync for mirrors and pulls over SSH,
 # fuse3 for browsing a version through restic mount, cifs-utils for targets shared over SMB (D437).
 restic rsync fuse3 cifs-utils
+# Virtual machines (D443): tells the host the address and shuts down cleanly; udev starts it only when the machine
+# offers the agent's channel, so it stays off on real hardware.
+qemu-guest-agent
 # Console, region and administration.
 locales console-setup keyboard-configuration kbd tzdata ca-certificates iproute2 iputils-ping qrencode
 inotify-tools less nano procps zstd
