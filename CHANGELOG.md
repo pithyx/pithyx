@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Disk health: a SAS disk with new defects, uncorrected errors or a failed self-test shows a warning. Until now it counted as healthy until it reported its own failure (#498).
 - Pools: when an export or destroy fails because something still uses the pool, the folders ZFS had already unmounted are mounted again; home folders could be empty until the next restart (#500).
 - **Restore** in the **Backup** app decides for each restored entry whether it needs the rights of the folder it goes into. One file with the rights of another folder, such as one moved there over SSH, made every file restored with it lose its owner and its own rights (D441, #502).
 - Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).

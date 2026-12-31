@@ -1,0 +1,140 @@
+{
+ "json_format_version": [
+  1,
+  0
+ ],
+ "smartctl": {
+  "version": [
+   7,
+   4
+  ],
+  "pre_release": false,
+  "svn_revision": "5530",
+  "platform_info": "x86_64-linux-6.12.48+deb13-amd64",
+  "build_info": "(local build)",
+  "argv": [
+   "smartctl",
+   "-n",
+   "standby",
+   "-j",
+   "-a",
+   "/dev/sdb"
+  ],
+  "exit_status": 0
+ },
+ "local_time": {
+  "time_t": 1790496000,
+  "asctime": "Sun Sep 27 08:00:00 2026 UTC"
+ },
+ "device": {
+  "name": "/dev/sdb",
+  "info_name": "/dev/sdb",
+  "type": "scsi",
+  "protocol": "SCSI"
+ },
+ "scsi_vendor": "EXAMPLE",
+ "scsi_product": "SAS8000",
+ "scsi_model_name": "EXAMPLE SAS8000",
+ "scsi_revision": "0001",
+ "scsi_version": "SPC-5",
+ "user_capacity": {
+  "blocks": 15628053168,
+  "bytes": 8001563222016
+ },
+ "logical_block_size": 512,
+ "physical_block_size": 4096,
+ "rotation_rate": 7200,
+ "serial_number": "SAS00001",
+ "device_type": {
+  "scsi_terminology": "Peripheral Device Type [PDT]",
+  "scsi_value": 0,
+  "name": "disk"
+ },
+ "scsi_transport_protocol": {
+  "name": "SAS (SPL-4)",
+  "value": 6
+ },
+ "smart_support": {
+  "available": true,
+  "enabled": true
+ },
+ "temperature_warning": {
+  "enabled": true
+ },
+ "smart_status": {
+  "passed": true
+ },
+ "temperature": {
+  "current": 36,
+  "drive_trip": 85
+ },
+ "power_on_time": {
+  "hours": 41200,
+  "minutes": 17
+ },
+ "scsi_grown_defect_list": 24,
+ "scsi_pending_defects": {
+  "count": 2
+ },
+ "scsi_error_counter_log": {
+  "read": {
+   "errors_corrected_by_eccfast": 0,
+   "errors_corrected_by_eccdelayed": 12,
+   "errors_corrected_by_rereads_rewrites": 0,
+   "total_errors_corrected": 12,
+   "correction_algorithm_invocations": 48211,
+   "gigabytes_processed": "812345.678",
+   "total_uncorrected_errors": 5
+  },
+  "write": {
+   "errors_corrected_by_eccfast": 0,
+   "errors_corrected_by_eccdelayed": 12,
+   "errors_corrected_by_rereads_rewrites": 0,
+   "total_errors_corrected": 12,
+   "correction_algorithm_invocations": 48211,
+   "gigabytes_processed": "212345.678",
+   "total_uncorrected_errors": 0
+  },
+  "verify": {
+   "errors_corrected_by_eccfast": 0,
+   "errors_corrected_by_eccdelayed": 12,
+   "errors_corrected_by_rereads_rewrites": 0,
+   "total_errors_corrected": 12,
+   "correction_algorithm_invocations": 48211,
+   "gigabytes_processed": "1234.567",
+   "total_uncorrected_errors": 0
+  }
+ },
+ "scsi_self_test_0": {
+  "code": {
+   "value": 1,
+   "string": "Background short"
+  },
+  "result": {
+   "value": 5,
+   "string": "Failed in first segment"
+  },
+  "failed_segment": {
+   "value": 1,
+   "aka": "self_test_number"
+  },
+  "power_on_time": {
+   "hours": 41180,
+   "aka": "accumulated_power_on_hours"
+  }
+ },
+ "scsi_self_test_1": {
+  "code": {
+   "value": 1,
+   "string": "Background short"
+  },
+  "result": {
+   "value": 0,
+   "string": "Completed"
+  },
+  "power_on_time": {
+   "hours": 41000,
+   "aka": "accumulated_power_on_hours"
+  }
+ }
+}

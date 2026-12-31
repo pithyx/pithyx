@@ -9185,12 +9185,12 @@ export type components = {
             lastSelfTest: null | string;
             /**
              * Format: int64
-             * @description NVMe media and data integrity errors.
+             * @description NVMe media and data integrity errors; for SAS disks the uncorrected read, write and verify errors.
              */
             mediaErrors: null | number;
             /**
              * Format: int64
-             * @description ATA attribute 197, raw value.
+             * @description ATA attribute 197, raw value; for SAS disks the pending defects, if reported.
              */
             pendingSectors: null | number;
             /**
@@ -9205,7 +9205,7 @@ export type components = {
             readAt: null | string;
             /**
              * Format: int64
-             * @description ATA attribute 5, raw value.
+             * @description ATA attribute 5, raw value; for SAS disks the grown defect list.
              */
             reallocatedSectors: null | number;
             /**

@@ -14,10 +14,10 @@ namespace Pithyx.Daemon.Storage.Health;
 /// <param name="Asleep">True when the last check found the disk asleep; the values are then from <paramref name="ReadAt"/>.</param>
 /// <param name="TemperatureCelsius">Current temperature, if reported.</param>
 /// <param name="PowerOnHours">Power-on time, if reported.</param>
-/// <param name="ReallocatedSectors">ATA attribute 5, raw value.</param>
-/// <param name="PendingSectors">ATA attribute 197, raw value.</param>
+/// <param name="ReallocatedSectors">ATA attribute 5, raw value; for SAS disks the grown defect list.</param>
+/// <param name="PendingSectors">ATA attribute 197, raw value; for SAS disks the pending defects, if reported.</param>
 /// <param name="UncorrectableSectors">ATA attribute 198, raw value.</param>
-/// <param name="MediaErrors">NVMe media and data integrity errors.</param>
+/// <param name="MediaErrors">NVMe media and data integrity errors; for SAS disks the uncorrected read, write and verify errors.</param>
 /// <param name="CriticalWarning">NVMe critical warning bits; not 0 means the drive reports a critical condition.</param>
 /// <param name="LastSelfTest">Result of the newest self-test: <c>passed</c>, <c>failed</c>, <c>aborted</c> or <c>running</c>; null without one.</param>
 /// <param name="ReadAt">When SMART data was last read (UTC); null if never.</param>

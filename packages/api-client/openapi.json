@@ -25016,7 +25016,7 @@
               "null",
               "integer"
             ],
-            "description": "ATA attribute 5, raw value.",
+            "description": "ATA attribute 5, raw value; for SAS disks the grown defect list.",
             "format": "int64"
           },
           "pendingSectors": {
@@ -25024,7 +25024,7 @@
               "null",
               "integer"
             ],
-            "description": "ATA attribute 197, raw value.",
+            "description": "ATA attribute 197, raw value; for SAS disks the pending defects, if reported.",
             "format": "int64"
           },
           "uncorrectableSectors": {
@@ -25040,7 +25040,7 @@
               "null",
               "integer"
             ],
-            "description": "NVMe media and data integrity errors.",
+            "description": "NVMe media and data integrity errors; for SAS disks the uncorrected read, write and verify errors.",
             "format": "int64"
           },
           "criticalWarning": {
