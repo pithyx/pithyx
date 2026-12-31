@@ -19,7 +19,7 @@ wipefs: error: /dev/disk/by-id/...-part1: probing initialization failed: Device 
 
 Creating a pool on used disks stops with this message when the disks were in a software RAID of another system, such as a NAS. The box starts such an old RAID by itself, and the RAID holds the disk.
 
-- **After 1.4.0**: Pithyx stops the old RAID itself once you confirmed the disk with its serial number. Update and create the pool again.
+- **On 1.4.1 and newer**: Pithyx stops the old RAID itself once you confirmed the disk with its serial number. Update and create the pool again.
 - **On 1.4.0 and older**: stop the RAID by hand as root over [SSH](/docs/admin/security/#ssh-step-by-step). `lsblk` shows which `md` devices are on the data disk.
 
   ```sh
