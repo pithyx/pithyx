@@ -156,7 +156,7 @@ Auch auf der anderen Seite kann Speicher kaputtgehen: Ein Bit kippt, eine Datei 
 2. Sie liest das ganze Backup einmal vom Ziel, was bei einem großen dauert, und entfernt, was beschädigt ist.
 3. Sie sichert noch einmal. Die Box schickt die fehlenden Daten aus den Originalen, und das heilt auch die älteren Versionen, weil sich Versionen die Daten unveränderter Dateien teilen.
 
-Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lässt sich in den älteren Versionen nicht heilen. Die Reparatur endet dann mit der Warnung [`backup.repair.incomplete`](/de/docs/reference/errors/#backup.repair.incomplete): Die neueste Version ist in Ordnung, und die beschädigten älteren verschwinden mit der Aufbewahrung.
+Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lässt sich in den älteren Versionen nicht heilen. Die Reparatur nimmt solche Dateien aus den Versionen heraus, denen sie fehlen, denn schon ein einziges fehlendes Stück hindert `restic` daran, die ganze Version wiederherzustellen und das Ziel aufzuräumen. Sie endet dann mit der Warnung [`backup.repair.incomplete`](/de/docs/reference/errors/#backup.repair.incomplete), und **Aktivität** nennt die Dateien in den Details des Laufs. Das Backup ist wieder in Ordnung: Die neueste Version ist vollständig, und alles andere in den älteren lässt sich wiederherstellen. Die Box nimmt nur dann Dateien heraus, wenn sie das ganze Backup lesen konnte; bricht die Verbindung ab, bleiben die Versionen, wie sie sind, und du kannst noch einmal reparieren.
 
 ## Weitere Einstellungen
 

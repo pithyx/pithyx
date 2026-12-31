@@ -501,8 +501,9 @@ public static class ErrorCodes
     public const string BackupMirrorRepaired = "backup.mirror.repaired";
 
     /// <summary>
-    /// The repair healed what the originals on the box could heal; <c>params.count</c> places in older versions stay
-    /// damaged, because their files changed or went away since.
+    /// The repair healed what the originals on the box could heal. <c>params.count</c> files and folders whose content
+    /// the box no longer has were taken out of older versions (<c>params.reason</c> <c>removed</c>), or as many places
+    /// there are still damaged (<c>damaged</c>).
     /// </summary>
     [ErrorStatus(HttpStatusCode.Conflict)]
     public const string BackupRepairIncomplete = "backup.repair.incomplete";

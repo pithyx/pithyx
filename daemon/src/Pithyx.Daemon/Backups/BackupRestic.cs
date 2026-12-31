@@ -168,7 +168,11 @@ public sealed class BackupRestic(ICommandRunner commands, BackupSmb smb)
             },
             cancellationToken);
 
-    /// <summary>Restores <paramref name="paths"/> of a version below <paramref name="target"/>; restic's errors go to <paramref name="report"/>.</summary>
+    /// <summary>
+    /// Restores <paramref name="paths"/> of a version below <paramref name="target"/>; restic's errors go to
+    /// <paramref name="report"/>. restic restores nothing when the index lacks the data of a single file, so it then
+    /// runs again without those files, which are reported like the damaged ones.
+    /// </summary>
     public async Task<CommandResult> RestoreAsync(
         ResticRepository repository,
         string snapshot,
@@ -176,10 +180,11 @@ public sealed class BackupRestic(ICommandRunner commands, BackupSmb smb)
         IReadOnlyList<string> paths,
         ResticReport report,
         Action<JobProgress> onProgress,
-        CancellationToken cancellationToken) =>
-        await RunAsync(
+        CancellationToken cancellationToken)
+    {
+        Task<CommandResult> RunWithoutAsync(IReadOnlyList<string> without) => RunAsync(
             repository,
-            global => ResticCommands.Restore(global, snapshot, target, paths),
+            global => ResticCommands.Restore(global, snapshot, target, paths, without),
             null,
             RestoreTimeout,
             line =>
@@ -191,6 +196,33 @@ public sealed class BackupRestic(ICommandRunner commands, BackupSmb smb)
             },
             cancellationToken,
             report);
+        var result = await RunWithoutAsync([]);
+        if (result.ExitCode == 0 || !ResticOutput.StoppedAtLost(result.StandardError))
+        {
+            return result;
+        }
+        var (_, versions) = await FindLostAsync(repository, snapshot, cancellationToken);
+        // restic goes on by itself after a folder it cannot read.
+        var lost = versions
+            .SelectMany(version => version.Entries)
+            .Where(entry => !entry.Folder && paths.Any(path => entry.Path == path || entry.Path.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal)))
+            .Select(entry => entry.Path)
+            .ToList();
+        if (lost.Count == 0 || ResticCommands.Fitting(lost).Count < lost.Count)
+        {
+            return result;
+        }
+        report.Warnings = 0;
+        report.WarningItems.Clear();
+        result = await RunWithoutAsync(lost);
+        if (result.ExitCode != 0 && report.Warnings == 0)
+        {
+            return result;
+        }
+        report.Warnings += lost.Count;
+        report.WarningItems.AddRange(lost.Take(report.MaxWarningItems - report.WarningItems.Count).Select(path => new ResticUnreadable(path, ResticOutput.LostMessage)));
+        return result;
+    }
 
     /// <summary>
     /// Reads one file of a version and compares it with the open file at <paramref name="original"/>, without writing it
@@ -209,6 +241,18 @@ public sealed class BackupRestic(ICommandRunner commands, BackupSmb smb)
     /// <summary>Builds the repository's index again.</summary>
     public async Task<CommandResult> RepairIndexAsync(ResticRepository repository, CancellationToken cancellationToken) =>
         await RunAsync(repository, ResticCommands.RepairIndex, null, CheckTimeout, null, cancellationToken);
+
+    /// <summary>What each version, or only <paramref name="snapshot"/>, misses in the repository. Folders only count when <see cref="ResticOutput.ReadFailed"/> says no.</summary>
+    public async Task<(CommandResult Result, IReadOnlyList<ResticLostVersion> Versions)> FindLostAsync(ResticRepository repository, string? snapshot, CancellationToken cancellationToken)
+    {
+        var lost = new ResticLost();
+        var result = await RunAsync(repository, global => ResticCommands.FindLost(global, snapshot), null, CheckTimeout, lost.Read, cancellationToken);
+        return (result, lost.Versions);
+    }
+
+    /// <summary>Takes files and folders out of a version, which gets a new id.</summary>
+    public async Task<CommandResult> TakeOutAsync(ResticRepository repository, string snapshot, IReadOnlyList<string> paths, CancellationToken cancellationToken) =>
+        await RunAsync(repository, global => ResticCommands.TakeOut(global, snapshot, paths), null, CheckTimeout, null, cancellationToken);
 
     /// <summary>Takes the intact parts out of damaged packs. restic leaves copies of them in its working folder, <paramref name="folder"/>.</summary>
     public async Task<CommandResult> RepairPacksAsync(ResticRepository repository, IReadOnlyList<string> packs, string folder, CancellationToken cancellationToken) =>

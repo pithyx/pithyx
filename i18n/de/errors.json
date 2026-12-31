@@ -211,7 +211,7 @@
       "failed": "{count, plural, one {# Datei kam nicht so aus dem Backup zurück, wie sie war} other {# Dateien kamen nicht so aus dem Backup zurück, wie sie waren}}: {files}{count, plural, =1 {} =2 {} =3 {} other { und weitere}}."
     },
     "repair": {
-      "incomplete": "Die neueste Version ist wieder in Ordnung. {count, plural, one {# Stelle} other {# Stellen}} in älteren Versionen ließen sich nicht heilen, weil sich ihre Dateien auf der Box seitdem geändert haben."
+      "incomplete": "{reason, select, removed {Das Backup ist wieder in Ordnung. {count, plural, one {# Datei oder Ordner aus älteren Versionen ließ} other {# Dateien und Ordner aus älteren Versionen ließen}} sich nicht heilen, weil die Box den Inhalt nicht mehr hat. Die Reparatur hat sie aus diesen Versionen herausgenommen; alles andere darin lässt sich wiederherstellen.} other {Die neueste Version ist wieder in Ordnung. {count, plural, one {# Stelle in älteren Versionen ließ} other {# Stellen in älteren Versionen ließen}} sich nicht heilen. Repariere das Backup noch einmal.}}"
     },
     "mirror": {
       "repaired": "{count, plural, one {# Datei war} other {# Dateien waren}} auf dem Ziel beschädigt. Die Box hat sie neu kopiert, die Kopie ist jetzt in Ordnung. Passiert das öfter, geht vielleicht der Speicher des Ziels kaputt."

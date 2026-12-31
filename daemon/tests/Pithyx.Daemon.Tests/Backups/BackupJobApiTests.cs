@@ -52,6 +52,9 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private string _forget = "";
     private int _locked;
     private string _restoreErrors = "";
+    private bool _unknownBlob;
+    private CommandResult _forgotten = Ok;
+    private readonly Queue<CommandResult> _lost = [];
     private readonly Queue<CommandResult> _checks = [];
     private string _list = "";
     private string _diff = "";
@@ -696,6 +699,91 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.True((await JobAsync(id)).GetProperty("damage").GetProperty("onlyOlder").GetBoolean());
         Assert.Equal("succeeded", (await RunAsync(id)).GetProperty("state").GetString());
     }
+
+    // Found on a test box: a single lost block kept restic from restoring older versions and from ever pruning again (#514).
+    [Fact]
+    public async Task ARepairTakesWhatIsLostOutOfOlderVersionsAndListsIt()
+    {
+        var id = await CreateTestedJobAsync();
+        var photos = Path.Combine(SharePath, "Photos");
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        _checks.Enqueue(new CommandResult(1, """{"message_type":"summary","num_errors":2}""" + "\n", "", TimeSpan.Zero));
+        _checks.Enqueue(Ok);
+        _lost.Enqueue(LostIn("87a0dfd8", $"file \"{photos}/old.txt\": removed missing content", $"dir \"{photos}/gone\": replaced with empty directory"));
+        _commands.ClearCalls();
+
+        var repair = await StartAsync(id, "repair", JobState.Succeeded);
+
+        Assert.Equal(("warning", ErrorCodes.BackupRepairIncomplete), (repair.GetProperty("state").GetString(), repair.GetProperty("errorCode").GetString()));
+        Assert.Equal(("removed", 2), (repair.GetProperty("errorParams").GetProperty("reason").GetString(), repair.GetProperty("errorParams").GetProperty("count").GetInt32()));
+        Assert.Equal(
+            [("Media/Photos/gone", "damaged"), ("Media/Photos/old.txt", "damaged")],
+            repair.GetProperty("unreadable").EnumerateArray().Select(item => (item.GetProperty("path").GetString(), item.GetProperty("reason").GetString())).TakeLast(2));
+        var calls = _commands.Calls.Select(call => call.Arguments.ToList()).ToList();
+        var rewrite = calls.FindIndex(arguments => arguments.Contains("rewrite"));
+        Assert.Equal(["rewrite", "--forget", "--exclude", photos + "/gone", "--exclude", photos + "/old.txt", "--", "87a0dfd8"], calls[rewrite].SkipWhile(argument => argument != "rewrite"));
+        // The retention can only free space once no version misses anything.
+        Assert.True(calls.FindIndex(arguments => arguments.Contains("--prune")) > rewrite);
+        Assert.Equal(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
+    public async Task ARepairTakesNothingOutWhenResticCouldNotReadEverything()
+    {
+        var id = await CreateTestedJobAsync();
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        _checks.Enqueue(Ok);
+        _checks.Enqueue(new CommandResult(1, """{"message_type":"summary","num_errors":1}""" + "\n", "", TimeSpan.Zero));
+        _lost.Enqueue(LostIn("87a0dfd8", "dir \"/\": not readable") with { StandardError = "Load(<data/4b93788a57>, 244, 253) failed: file does not exist\n" });
+        _commands.ClearCalls();
+
+        var repair = await StartAsync(id, "repair", JobState.Succeeded);
+
+        Assert.Equal("damaged", repair.GetProperty("errorParams").GetProperty("reason").GetString());
+        Assert.DoesNotContain(_commands.Calls, call => call.Arguments.Contains("rewrite") || call.StandardInput?.Contains("damaged-", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task ARestoreLeavesOutWhatIsLostAndNamesIt()
+    {
+        var id = await CreateTestedJobAsync();
+        var photos = Path.Combine(SharePath, "Photos");
+        _unknownBlob = true;
+        _lost.Enqueue(LostIn(Made[..8], $"file \"{photos}/a.txt\": removed missing content", $"file \"{SharePath}/elsewhere.txt\": removed missing content"));
+        _stored[Made].Remove("a.txt");
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        File.WriteAllText(Path.Combine(photos, "sub", "b.txt"), "changed");
+        _commands.ClearCalls();
+
+        using var started = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredFolder, conflict = "overwrite" }, Token);
+        var job = await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Failed);
+
+        Assert.Equal((ErrorCodes.BackupRestoreFailed, "damaged", "Media/Photos/a.txt"), (job.ErrorCode, job.ErrorParams!["reason"]?.ToString(), job.ErrorParams["files"]?.ToString()));
+        Assert.Equal("old b", File.ReadAllText(Path.Combine(photos, "sub", "b.txt")));
+        Assert.True(File.Exists(Path.Combine(photos, "a.txt")));
+        var restore = _commands.Calls.Last(call => call.Arguments.Contains("restore")).Arguments;
+        Assert.Equal(["!" + photos + "/a.txt"], restore.Where(argument => argument.StartsWith('!')));
+        Assert.NotEqual(JsonValueKind.Null, (await JobAsync(id)).GetProperty("damage").ValueKind);
+    }
+
+    [Fact]
+    public async Task ARetentionThatFailsOverMissingDataMarksTheBackupAsDamaged()
+    {
+        var id = await CreateTestedJobAsync();
+        _backup = new CommandResult(0, Fixture("restic-backup-warning.stdout"), "", TimeSpan.Zero);
+        _forgotten = new CommandResult(1, "", "Fatal: index is not complete\n", TimeSpan.Zero);
+
+        var run = await RunAsync(id);
+
+        Assert.Equal(("warning", ErrorCodes.BackupRepositoryDamaged), (run.GetProperty("state").GetString(), run.GetProperty("errorCode").GetString()));
+        Assert.False((await JobAsync(id)).GetProperty("damage").GetProperty("onlyOlder").GetBoolean());
+    }
+
+    private static CommandResult LostIn(string snapshot, params string[] lines) =>
+        new(0, $"\nsnapshot {snapshot} of [/x] at 2026-12-31 02:53:30 +0100 CET by box\n" + string.Concat(lines.Select(line => "  " + line + "\n")) + "would save new snapshot\n", "", TimeSpan.Zero);
 
     [Fact]
     public async Task AKeyTheRepositoryNoLongerTakesIsDamageOnceTheBoxHasOpenedIt()
@@ -1348,6 +1436,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private static readonly string[] RestoredAppPart = ["Apps/" + AppId + "/volumes/db/notes.db"];
     private static readonly string[] RestoredTogether = ["Media/Photos/a.txt", "Media/Photos/new"];
     private static readonly string[] RestoredTestFiles = ["Media/Photos/a.txt", "Media/Photos/sub/b.txt"];
+    private static readonly string[] RestoredFolder = ["Media/Photos"];
     private static readonly string[] RestoredAlone = ["Media/Photos/a.txt"];
 
     private static readonly string[] ProtectedTags = ["pithyx-protected"];
@@ -1440,8 +1529,12 @@ public sealed class BackupJobApiTests : IAsyncLifetime
                 return Ok;
             case "env" when arguments.Contains("forget") && _locked-- > 0:
                 return new CommandResult(ResticCommands.Locked, "", "unable to create lock in backend: repository is already locked by PID 1\n", TimeSpan.Zero);
+            case "env" when arguments.Contains("rewrite"):
+                return Ok;
+            case "env" when arguments.Contains("--dry-run"):
+                return _lost.TryDequeue(out var lost) ? lost : Ok;
             case "env" when arguments.Contains("forget"):
-                return new CommandResult(0, _forget, "", TimeSpan.Zero);
+                return _forgotten with { StandardOutput = _forget };
             case "env" when arguments.Contains("snapshots"):
                 return new CommandResult(0, _versions, "", TimeSpan.Zero);
             case "env" when arguments.Contains("ls"):
@@ -1453,6 +1546,10 @@ public sealed class BackupJobApiTests : IAsyncLifetime
             case "env" when arguments.Contains("restore"):
                 var list = arguments.ToList();
                 var includes = list.Select((argument, index) => (argument, index)).Where(pair => pair.argument == "--include").Select(pair => list[pair.index + 1]).ToList();
+                if (_unknownBlob && !includes.Any(include => include.StartsWith('!')))
+                {
+                    return new CommandResult(1, "", """{"message_type":"exit_error","code":1,"message":"Fatal: Unknown blob <data/cbb774c4>"}""" + "\n", TimeSpan.Zero);
+                }
                 WriteVersion(list[list.IndexOf("--target") + 1], list[^1], includes);
                 return new CommandResult(_restoreErrors.Length > 0 ? 1 : 0, "", _restoreErrors, TimeSpan.Zero);
             case "fusermount3":

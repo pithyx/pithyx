@@ -156,7 +156,7 @@ Storage can fail on the other side as well: a bit flips, a file is cut off or de
 2. It reads the whole backup from the target once, which takes a while for a large one, and removes what is damaged.
 3. It backs up again. The box sends the missing data from the originals, and that heals the older versions too, because versions share the data of unchanged files.
 
-A file that changed or was deleted on the box since cannot be healed in the older versions. The repair then ends with the warning [`backup.repair.incomplete`](/docs/reference/errors/#backup.repair.incomplete): the newest version is intact, and the damaged older ones go with the retention.
+A file that changed or was deleted on the box since cannot be healed in the older versions. The repair takes such files out of the versions that miss them, because a single missing piece would keep `restic` from restoring the whole version and from cleaning up the target. It then ends with the warning [`backup.repair.incomplete`](/docs/reference/errors/#backup.repair.incomplete), and **Activity** lists the files in the details of the run. The backup is intact again: the newest version is complete, and everything else in the older ones can be restored. The box only takes files out when it could read the whole backup; if the connection breaks off, the versions stay as they are and you can repair again.
 
 ## More settings
 
