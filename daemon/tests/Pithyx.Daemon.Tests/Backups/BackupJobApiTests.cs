@@ -392,6 +392,23 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ANewSharedFolderDoesNotTakeThePlaceOfADeletedOne()
+    {
+        var id = await CreateJobAsync("Media");
+        await _daemon.ScalarAsync<long>(
+            """
+            DELETE FROM shares WHERE id = @shareId;
+            INSERT INTO shares (name, path, dataset, created_at, updated_at) VALUES ('Private', @path, 'pithyxtestm', 'x', 'x') RETURNING id;
+            """,
+            new { shareId = _shareId, path = SharePath });
+
+        var run = await RunAsync(id, JobState.Failed);
+
+        Assert.Equal(ErrorCodes.BackupSourceUnavailable, run.GetProperty("errorCode").GetString());
+        Assert.DoesNotContain(_commands.Calls, call => call.FileName == "unshare");
+    }
+
+    [Fact]
     public async Task AFolderOutsideAPoolCannotBeBackedUp()
     {
         var plain = await _daemon.ScalarAsync<long>(

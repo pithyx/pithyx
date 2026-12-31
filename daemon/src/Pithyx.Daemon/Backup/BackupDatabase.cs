@@ -211,6 +211,11 @@ public static class BackupDatabase
                 // A folder mapping of an app stays only while its shared folder does.
                 await connection.ExecuteAsync("DELETE FROM main.storage_mappings WHERE share_id NOT IN (SELECT id FROM main.shares)", transaction: transaction);
             }
+            if (shares || categories.Contains(BackupCategory.Backups))
+            {
+                var before = categories.Contains(BackupCategory.Backups) ? "backup.shares" : "temp.restore_shares";
+                await connection.ExecuteAsync(FollowShares(before), transaction: transaction);
+            }
             // The first column of each row names the table with a broken key.
             var broken = (await connection.QueryAsync<string>("PRAGMA main.foreign_key_check", transaction: transaction)).Distinct(StringComparer.Ordinal).ToList();
             if (broken.Count > 0)
@@ -258,7 +263,7 @@ public static class BackupDatabase
                 CASE WHEN g.resource GLOB 'share:*' THEN (SELECT name FROM backup.shares WHERE id = CAST(substr(g.resource, 7) AS INTEGER)) END
             FROM backup.grants g;
             CREATE TEMP TABLE restore_users AS SELECT id, username FROM main.users;
-            CREATE TEMP TABLE restore_shares AS SELECT id, name FROM main.shares;
+            CREATE TEMP TABLE restore_shares AS SELECT id, name, created_at FROM main.shares;
             """,
             transaction: transaction);
 
@@ -268,6 +273,24 @@ public static class BackupDatabase
             .Select(column => $"\"{column}\""));
         await connection.ExecuteAsync($"DELETE FROM main.{table}", transaction: transaction);
         await connection.ExecuteAsync($"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM backup.{table}", transaction: transaction);
+    }
+
+    // Backups name their shared folders by the ids of the side they come from (D444). Each follows its own shared folder,
+    // or the one of the same name; without one it gets the id 0, which no shared folder has, so the next run says that
+    // the folder is missing instead of saving another one.
+    private static string FollowShares(string before)
+    {
+        string Now(string id) =>
+            $"""
+            coalesce((SELECT s.id FROM main.shares s JOIN {before} b ON b.name = s.name OR (b.id = s.id AND b.created_at = s.created_at)
+                WHERE b.id = {id} ORDER BY b.id = s.id AND b.created_at = s.created_at DESC LIMIT 1), 0)
+            """;
+        return $"""
+            UPDATE main.backup_jobs SET
+                sources = (SELECT json_group_array(json_object('shareId', {Now("source.value ->> '$.shareId'")}, 'path', source.value ->> '$.path'))
+                    FROM json_each(backup_jobs.sources) AS source),
+                destination_share_id = CASE WHEN destination_share_id IS NOT NULL THEN {Now("backup_jobs.destination_share_id")} END;
+            """;
     }
 
     // Rights on shared folders come from the side whose shared folders are kept, all other rights from the side whose
