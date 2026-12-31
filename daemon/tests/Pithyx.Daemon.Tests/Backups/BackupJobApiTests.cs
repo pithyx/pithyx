@@ -536,11 +536,14 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         var id = await CreateJobAsync("Media", schedule: "0 3 * * *");
         var service = _daemon.Services.GetRequiredService<BackupJobService>();
         Assert.NotNull(await service.NotifyOverdueAsync(Token));
+        // The scheduler has to know the job before the time passes, or it takes the run as missed and waits ten minutes.
+        var scheduler = _daemon.Services.GetRequiredService<BackupScheduler>();
+        await scheduler.TickAsync(Token);
 
         // The scheduled runs of these days fail, so the job falls behind.
         _backup = new CommandResult(1, "", "Fatal: unexpected\n", TimeSpan.Zero);
         _factory.Time.Advance(TimeSpan.FromDays(3) + TimeSpan.FromHours(1));
-        await _daemon.Services.GetRequiredService<BackupScheduler>().TickAsync(Token);
+        await scheduler.TickAsync(Token);
         List<JsonElement> scheduled = [];
         await JobTestSupport.WaitUntilAsync(async () => (scheduled = await RunsAsync(id)).Count > 0, "the scheduled run");
         // The run's row ends before the backup is free again; its box job ends after that.
