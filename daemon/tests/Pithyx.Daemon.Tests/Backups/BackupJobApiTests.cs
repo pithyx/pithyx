@@ -43,6 +43,7 @@ public sealed class BackupJobApiTests : IAsyncLifetime
     private CommandResult _init = Ok;
     private Func<string, string>? _sftp;
     private string? _acl;
+    private string? _firstAcl;
     private CommandResult _verify = Ok;
     private CommandResult _check = Ok;
     private CommandResult _backup = Ok;
@@ -737,6 +738,28 @@ public sealed class BackupJobApiTests : IAsyncLifetime
         Assert.Equal(adopted ? 2 : 0, _commands.Calls.Count(call => call.FileName == "setfacl" && call.Arguments.Contains(ShareAcls.Entries(read, write))));
     }
 
+    // Found on a test box: one file moved into the share with the rights of another folder took the owner of every file restored with it (#502).
+    [Fact]
+    public async Task OnlyTheFilesWithTheGroupsOfAnotherShareGetNewRightsWhenOthersHaveTheRightOnes()
+    {
+        var id = await CreateTestedJobAsync();
+        await ShareGroups.AllocateAsync(_daemon.Services.GetRequiredService<SqliteConnectionFactory>(), _factory.Time, Token);
+        var write = await _daemon.ScalarAsync<long>("SELECT write_gid FROM shares WHERE id = @id", new { id = _shareId });
+        _firstAcl = "user::rwx\ngroup:39990:r-x\ngroup:39991:rwx\n";
+        _acl = $"user::rwx\ngroup:{write}:rwx\n";
+        using (await _admin.PostAsync($"/api/backups/jobs/{id}/browse", new { }))
+        {
+        }
+        var version = (await VersionsAsync(id))[0].GetProperty("id").GetInt64();
+        _commands.ClearCalls();
+
+        using var started = await _admin.PostAsJsonAsync($"/api/backups/jobs/{id}/restore", new { versionId = version, paths = RestoredTestFiles, conflict = "overwrite" }, Token);
+        await _daemon.Services.GetRequiredService<JobService>().WaitForStateAsync((await started.JsonAsync()).GetProperty("id").GetInt64(), JobState.Succeeded);
+
+        var owners = Assert.Single(_commands.Calls, call => call.FileName == "chown" && call.Arguments.Contains("-h"));
+        Assert.EndsWith(RestoredTestFiles[0][(RestoredTestFiles[0].LastIndexOf('/') + 1)..], owners.Arguments[^1], StringComparison.Ordinal);
+    }
+
     /// <summary>An installed app with data, and a backup of only it with one version that holds <paramref name="stored"/>.</summary>
     private async Task<(long Id, long Version)> CreateAppJobAsync(IReadOnlyDictionary<string, string> stored)
     {
@@ -1428,7 +1451,8 @@ public sealed class BackupJobApiTests : IAsyncLifetime
             case "env" when arguments.Contains("stats"):
                 return new CommandResult(0, Fixture("restic-stats.stdout"), "", TimeSpan.Zero);
             case "getfacl" when _acl is not null:
-                return new CommandResult(0, _acl, "", TimeSpan.Zero);
+                // One block per entry; the first may differ from the others.
+                return new CommandResult(0, string.Concat(arguments.SkipWhile(argument => argument != "--").Skip(1).Select((_, index) => (index == 0 ? _firstAcl ?? _acl : _acl) + "\n")), "", TimeSpan.Zero);
             case "chown" or "setfacl":
                 return Ok;
             case "env" when arguments.Contains("sftp") && _sftp is not null && request.StandardInput?.StartsWith("-ls", StringComparison.Ordinal) == true:

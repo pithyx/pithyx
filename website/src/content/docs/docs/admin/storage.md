@@ -31,6 +31,8 @@ A disk **Needs confirmation** when it has partitions, file systems or other sign
 Confirming with the serial number clears the disk: Pithyx stops software RAIDs of another system on it (`mdadm --stop`), runs `zpool labelclear -f` on pool members, then `wipefs --all` on the partitions and the disk. There is no undo. Check the serial against the label on the disk.
 :::
 
+If creating a pool on used disks fails with "Device or resource busy", see [Troubleshooting](/docs/admin/troubleshooting/#wipefs-device-or-resource-busy).
+
 If a disk changed after the plan was shown, nothing is changed and you get [`storage.plan.stale`](/docs/reference/errors/#storage.plan.stale). A plan expires after 10 minutes ([`storage.plan.expired`](/docs/reference/errors/#storage.plan.expired)); show it again.
 
 ## Creating a pool

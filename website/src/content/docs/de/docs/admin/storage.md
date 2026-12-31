@@ -31,6 +31,8 @@ Bei einer Platte ist **Bestätigung nötig**, wenn sie Partitionen, Dateisysteme
 Die Bestätigung mit der Seriennummer löscht die Platte: Pithyx stoppt Software-RAIDs eines anderen Systems darauf (`mdadm --stop`), führt bei Pool-Mitgliedern `zpool labelclear -f` aus, danach `wipefs --all` auf den Partitionen und der Platte. Es gibt kein Rückgängigmachen. Vergleiche die Seriennummer mit dem Aufkleber auf der Platte.
 :::
 
+Bricht das Anlegen eines Pools auf gebrauchten Platten mit „Device or resource busy“ ab, hilft die [Fehlerhilfe](/de/docs/admin/troubleshooting/#wipefs-device-or-resource-busy).
+
 Wenn sich eine Platte geändert hat, nachdem der Plan angezeigt wurde, wird nichts geändert, und du bekommst [`storage.plan.stale`](/de/docs/reference/errors/#storage.plan.stale). Ein Plan läuft nach 10 Minuten ab ([`storage.plan.expired`](/de/docs/reference/errors/#storage.plan.expired)); zeige ihn dann erneut an.
 
 ## Einen Pool anlegen
