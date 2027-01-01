@@ -266,6 +266,10 @@ public sealed class ContainerApiTests : IAsyncLifetime
             var job = await FinishAsync(_factory, await _admin.PostAsync($"/api/containers/projects/{id}/start", null, Token));
             Assert.Equal(ErrorCodes.ContainersProjectBusy, job.ErrorCode);
         }
+        await using (await supervisor.HoldBelowAsync([Path.Combine(path, "inner")], Token))
+        {
+            Assert.True(supervisor.IsHeld(id));
+        }
         await JobTestSupport.WaitUntilAsync(async () => (await ProjectAsync()).GetProperty("state").GetString() == "running", "the project to run again");
     }
 

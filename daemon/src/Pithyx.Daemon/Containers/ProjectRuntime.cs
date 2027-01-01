@@ -438,8 +438,10 @@ public sealed partial class ProjectRuntime(
                 Directory.CreateDirectory(Path.GetDirectoryName(mount.Mount)!);
                 await File.WriteAllTextAsync(mount.Mount, "", cancellationToken);
             }
+            // With the datasets inside the folder, or a container would find them empty. As a slave, or unmounting them here
+            // would unmount the originals too.
             var result = await commands.RunAsync(
-                new CommandRequest("mount", ["--bind", .. mount.MapOption is { } map ? new[] { "-o", map } : [], "--", mount.Source, mount.Mount]), cancellationToken);
+                new CommandRequest("mount", ["--rbind", "--make-rslave", .. mount.MapOption is { } map ? new[] { "-o", map } : [], "--", mount.Source, mount.Mount]), cancellationToken);
             if (result.ExitCode != 0)
             {
                 throw StorageCommandError.Of("mount", result);
@@ -456,7 +458,7 @@ public sealed partial class ProjectRuntime(
             return;
         }
         var mounts = MountTable.ParseMountInfo(await File.ReadAllTextAsync(files.MountInfo, cancellationToken));
-        foreach (var mount in mounts.Where(mount => mount.Target.StartsWith(root + "/", StringComparison.Ordinal) && keep?.Contains(mount.Target) != true).Reverse())
+        foreach (var mount in mounts.Where(mount => mount.Target.StartsWith(root + "/", StringComparison.Ordinal) && keep?.Any(kept => FsPath.IsSameOrInside(mount.Target, kept)) != true).Reverse())
         {
             if ((await commands.RunAsync(new CommandRequest("umount", ["--", mount.Target]), cancellationToken)).ExitCode != 0)
             {

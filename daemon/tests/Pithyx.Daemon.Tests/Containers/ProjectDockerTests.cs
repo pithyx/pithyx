@@ -103,6 +103,12 @@ public sealed class ProjectDockerTests
         await File.WriteAllTextAsync(Path.Combine(media, "put.txt"), "from the box\n", Token);
         await vdevs.RunAsync("chown", [$"20999:{WriteGid}", Path.Combine(media, "put.txt")]);
         await vdevs.RunAsync("chmod", ["0660", Path.Combine(media, "put.txt")]);
+        // A dataset inside the shared folder, as a server backup makes one.
+        var inner = Path.Combine(media, "inner");
+        await vdevs.RunAsync("zfs", ["create", dataset + "/inner"]);
+        await File.WriteAllTextAsync(Path.Combine(inner, "deep.txt"), "deep\n", Token);
+        await vdevs.RunAsync("chown", ["-R", $"0:{WriteGid}", inner]);
+        await vdevs.RunAsync("chmod", ["-R", "o=,g=rwX", inner]);
         await using (var connection = await connections.OpenAsync(Token))
         {
             await connection.ExecuteAsync(
@@ -155,6 +161,8 @@ public sealed class ProjectDockerTests
             Assert.Equal("from the box\n", await File.ReadAllTextAsync(Path.Combine(media, "copied.txt"), Token));
             Assert.Equal($"{DockerHost.RemapBase + 1000}:{WriteGid}", await StatAsync(vdevs, Path.Combine(media, "made.txt")));
 
+            Assert.Equal("deep", (await vdevs.RunAsync("docker", ["exec", "--user", "1000:1000", $"{Name}-web-1", "/bin/sh", "-c", "read line < /media/inner/deep.txt; echo $line"])).Trim());
+
             // A named volume is a folder of the project's dataset, and the relative folder was made for the container.
             await EventuallyAsync(() => Task.FromResult(File.Exists(Path.Combine(root, "volumes", "data", "kept.txt"))), "the volume's file");
             await vdevs.RunAsync("docker", ["exec", $"{Name}-worker-1", "/bin/sh", "-c", "echo page > /html/index.html"]);
@@ -177,6 +185,7 @@ public sealed class ProjectDockerTests
             // A stop lets go of the shared folder and keeps the containers; the next start takes the same ones.
             await runtime.StopAsync(pool, project, Token);
             Assert.DoesNotContain(mounts, await File.ReadAllTextAsync("/proc/self/mountinfo", Token), StringComparison.Ordinal);
+            Assert.Equal("deep\n", await File.ReadAllTextAsync(Path.Combine(inner, "deep.txt"), Token));
             Assert.False(runtime.WasStarted(Id));
             await runtime.StartAsync(pool, project, null, Token);
             await watcher.RefreshAsync(Token);
@@ -251,7 +260,7 @@ public sealed class ProjectDockerTests
     /// <summary>Takes the mounts below a folder away, so that removing the folder never reaches a shared folder.</summary>
     private static async Task UnmountAllAsync(FileVdevs vdevs, string folder)
     {
-        foreach (var mount in MountTable.ParseMountInfo(await File.ReadAllTextAsync("/proc/self/mountinfo", CancellationToken.None)).Where(mount => mount.Target.StartsWith(folder + "/", StringComparison.Ordinal)))
+        foreach (var mount in MountTable.ParseMountInfo(await File.ReadAllTextAsync("/proc/self/mountinfo", CancellationToken.None)).Where(mount => mount.Target.StartsWith(folder + "/", StringComparison.Ordinal)).Reverse())
         {
             await vdevs.RunAsync("umount", ["--", mount.Target]);
         }

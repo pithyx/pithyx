@@ -57,7 +57,7 @@ Shared folders are not rights, so a container that can write the project's own f
 
 ## Shared folders
 
-A mount inside a shared folder needs no right. Each service sees the shared folder's group as the group of its own process: the box makes a bind mount with mapped ids (`X-mount.idmap`) below `/run/pithyx/projects/<id>/`, and files the container writes keep the shared folder's group on the disk. The container's group is, in this order: the one set for the service in `groups`, the group in `user`, the variable `PGID` (or `GROUP_ID`, `GID`, `USERMAP_GID`, `USER_GID`, `APP_GID`), the group of the image's `USER`, or 0.
+A mount inside a shared folder needs no right. Each service sees the shared folder's group as the group of its own process: the box makes a bind mount with mapped ids (`X-mount.idmap`) below `/run/pithyx/projects/<id>/`, and files the container writes keep the shared folder's group on the disk. Datasets inside the folder, such as the folder of a server backup, are included; one that is created later shows up after the next start of the project. The container's group is, in this order: the one set for the service in `groups`, the group in `user`, the variable `PGID` (or `GROUP_ID`, `GID`, `USERMAP_GID`, `USER_GID`, `APP_GID`), the group of the image's `USER`, or 0.
 
 Home folders are not shared folders here; mounting one is a `path:` right. Links that lead a mount, the `compose.yaml` or the `.env` out of their folder are refused with [`containers.project.folder_outside`](/docs/reference/errors/#containers.project.folder_outside).
 

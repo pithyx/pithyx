@@ -165,12 +165,13 @@ public sealed partial class ProjectSupervisor(
 
     /// <summary>
     /// Stops the projects that mount a shared folder at or below <paramref name="paths"/>, which a storage plan is about to
-    /// destroy, rename or export, or that live there themselves, and keeps them stopped until the result is disposed.
+    /// destroy, rename or export, or with one of them inside, or that live there themselves, and keeps them stopped until
+    /// the result is disposed.
     /// </summary>
     public async Task<IAsyncDisposable> HoldBelowAsync(IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        var shares = (await runtime.SharesAsync(cancellationToken)).Where(share => paths.Any(path => FsPath.IsSameOrInside(share.Path, path))).Select(share => share.Id).ToHashSet();
+        var shares = (await runtime.SharesAsync(cancellationToken)).Where(share => paths.Any(path => FsPath.IsSameOrInside(share.Path, path) || FsPath.IsSameOrInside(path, share.Path))).Select(share => share.Id).ToHashSet();
         var affected = projects.Projects.Values
             .Where(project => project.Shares.Any(shares.Contains) || apps.Pool is { } pool && paths.Any(path => FsPath.IsSameOrInside(storage.FolderOf(pool, project.Name), path)))
             .ToList();
