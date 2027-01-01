@@ -32,6 +32,7 @@ public static class ContainerEndpoints
         services.AddSingleton<ContainerUsageSampler>();
         services.AddSingleton<ContainerOutputs>();
         services.AddSingleton(_ => ContainerOutputs.Definition);
+        services.AddSingleton<ContainerTerminals>();
         services.AddSingleton<ProjectIcons>();
         services.AddSingleton<ProjectService>();
         if (!BuildTimeDocument.IsGenerating)
@@ -151,6 +152,10 @@ public static class ContainerEndpoints
             })
             .WithName("DownloadContainerOutput")
             .WithDescription("Administrators only. Everything Docker still holds of a container's output as a text file, a line with its time each.");
+        containers.MapPost("/{containerId}/terminals", async Task<Ok<TerminalTicket>> (string containerId, OpenTerminalRequest request, ContainerTerminals terminals, HttpContext context, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await terminals.PrepareAsync(context, containerId, request, cancellationToken)))
+            .WithName("OpenContainerTerminal")
+            .WithDescription("Administrators only. Prepares a terminal in a running container and answers with a ticket for one WebSocket to /ws/containers/terminal?pithyx-ticket=<ticket> within 30 seconds, from the same session. Binary messages are keys and output, text messages are JSON: the client sends {type: resize, columns, rows}, the box sends {type: exit, exitCode} before it closes. Containers of store apps and of projects with a high or critical right need a step-up (password, or one of this session made in the last five minutes). Every opened terminal is in the audit log.");
         foreach (var (action, name, description) in new[]
         {
             ("start", "StartContainer", "Starts a container as a job."),
@@ -163,6 +168,13 @@ public static class ContainerEndpoints
                 .WithName(name)
                 .WithDescription("Administrators only. " + description);
         }
+    }
+
+    /// <summary>The WebSocket of a terminal, next to the one for pushed data (D448).</summary>
+    public static void MapContainerTerminals(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        app.Map(ContainerTerminals.Path, (HttpContext context, ContainerTerminals terminals) => terminals.HandleAsync(context)).ExcludeFromDescription();
     }
 
     private static async Task<FileContentHttpResult> IconAsync(long id, ProjectIcons icons, HttpContext context, CancellationToken cancellationToken)

@@ -30,6 +30,7 @@ public sealed class AuditLog(SqliteConnectionFactory connections, LogStore logs,
     public const string ProjectRestarted = "containers.project.restarted";
     public const string ProjectRemoved = "containers.project.removed";
     public const string ProjectRightGranted = "containers.right.granted";
+    public const string TerminalOpened = "containers.terminal.opened";
 
     /// <summary>Followed by what an administrator did with a container: start, stop or restart.</summary>
     public const string ContainerPrefix = "containers.container.";

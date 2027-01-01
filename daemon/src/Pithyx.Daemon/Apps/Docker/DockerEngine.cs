@@ -52,6 +52,8 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
 {
     public const string ApiVersion = "v1.45";
 
+    private static readonly string[] _terminalEnvironment = ["TERM=xterm-256color"];
+
     private readonly HttpClient _client = new(new SocketsHttpHandler
     {
         ConnectCallback = async (_, cancellationToken) =>
@@ -281,6 +283,56 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
             throw;
         }
     }
+
+    /// <summary>Prepares a command with a terminal of its own in a running container and returns its id.</summary>
+    public async Task<string> CreateTerminalAsync(string containerId, IReadOnlyList<string> command, string? user, CancellationToken cancellationToken)
+    {
+        using var response = await _client.PostAsync($"containers/{Uri.EscapeDataString(containerId)}/exec", Json(new
+        {
+            AttachStdin = true,
+            AttachStdout = true,
+            AttachStderr = true,
+            Tty = true,
+            User = user ?? "",
+            Env = _terminalEnvironment,
+            Cmd = command,
+        }), cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.GetProperty("Id").GetString()!;
+    }
+
+    /// <summary>
+    /// Starts a prepared command. The Engine hands the connection over, so the answer's stream takes the keys and gives
+    /// the output; closing it does not end the command.
+    /// </summary>
+    public async Task<HttpResponseMessage> StartTerminalAsync(string execId, int columns, int rows, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"exec/{Uri.EscapeDataString(execId)}/start")
+        {
+            Content = Json(new { Detach = false, Tty = true, ConsoleSize = new[] { rows, columns } }),
+        };
+        request.Headers.Connection.Add("Upgrade");
+        request.Headers.Upgrade.Add(new("tcp"));
+        var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.SwitchingProtocols)
+        {
+            return response;
+        }
+        using (response)
+        {
+            await RequireSuccessAsync(response, cancellationToken);
+            throw new InvalidDataException("Docker did not hand over the connection of a terminal.");
+        }
+    }
+
+    public async Task ResizeTerminalAsync(string execId, int columns, int rows, CancellationToken cancellationToken)
+    {
+        using var response = await _client.PostAsync(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"exec/{Uri.EscapeDataString(execId)}/resize?h={rows}&w={columns}"), null, cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+    }
+
+    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
 
     /// <summary>A time as the Engine takes it: seconds since 1970 with nine decimals.</summary>
     private static string Seconds(DateTimeOffset time)

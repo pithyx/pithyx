@@ -203,7 +203,10 @@ public sealed partial class ProcessCommandRunner(ILogger<ProcessCommandRunner> l
         return tail.Length > CommandRequest.StreamedOutputTail ? tail.ToString(tail.Length - CommandRequest.StreamedOutputTail, CommandRequest.StreamedOutputTail) : tail.ToString();
     }
 
-    private static bool Interrupt(int pid) => OperatingSystem.IsLinux() && Kill(pid, SignalInterrupt) == 0;
+    private static bool Interrupt(int pid) => Signal(pid, SignalInterrupt);
+
+    /// <summary>Sends a signal to a process; false when it is gone or the system is not Linux.</summary>
+    internal static bool Signal(int pid, int signal) => OperatingSystem.IsLinux() && pid > 1 && Kill(pid, signal) == 0;
 
     private const int SignalInterrupt = 2;
 

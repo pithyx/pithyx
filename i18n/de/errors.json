@@ -227,7 +227,8 @@
     },
     "container": {
       "command_failed": "Docker hat das für den Container {name} abgelehnt: {reason}",
-      "not_found": "Diesen Container gibt es nicht mehr. Ein Projekt, das neu startet, kann neue haben."
+      "not_found": "Diesen Container gibt es nicht mehr. Ein Projekt, das neu startet, kann neue haben.",
+      "not_running": "Der Container {name} läuft nicht."
     },
     "icon": {
       "invalid": "Diese Datei nimmt die Box nicht als Symbol an. Nimm eine PNG-, JPEG-, WebP-, GIF-, ICO- oder SVG-Datei mit höchstens {maxKb} KB.",
@@ -252,6 +253,10 @@
       "not_found": "Dieses Projekt gibt es nicht mehr.",
       "rights_required": "Das Projekt verlangt Rechte, die noch niemand erteilt hat: {rights}",
       "share_unavailable": "Das Projekt braucht den freigegebenen Ordner {share}, der nicht erreichbar ist ({reason, select, locked {sein Pool ist gesperrt} not_mounted {er ist nicht eingehängt} other {sein Pool fehlt}})."
+    },
+    "terminal": {
+      "invalid": "Gib den Benutzer als Namen oder Nummer an, auf Wunsch mit einer Gruppe nach einem Doppelpunkt, und die Shell als ein einzelnes Programm wie /bin/sh.",
+      "too_many": "Es sind schon {max} Terminals offen. Schließe erst eines."
     }
   },
   "desktop": {

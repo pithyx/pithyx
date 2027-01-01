@@ -318,6 +318,7 @@ public sealed partial class EndpointMatrixTests : IDisposable
         ["FetchContainerProjectIcon"] = Need.Admin,
         ["GetContainerOutput"] = Need.Admin,
         ["DownloadContainerOutput"] = Need.Admin,
+        ["OpenContainerTerminal"] = Need.Admin,
         ["StartContainer"] = Need.Admin,
         ["StopContainer"] = Need.Admin,
         ["RestartContainer"] = Need.Admin,

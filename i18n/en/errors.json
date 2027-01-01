@@ -227,7 +227,8 @@
     },
     "container": {
       "command_failed": "Docker refused this for the container {name}: {reason}",
-      "not_found": "This container is gone. A project that starts again may have new ones."
+      "not_found": "This container is gone. A project that starts again may have new ones.",
+      "not_running": "The container {name} is not running."
     },
     "icon": {
       "invalid": "The box does not take this file as an icon. Use a PNG, JPEG, WebP, GIF, ICO or SVG file of at most {maxKb} KB.",
@@ -252,6 +253,10 @@
       "not_found": "This project does not exist any more.",
       "rights_required": "The project asks for rights nobody granted yet: {rights}",
       "share_unavailable": "The project needs the shared folder {share}, which cannot be reached ({reason, select, locked {its pool is locked} not_mounted {it is not mounted} other {its pool is missing}})."
+    },
+    "terminal": {
+      "invalid": "Write the user as a name or number, with a group after a colon if you like, and the shell as a single program such as /bin/sh.",
+      "too_many": "{max} terminals are open already. Close one first."
     }
   },
   "desktop": {

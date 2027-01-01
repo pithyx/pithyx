@@ -336,6 +336,7 @@ if (!installer.Active)
     api.MapAppApi();
     api.MapAppFileUrl();
     app.MapRealtime();
+    app.MapContainerTerminals();
     app.MapWebDav();
 }
 app.MapDesktop(paths.DesktopDirectory);

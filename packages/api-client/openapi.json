@@ -11203,6 +11203,57 @@
         }
       }
     },
+    "/api/containers/{containerId}/terminals": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Prepares a terminal in a running container and answers with a ticket for one WebSocket to /ws/containers/terminal?pithyx-ticket=<ticket> within 30 seconds, from the same session. Binary messages are keys and output, text messages are JSON: the client sends {type: resize, columns, rows}, the box sends {type: exit, exitCode} before it closes. Containers of store apps and of projects with a high or critical right need a step-up (password, or one of this session made in the last five minutes). Every opened terminal is in the audit log.",
+        "operationId": "OpenContainerTerminal",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTerminalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalTicket"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/containers/{containerId}/start": {
       "post": {
         "tags": [
@@ -19066,6 +19117,7 @@
           "containers.compose.invalid",
           "containers.container.command_failed",
           "containers.container.not_found",
+          "containers.container.not_running",
           "containers.icon.invalid",
           "containers.icon.not_found",
           "containers.image.pull_failed",
@@ -19082,6 +19134,8 @@
           "containers.project.not_found",
           "containers.project.rights_required",
           "containers.project.share_unavailable",
+          "containers.terminal.invalid",
+          "containers.terminal.too_many",
           "desktop.device.not_found",
           "desktop.file_default.invalid",
           "desktop.file_default.limit_reached",
@@ -22970,6 +23024,52 @@
           "critical"
         ],
         "description": "How a notification looks: the color of its card and toast."
+      },
+      "OpenTerminalRequest": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A user (or `user:group`) of the container by name or number; null for the one the container runs with."
+          },
+          "shell": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The program to run, for example `/bin/ash`; null for bash where the container has it, else sh."
+          },
+          "columns": {
+            "type": "integer",
+            "description": "The width in characters.",
+            "format": "int32",
+            "default": 80
+          },
+          "rows": {
+            "type": "integer",
+            "description": "The height in lines.",
+            "format": "int32",
+            "default": 24
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The administrator's password for the step-up, where one is needed and none was made lately."
+          },
+          "totpCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The current authenticator code with two-factor sign-in."
+          }
+        },
+        "description": "A terminal in a container."
       },
       "Partition": {
         "required": [
@@ -28261,6 +28361,23 @@
           }
         },
         "description": "The regional settings of the box (D282)."
+      },
+      "TerminalTicket": {
+        "required": [
+          "ticket",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Opens one WebSocket to a terminal, once, within 30 seconds."
       },
       "ThumbnailRequest": {
         "required": [
