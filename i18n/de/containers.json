@@ -90,12 +90,12 @@
     "changed": "Zuletzt geändert",
     "access": "Zugriff",
     "boxAccess": "Dienste der Box erreichen",
-    "boxAccessHint": "Für Container, die gemeinsame Ordner über SMB oder die Weboberfläche der Box nutzen. Ohne das erreichen sie nur andere Geräte und das Internet. Ein laufendes Projekt startet neu.",
+    "boxAccessHint": "Für Container, die freigegebene Ordner über SMB oder die Weboberfläche der Box nutzen. Ohne das erreichen sie nur andere Geräte und das Internet. Ein laufendes Projekt startet neu.",
     "rights": "Besondere Rechte",
     "noRights": "Keine. Das Projekt läuft abgeschottet von der Box.",
     "rightsHint": "Um ein Recht wegzunehmen, entfern die Zeile dafür aus der Compose-Datei.",
-    "shares": "Gemeinsame Ordner",
-    "noShares": "Die Compose-Datei nutzt keinen gemeinsamen Ordner.",
+    "shares": "Freigegebene Ordner",
+    "noShares": "Die Compose-Datei nutzt keinen freigegebenen Ordner.",
     "usedBy": "Genutzt von {services}"
   },
   "containers": {
@@ -155,7 +155,7 @@
     "nameHint": "Kleinbuchstaben, Ziffern, - und _. Er bleibt, wie er ist.",
     "nameInvalid": "Nimm Kleinbuchstaben, Ziffern, - und _, am Anfang ein Buchstabe oder eine Ziffer, höchstens 50 Zeichen. Der Name darf nicht mit pithyx- anfangen.",
     "compose": "Compose-Datei",
-    "composeHint": "Gemeinsame Ordner nutzt du über ihren Pfad, zum Beispiel /tank/dokumente. Die Box zeigt dir, was die Datei will, bevor etwas startet.",
+    "composeHint": "Freigegebene Ordner nutzt du über ihren Pfad, zum Beispiel /tank/shares/dokumente. Die Box zeigt dir, was die Datei will, bevor etwas startet.",
     "environment": "Variablen (.env, optional)",
     "environmentHint": "Pro Zeile ein NAME=Wert, genutzt, wo in der Datei $NAME steht.",
     "openFile": "Datei öffnen",
@@ -172,17 +172,17 @@
     "services": "{count, plural, one {# Container} other {# Container}}",
     "publishes": "Ports {ports}",
     "noPorts": "Keine Ports",
-    "shares": "Gemeinsame Ordner",
+    "shares": "Freigegebene Ordner",
     "shareMount": "{share} als {target}",
     "readOnly": "nur lesen",
-    "noShares": "Das Projekt nutzt keinen gemeinsamen Ordner.",
+    "noShares": "Das Projekt nutzt keinen freigegebenen Ordner.",
     "missing": "{count, plural, one {Diese Variable hat} other {Diese Variablen haben}} keinen Wert und {count, plural, one {gilt} other {gelten}} als leer: {names}",
     "isolated": "Das Projekt läuft abgeschottet von der Box. Es braucht keine besonderen Rechte.",
     "start": "Gleich starten",
     "boxAccess": "Darf die Dienste der Box erreichen",
-    "boxAccessHint": "Nur nötig, wenn ein Container die Box selbst nutzt, zum Beispiel ihre gemeinsamen Ordner über SMB.",
+    "boxAccessHint": "Nur nötig, wenn ein Container die Box selbst nutzt, zum Beispiel ihre freigegebenen Ordner über SMB.",
     "pool": "Pool",
-    "poolHint": "Docker, alle Projekte und alle Apps mit Hintergrunddienst liegen auf diesem Pool. Er lässt sich später nicht ändern.",
+    "poolHint": "Docker, alle Projekte und alle Apps mit Hintergrunddienst liegen auf diesem Pool. Er lässt sich nicht ändern, solange es eines davon gibt.",
     "loadingPools": "Pools werden geladen",
     "noPools": "Es gibt keinen passenden Pool. Leg zuerst einen unter Einstellungen > Speicher an."
   },
@@ -258,7 +258,7 @@
       },
       "path": {
         "title": "Ordner {value} der Box",
-        "risk": "Es sieht diesen Ordner außerhalb deiner gemeinsamen Ordner, mit allem darin."
+        "risk": "Es sieht diesen Ordner außerhalb deiner freigegebenen Ordner, mit allem darin."
       },
       "mount": {
         "title": "Dateisystem {value}",
@@ -284,7 +284,7 @@
   },
   "remove": {
     "title": "{name} entfernen?",
-    "intro": "Seine Container und Netzwerke werden entfernt. Gemeinsame Ordner bleiben immer unberührt.",
+    "intro": "Seine Container und Netzwerke werden entfernt. Freigegebene Ordner bleiben immer unberührt.",
     "data": "Dateien und Volumes des Projekts",
     "keep": "Behalten",
     "keepHint": "Die Compose-Datei und die Volumes bleiben auf dem Pool. Ein neues Projekt mit demselben Namen übernimmt sie.",

@@ -155,7 +155,7 @@
     "nameHint": "Small letters, digits, - and _. It stays as it is.",
     "nameInvalid": "Use small letters, digits, - and _, starting with a letter or digit, at most 50 characters. The name cannot start with pithyx-.",
     "compose": "Compose file",
-    "composeHint": "Use shared folders by their path, for example /tank/documents. The box shows you what the file wants before anything starts.",
+    "composeHint": "Use shared folders by their path, for example /tank/shares/documents. The box shows you what the file wants before anything starts.",
     "environment": "Variables (.env, optional)",
     "environmentHint": "One NAME=value per line, used where the file says $NAME.",
     "openFile": "Open a file",
@@ -182,7 +182,7 @@
     "boxAccess": "Let it reach the box's own services",
     "boxAccessHint": "Only needed when a container uses the box itself, for example its shared folders over SMB.",
     "pool": "Pool",
-    "poolHint": "Docker, every project and every app with a background service live on this pool. It cannot be changed later.",
+    "poolHint": "Docker, every project and every app with a background service live on this pool. It cannot change while one of them exists.",
     "loadingPools": "Loading the pools",
     "noPools": "There is no pool to use. Create one in Settings > Storage first."
   },

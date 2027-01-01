@@ -118,7 +118,12 @@ export function ProjectsPage({
       id: 'address',
       label: t('projects.address'),
       hideWhenNarrow: true,
-      cell: (project) => <AddressLinks addresses={addressesOf(project)} />,
+      cell: (project) => (
+        <AddressLinks
+          addresses={addressesOf(project)}
+          running={containersOf(overview, project.id).some((entry) => entry.state === 'running')}
+        />
+      ),
       sortValue: (project) => addressesOf(project)[0]?.port ?? 0,
     },
     {
@@ -284,7 +289,12 @@ export function ProjectsPage({
                   }
                 >
                   <ProjectNotice project={project} job={jobs.get(project.name)} />
-                  <AddressLinks addresses={addressesOf(project)} />
+                  <AddressLinks
+                    addresses={addressesOf(project)}
+                    running={containersOf(overview, project.id).some(
+                      (entry) => entry.state === 'running',
+                    )}
+                  />
                 </Card>
               </li>
             );
@@ -341,7 +351,7 @@ function Details({
           {containers.map((container) => {
             const bytes = usage.get(container.id)?.memoryBytes;
             return (
-              <li key={container.id} className={styles.row}>
+              <li key={container.id} className={styles.useRow}>
                 <span className={styles.name}>{container.service ?? container.name}</span>
                 <ContainerBadge container={container} />
                 <span className={styles.muted}>

@@ -40,17 +40,18 @@ The window manager is a zustand store (`useDesktop`). Every change goes through 
 
 Core apps are listed in `desktop/src/apps/registry.tsx`; their ids are in `apps/ids.ts` and mirrored in the daemon (`Apps/CoreApps.cs`).
 
-| App id                | Name             | Who sees it                            | Instances |
-| --------------------- | ---------------- | -------------------------------------- | --------- |
-| `org.pithyx.files`    | Files            | granted users                          | multi     |
-| `org.pithyx.storage`  | Storage          | administrators                         | single    |
-| `org.pithyx.settings` | Settings         | administrators                         | single    |
-| `org.pithyx.monitor`  | Resource Monitor | administrators                         | single    |
-| `org.pithyx.logs`     | Log Center       | administrators                         | single    |
-| `org.pithyx.viewer`   | Viewer           | granted users, opened with a file only | multi     |
-| `org.pithyx.about`    | About Pithyx     | everyone                               | single    |
-| `org.pithyx.store`    | Store            | administrators                         | single    |
-| `org.pithyx.backup`   | Backup           | administrators                         | single    |
+| App id                  | Name             | Who sees it                            | Instances |
+| ----------------------- | ---------------- | -------------------------------------- | --------- |
+| `org.pithyx.files`      | Files            | granted users                          | multi     |
+| `org.pithyx.storage`    | Storage          | administrators                         | single    |
+| `org.pithyx.settings`   | Settings         | administrators                         | single    |
+| `org.pithyx.monitor`    | Resource Monitor | administrators                         | single    |
+| `org.pithyx.logs`       | Log Center       | administrators                         | single    |
+| `org.pithyx.viewer`     | Viewer           | granted users, opened with a file only | multi     |
+| `org.pithyx.about`      | About Pithyx     | everyone                               | single    |
+| `org.pithyx.store`      | Store            | administrators                         | single    |
+| `org.pithyx.backup`     | Backup           | administrators                         | single    |
+| `org.pithyx.containers` | Containers       | administrators                         | single    |
 
 Core apps use the same `@pithyx/sdk` API as third-party apps, but in the desktop's own context: `CoreSdkApp` connects the window to the host through an in-process pair of endpoints instead of a `MessageChannel`. The app gets the same `PithyxApp` object. Core apps may also use extra internal host methods that are not part of the public SDK. Third-party apps run in an `<iframe sandbox="allow-scripts allow-forms">` without `allow-same-origin`; their identity comes from the message port, never from message data.
 

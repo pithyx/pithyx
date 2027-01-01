@@ -6,6 +6,6 @@ order: 60
 status: ready
 ---
 
-Einrichten musst du nichts: Pithyx betreibt das Docker von Debian selbst, und nur solange eine App mit Backend installiert ist. Container laufen nur als Teil einer App, aus einer geprüften Teilmenge von Compose mit per Digest festgelegten Images, in einem internen Netzwerk ohne Host-Ports. Eine allgemeine Container-Verwaltung hat Pithyx nicht, und Version 0.1 lehnt den Docker-Socket und Rechte auf dem ganzen Host ab.
+Einrichten musst du nichts: Pithyx betreibt das Docker von Debian selbst, und nur solange eine App oder ein Projekt es braucht. Eigene Container betreibst du mit der App **Container**: Gib ihr eine Docker-Compose-Datei, und die Box zeigt, welche Ports, freigegebenen Ordner und Rechte die Datei will, bevor etwas startet. Projekte laufen abgeschottet von der Box; mehr, bis zum Docker-Socket, geht, sobald du es bestätigst.
 
-Details: [Apps und der Store](/de/docs/admin/apps-and-store/).
+Details: [Container](/de/docs/apps/containers/).

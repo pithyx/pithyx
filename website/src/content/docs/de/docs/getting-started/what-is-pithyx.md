@@ -19,12 +19,12 @@ Pithyx ist als Beta gekennzeichnet: Wir halten es für stabil, aber es hat sich 
 - **Speicher mit ZFS.** Du baust in den Einstellungen aus deinen Festplatten Pools und legst darauf freigegebene Ordner an. Neue Pools nutzen Kompression und lassen sich mit einem Schlüssel verschlüsseln. Siehe [Speicher und Pools](/de/docs/admin/storage/).
 - **Dateifreigabe.** Freigegebene Ordner sind über SMB, SFTP, WebDAV und FTP erreichbar. SMB ist standardmäßig an; die anderen schaltest du in den Einstellungen ein. Siehe [Von anderen Geräten zugreifen](/de/docs/user/file-access/).
 - **Benutzer und Gruppen.** Jeder Benutzer ist ein echtes Konto auf der Box. Rechte werden an Benutzer und Gruppen vergeben; ein Benutzer erhält die Vereinigung aller seiner Rechte. Administratoren dürfen alles. Siehe [Benutzer und Gruppen](/de/docs/admin/users-and-groups/).
-- **Apps.** Apps öffnen sich in Fenstern auf dem Desktop. Eine App ist ein Frontend mit einem optionalen Backend in Containern. Administratoren installieren Apps aus einer Datei oder aus einem Katalog im Store; der offizielle und der Community-Katalog sind standardmäßig an. Siehe [Apps benutzen](/de/docs/user/apps/).
+- **Apps.** Apps öffnen sich in Fenstern auf dem Desktop. Eine App ist ein Frontend mit einem optionalen Backend in Containern. Administratoren installieren Apps aus einer Datei oder aus einem Katalog im Store; der offizielle und der Community-Katalog sind standardmäßig an. Administratoren betreiben mit der App [Container](/de/docs/apps/containers/) auch eigene Docker-Compose-Projekte. Siehe [Apps benutzen](/de/docs/user/apps/).
 - **Backups.** Die App Backup schickt Ordner und Apps auf ein anderes NAS, einen PC, gemieteten Speicher oder eine zweite Box, verschlüsselt und mit Versionen, prüft, dass sie sich wiederherstellen lassen, und holt sie zurück. Siehe [Die App Backup](/de/docs/apps/backup/).
 - **Backup der Konfiguration.** Einstellungen, Benutzer und die Definitionen der freigegebenen Ordner lassen sich in einer verschlüsselten Datei sichern und nach einer Neuinstallation wiederherstellen. Siehe [Konfigurationsbackup](/de/docs/admin/backup/).
 - **Netzwerkeinstellungen im Browser**, auch Bonds und VLANs, mit einem Bestätigungs-Timer, der eine Änderung zurücknimmt, die dich aussperren würde. Siehe [Netzwerk](/de/docs/admin/network/).
 
-Die Kern-Apps sind Dateien, Betrachter, Einstellungen, Persönliche Einstellungen, Ressourcenmonitor, Protokoll-Center, Über Pithyx, der Store und Backup. Siehe [Die Apps im Überblick](/de/docs/apps/overview/).
+Die Kern-Apps sind Dateien, Betrachter, Einstellungen, Persönliche Einstellungen, Ressourcenmonitor, Protokoll-Center, Über Pithyx, der Store, Backup und Container. Siehe [Die Apps im Überblick](/de/docs/apps/overview/).
 
 ## Wie es gebaut ist
 

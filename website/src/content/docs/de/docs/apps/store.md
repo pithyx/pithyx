@@ -4,7 +4,7 @@ description: 'Die App Store Schritt für Schritt: eine App finden und installier
 status: ready
 audience: admin
 sidebar:
-  order: 22
+  order: 21
 ---
 
 Im **Store** findet, installiert, aktualisiert und entfernt ein Administrator Apps. Eine installierte App erscheint im Pithyx-Menü bei allen, die sie nutzen dürfen. Diese Seite zeigt die üblichen Schritte; wie Kataloge, Sonderrechte und die Container hinter den Apps funktionieren, steht unter [Apps und der Store](/de/docs/admin/apps-and-store/).
@@ -18,7 +18,7 @@ _Entdecken zeigt, was in den eingeschalteten Katalogen neu ist._
 1. Öffne den **Store** im Pithyx-Menü. Stöbere unter **Entdecken**, **Alle Apps** oder in einer Kategorie, oder suche nach dem Namen.
 2. Klick auf die App, um mehr zu erfahren: was sie macht, was sie aus der Box hinausschickt, welche Sprachen sie spricht und was ihr Entwickler dazu sagt.
 3. Wähle **Installieren**. Der Dialog zeigt, was die App auf deiner Box tun will, und unter **Wer sie nutzen darf** legst du fest, wer sie sieht.
-4. Bei der ersten App fragt der Store auch nach dem **Pool für App-Daten**. Dort speichert jede App ihre Daten, und er lässt sich nicht ändern, solange eine App installiert ist.
+4. Bei der ersten App fragt der Store auch nach dem **Pool für App-Daten**. Dort speichert jede App ihre Daten, und er lässt sich nicht ändern, solange eine App installiert ist oder es ein Container-Projekt gibt.
 5. Manche Apps fragen nach Ordnern, eine Foto-App zum Beispiel nach deinen Bildern. Du wählst sie im letzten Schritt aus.
 6. Wähle **App öffnen**, oder öffne sie im Pithyx-Menü.
 

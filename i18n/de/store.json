@@ -220,7 +220,7 @@
     "access": "Wer sie nutzen darf",
     "accessSuggested": "Für diese App empfohlen: nur Administratoren, weil sie alle Nutzer sehen kann, in einem Container als root läuft oder nach besonderen Rechten fragt.",
     "pool": "Pool für App-Daten",
-    "poolHint": "Alle Apps speichern ihre Daten auf diesem Pool. Er lässt sich nicht ändern, solange eine App installiert ist.",
+    "poolHint": "Alle Apps speichern ihre Daten auf diesem Pool. Er lässt sich nicht ändern, solange eine App installiert ist oder es ein Container-Projekt gibt.",
     "noPools": "Es gibt keinen Pool, der Apps aufnehmen kann. Lege zuerst einen unter Einstellungen > Speicher an.",
     "loadingPools": "Pools werden geladen",
     "install": "Installieren",

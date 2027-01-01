@@ -6,6 +6,6 @@ order: 60
 status: ready
 ---
 
-No setup is needed: Pithyx runs Debian's Docker itself, and only while an app with a backend is installed. Containers run only as part of an app, from a checked Compose subset with images pinned by digest, on an internal network without host ports. Pithyx has no general container manager, and version 0.1 refuses the Docker socket and host-wide rights.
+No setup is needed: Pithyx runs Debian's Docker itself, and only while an app or a project needs it. Your own containers run with the app **Containers**: give it a Docker Compose file, and the box shows which ports, shared folders and rights the file wants before anything starts. Projects run isolated from the box; more, up to the Docker socket, is possible once you confirm it.
 
-Details: [Backends and Docker](/docs/admin/apps-and-store/#backends-and-docker).
+Details: [Containers](/docs/apps/containers/).

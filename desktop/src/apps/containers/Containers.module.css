@@ -277,7 +277,21 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.row > * {
+.useRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.useRow > :last-child {
+  text-align: end;
+}
+
+.row > *,
+.useRow > * {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -292,6 +306,8 @@
   background: var(--color-surface-1);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   tab-size: 2;
 }
 

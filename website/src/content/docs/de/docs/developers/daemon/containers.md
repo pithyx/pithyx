@@ -8,7 +8,7 @@ sidebar:
   order: 3
 ---
 
-Ein Projekt ist eine Docker-Compose-Datei mit ihrer `.env` und ihrem Ordner, die ein Administrator der Box hinzufügt. Der Daemon führt Projekte neben den Store-Apps, aber getrennt von ihnen: Ein Projekt darf das ganze Compose-Format nutzen, läuft von Haus aus isoliert, und alles, was es darüber hinaus verlangt, wird gezeigt und erteilt statt abgelehnt. Diese Seite beschreibt das Modul `Containers`. Im Desktop gibt es dafür noch keine App; Projekte verwaltest du über die API.
+Ein Projekt ist eine Docker-Compose-Datei mit ihrer `.env` und ihrem Ordner, die ein Administrator der Box hinzufügt. Der Daemon führt Projekte neben den Store-Apps, aber getrennt von ihnen: Ein Projekt darf das ganze Compose-Format nutzen, läuft von Haus aus isoliert, und alles, was es darüber hinaus verlangt, wird gezeigt und erteilt statt abgelehnt. Diese Seite beschreibt das Modul `Containers`; wie du es auf dem Desktop benutzt, steht unter [Container](/de/docs/apps/containers/).
 
 ## Von der Datei zu den Containern
 
@@ -82,6 +82,12 @@ Die Tabelle `container_projects` enthält nur, was die Box ohne den Pool wissen 
 - Ein Start, der aus einem vorübergehenden Grund fehlschlug, etwa weil eine Registry nicht erreichbar war, wird nach 1, 5 und 15 Minuten wiederholt. Endet ein Container später, entscheidet das `restart` seines Dienstes.
 - Docker läuft, solange eine App mit Backend installiert ist oder es ein Projekt gibt, auch ein angehaltenes, denn dessen Container behalten ihre Ausgabe.
 
+## Auslastung und Symbole
+
+`ContainerUsageMonitor` veröffentlicht CPU, Arbeitsspeicher, Netzwerk und die Zahl der Prozesse jedes laufenden Containers auf dem Topic `containers/usage`, alle 2 Sekunden und nur, solange jemand es abonniert hat. Er liest die Control Groups und die Netzwerkzähler des Kernels, es startet also kein Prozess und Docker wird nicht gefragt.
+
+`ProjectIcons` speichert das Symbol eines Projekts in der Datenbank: den Namen eines Symbols des Desktops oder ein Bild mit höchstens 512 KB (PNG, JPEG, WebP, GIF, ICO oder SVG). `POST /api/containers/projects/{id}/icon/fetch` holt das Bild von der Weboberfläche des Projekts. Die Box fragt nur die Ports, die das Projekt veröffentlicht, über HTTP und HTTPS, und folgt keinem Link und keiner Weiterleitung an einen anderen Ort. Bilder werden so ausgeliefert, dass ein Skript in einer SVG-Datei nicht läuft.
+
 ## API
 
 Alle Endpunkte sind für Administratoren; Einzelheiten stehen unter [Containers](/de/docs/reference/api/containers/).
@@ -90,6 +96,8 @@ Alle Endpunkte sind für Administratoren; Einzelheiten stehen unter [Containers]
 - `POST /api/containers/projects` und `PUT /api/containers/projects/{id}` legen ein Projekt an und ändern es, `DELETE` mit `data=keep` oder `data=delete` entfernt es.
 - `start`, `stop` und `restart` gibt es für ein Projekt und für einen einzelnen Container.
 - Jede Änderung läuft als [Job](/de/docs/developers/daemon/api/). Ein Projekt nimmt nur einen Job auf einmal an ([`containers.project.busy`](/de/docs/reference/errors/#containers.project.busy)).
+- `PUT /api/containers/settings` legt fest, ob die App die Container der Store-Apps auflistet; die Einstellung gilt für die ganze Box.
+- `GET` und `PUT /api/containers/projects/{id}/icon` lesen und ersetzen das Bild, `PUT .../icon/symbol` setzt ein Symbol oder den Standard.
 - Das Topic `containers` und `GET /api/containers` liefern jedes Projekt mit seinem Zustand und jeden Container, auch die der Store-Apps (`appId`).
 
 In der Simulation liest `SimulatedCompose` die üblichen Formen einer Datei, ohne Anker, `extends`, `include` und `env_file`, und die Container sind erfunden.

@@ -17,7 +17,7 @@ Which apps come with Pithyx and what each is for is on [The apps at a glance](/d
 
 - **Files** and **Viewer** are available to new users by default.
 - **Personal settings** and **About Pithyx** are open to everybody.
-- **Settings**, **Backup**, **Store**, **Log Center** and **Resource Monitor** are for administrators.
+- **Settings**, **Backup**, **Store**, **Containers**, **Log Center** and **Resource Monitor** are for administrators.
 - Apps an administrator installed show up for the users the administrator chose. Ask an administrator if you miss an app.
 
 If an app's data is on a pool that is offline or locked, the app cannot be opened until the pool is back.
@@ -26,7 +26,7 @@ If an app's data is on a pool that is offline or locked, the app cannot be opene
 
 An app decides how many windows it may have:
 
-- **One window:** opening the app again brings its window forward instead of opening a second one. This holds per device, so another browser has its own window. Settings, Personal settings, Resource Monitor, Log Center, About Pithyx, the Store and Backup work this way.
+- **One window:** opening the app again brings its window forward instead of opening a second one. This holds per device, so another browser has its own window. Settings, Personal settings, Resource Monitor, Log Center, About Pithyx, the Store, Backup and Containers work this way.
 - **Several windows:** every click opens a new window. Files and Viewer work this way.
 
 Windows come back after you reload the page or sign in again. See [Layout per device](/docs/user/desktop/#layout-per-device). In total you can have 50 windows open.

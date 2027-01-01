@@ -8,7 +8,7 @@ sidebar:
   order: 3
 ---
 
-A project is a Docker Compose file with its `.env` and folder that an administrator adds to the box. The daemon keeps projects next to the store apps but apart from them: a project may use the whole Compose format, runs isolated by default, and everything it asks for beyond the isolation is shown and granted instead of refused. This page describes the module `Containers`. There is no app for it in the desktop yet; projects are managed over the API.
+A project is a Docker Compose file with its `.env` and folder that an administrator adds to the box. The daemon keeps projects next to the store apps but apart from them: a project may use the whole Compose format, runs isolated by default, and everything it asks for beyond the isolation is shown and granted instead of refused. This page describes the module `Containers`; how to use it from the desktop is on [Containers](/docs/apps/containers/).
 
 ## From the file to the containers
 
@@ -82,6 +82,12 @@ The table `container_projects` holds only what the box has to know without the p
 - A start that failed for a reason that may pass, such as a registry out of reach, is tried again after 1, 5 and 15 minutes. Later ends of a container are up to the `restart` of its service.
 - Docker runs while a backend app is installed or any project exists, also a stopped one, whose containers keep their output.
 
+## Use and icons
+
+`ContainerUsageMonitor` publishes CPU, memory, network and the number of processes of every running container on the topic `containers/usage`, every 2 seconds and only while someone is subscribed. It reads the control groups and the network counters of the kernel, so no process starts and Docker is not asked.
+
+`ProjectIcons` keeps a project's icon in the database: the name of a symbol of the desktop, or a picture of at most 512 KB (PNG, JPEG, WebP, GIF, ICO or SVG). `POST /api/containers/projects/{id}/icon/fetch` takes the picture from the project's web interface. The box asks only the ports the project publishes, over HTTP and HTTPS, and follows no link and no redirect to another place. Pictures are served so that a script in an SVG does not run.
+
 ## API
 
 All endpoints are for administrators; see [Containers](/docs/reference/api/containers/) for the details.
@@ -90,6 +96,8 @@ All endpoints are for administrators; see [Containers](/docs/reference/api/conta
 - `POST /api/containers/projects` and `PUT /api/containers/projects/{id}` create and change a project, `DELETE` with `data=keep` or `data=delete` removes it.
 - `start`, `stop` and `restart` exist for a project and for a single container.
 - Every change runs as a [job](/docs/developers/daemon/api/). A project takes one job at a time ([`containers.project.busy`](/docs/reference/errors/#containers.project.busy)).
+- `PUT /api/containers/settings` switches whether the app lists the containers of store apps; the setting holds for the whole box.
+- `GET` and `PUT /api/containers/projects/{id}/icon` read and replace the picture, `PUT .../icon/symbol` sets a symbol or the default.
 - The topic `containers` and `GET /api/containers` carry every project with its state and every container, also those of store apps (`appId`).
 
 In simulation `SimulatedCompose` reads the common forms of a file, without anchors, `extends`, `include` and `env_file`, and the containers are made up.

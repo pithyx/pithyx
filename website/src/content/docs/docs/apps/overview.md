@@ -27,6 +27,7 @@ New users have **Files** and **Viewer**; an administrator can take them away or 
 | [**Settings**](/docs/apps/settings/)                 | Sets up the box: disks and pools, users, shared folders, network, updates and more                   |
 | [**Backup**](/docs/apps/backup/)                     | Copies your files and apps to another device, brings them back, and pulls Linux servers onto the box |
 | [**Store**](/docs/apps/store/)                       | Finds, installs, updates and removes apps, and decides who may use them                              |
+| [**Containers**](/docs/apps/containers/)             | Runs your own Docker Compose projects next to the apps from the Store                                |
 | [**Log Center**](/docs/apps/log-center/)             | Shows what the box and its apps report, and makes a support bundle when someone helps you            |
 | [**Resource Monitor**](/docs/apps/resource-monitor/) | Shows live what processor, memory, network and disks are doing                                       |
 

@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Container projects in the daemon and its API, the base of the planned containers app: a Docker Compose file with its `.env` runs next to the store apps, isolated from the box by default. What a file asks for beyond that is shown with its risk and granted by an administrator, shared folders work without changing their rights, and named volumes live in the project's own dataset on the app pool (D447, #522).
+- **Containers**, a new app for administrators: Docker Compose projects run next to the Store apps. Paste or open a Compose file, see what it wants before anything starts, and watch status, address, CPU, memory and network of every project and container. Projects get an icon: a symbol, your own picture or the one of their web interface (#523).
+- Container projects in the daemon and its API, which the app uses: a Docker Compose file with its `.env` runs next to the store apps, isolated from the box by default. What a file asks for beyond that is shown with its risk and granted by an administrator, shared folders work without changing their rights, and named volumes live in the project's own dataset on the app pool (D447, #522).
 
 ### Fixed
 

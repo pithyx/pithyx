@@ -153,7 +153,7 @@ const compose = `services:
       - "8010:8000"
     volumes:
       - data:/usr/src/paperless/data
-      - /tank/documents/Archive:/usr/src/paperless/media
+      - /tank/shares/documents/Archive:/usr/src/paperless/media
       - ./consume:/usr/src/paperless/consume
     environment:
       PAPERLESS_DBHOST: database

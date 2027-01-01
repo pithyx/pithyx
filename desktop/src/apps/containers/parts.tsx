@@ -64,12 +64,21 @@ export function ContainerBadge({ container }: { container: ContainerInfo }) {
   );
 }
 
-/** A project's first web interface as a link with its port; the others are counted and listed in the details. */
-export function AddressLinks({ addresses }: { addresses: readonly WebAddress[] }) {
+/**
+ * A project's first web interface as a link with its port; the others are counted and listed in the details. Only a
+ * running project can be said to have none.
+ */
+export function AddressLinks({
+  addresses,
+  running,
+}: {
+  addresses: readonly WebAddress[];
+  running: boolean;
+}) {
   const { t } = useTranslation('containers');
   const [first, ...more] = addresses;
   if (first === undefined) {
-    return <span className={styles.muted}>{t('projects.noAddress')}</span>;
+    return running ? <span className={styles.muted}>{t('projects.noAddress')}</span> : null;
   }
   return (
     <span className={styles.address}>
