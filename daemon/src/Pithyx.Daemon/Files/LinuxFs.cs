@@ -116,6 +116,9 @@ internal static unsafe partial class LinuxFs
     [LibraryImport("libc", EntryPoint = "statx", SetLastError = true)]
     private static partial int StatxCall(int directory, byte* path, int flags, uint mask, StatxBuffer* buffer);
 
+    [LibraryImport("libc", EntryPoint = "realpath", SetLastError = true)]
+    private static partial byte* RealPathCall(byte* path, byte* resolved);
+
     [LibraryImport("libc", EntryPoint = "fdopendir", SetLastError = true)]
     private static partial nint FdOpenDir(int descriptor);
 
@@ -186,6 +189,24 @@ internal static unsafe partial class LinuxFs
         public int Descriptor;
         public short Events;
         public short ReturnedEvents;
+    }
+
+    /// <summary>The path with every link resolved, or null when it does not exist.</summary>
+    public static string? RealPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        fixed (byte* pointer = Utf8(path))
+        {
+            var resolved = RealPathCall(pointer, null);
+            try
+            {
+                return Marshal.PtrToStringUTF8((nint)resolved);
+            }
+            finally
+            {
+                NativeMemory.Free(resolved);
+            }
+        }
     }
 
     /// <summary>Opens a share root (an absolute path the administrator configured) as a directory handle.</summary>

@@ -41,6 +41,12 @@ public sealed partial class DockerHost(
     /// <summary>Raised after Docker answered following a start, so the events can be followed.</summary>
     public event Action? Started;
 
+    /// <summary>
+    /// Runs before Docker starts or starts again: it brings containers up by itself then, so what they mount has to be
+    /// there first (the shared folders of the projects, #522).
+    /// </summary>
+    public Func<CancellationToken, Task>? Preparing { get; set; }
+
     /// <summary>Docker's dataset on an app pool, mounted at <c>/&lt;pool&gt;/.pithyx/docker</c>.</summary>
     public static string Dataset(string pool) => $"{pool}/pithyx/docker";
 
@@ -121,7 +127,9 @@ public sealed partial class DockerHost(
     /// own rules: what leaves an app's outside network (<c>px-i*</c>) for the local ranges passes only from a bridge in the
     /// set <c>apps-lan</c>, anything else only from one in <c>apps-internet</c>; DNS to the resolvers Docker forwards to
     /// always passes, so names resolve without <c>network.lan</c>. A bridge in neither set gets nowhere. Only the two
-    /// chains are rewritten; the sets keep their elements, which <see cref="NetworkRules"/> sets per app.
+    /// chains are rewritten; the sets keep their elements, which <see cref="NetworkRules"/> sets per app. The networks of the
+    /// administrators' projects (<c>pp-*</c>, D447) go anywhere but to the box itself, unless the set <c>projects-box</c>
+    /// has their bridge (<see cref="BoxAccessRules"/>).
     /// </summary>
     public static string NftRules =>
         $$"""
@@ -129,6 +137,8 @@ public sealed partial class DockerHost(
         add chain inet pithyx apps-input { type filter hook input priority filter; policy accept; }
         flush chain inet pithyx apps-input
         add rule inet pithyx apps-input iifname "px-*" ct state new drop
+        add set inet pithyx {{BoxSet}} { type ifname; }
+        add rule inet pithyx apps-input iifname "{{Containers.ProjectRewriter.BridgePrefix}}*" iifname != @{{BoxSet}} ct state new drop
         add set inet pithyx {{LanSet}} { type ifname; }
         add set inet pithyx {{InternetSet}} { type ifname; }
         add set inet pithyx {{Resolvers4Set}} { type ipv4_addr; }
@@ -156,6 +166,26 @@ public sealed partial class DockerHost(
 
     /// <summary>The resolvers, IPv6.</summary>
     public const string Resolvers6Set = "apps-dns6";
+
+    /// <summary>The bridges of the projects that may reach the box's own services (D447).</summary>
+    public const string BoxSet = "projects-box";
+
+    /// <summary>One transaction that puts a project's bridges into the set <see cref="BoxSet"/> or takes them out.</summary>
+    public static string BoxAccessRules(IReadOnlyList<string> bridges, bool allowed)
+    {
+        ArgumentNullException.ThrowIfNull(bridges);
+        var script = new StringBuilder();
+        foreach (var bridge in bridges)
+        {
+            // Added before it is deleted, so a missing one is no error.
+            script.Append(CultureInfo.InvariantCulture, $"add element inet pithyx {BoxSet} {{ \"{bridge}\" }}\n");
+            if (!allowed)
+            {
+                script.Append(CultureInfo.InvariantCulture, $"delete element inet pithyx {BoxSet} {{ \"{bridge}\" }}\n");
+            }
+        }
+        return script.ToString();
+    }
 
     /// <summary>
     /// One transaction for an app's outside network before its backend starts: its bridge in or out of the two sets as
@@ -237,6 +267,10 @@ public sealed partial class DockerHost(
             }
             await RunAsync(new CommandRequest("nft", ["-f", "-"], StandardInput: NftRules), cancellationToken);
             var active = (await commands.RunAsync(new CommandRequest("systemctl", ["is-active", "--quiet", "docker.service"]), cancellationToken)).ExitCode == 0;
+            if ((!active || changed) && Preparing is { } prepare)
+            {
+                await prepare(cancellationToken);
+            }
             if (active && changed)
             {
                 LogRestarting(pool);
@@ -289,7 +323,17 @@ public sealed partial class DockerHost(
         await RunAsync(new CommandRequest("nft", ["-f", "-"], StandardInput: NetworkRules(bridge, internet, lan, resolvers)), cancellationToken);
     }
 
-    /// <summary>Stops Docker and containerd when no backend app is left; their configuration stays for the next app.</summary>
+    /// <summary>Lets the networks of a project reach the box's own services, or not.</summary>
+    public async Task AllowBoxAsync(IReadOnlyList<string> bridges, bool allowed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bridges);
+        if (options.Apply && bridges.Count > 0)
+        {
+            await RunAsync(new CommandRequest("nft", ["-f", "-"], StandardInput: BoxAccessRules(bridges, allowed)), cancellationToken);
+        }
+    }
+
+    /// <summary>Stops Docker and containerd when no app and no project needs them; their configuration stays for the next one.</summary>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         if (!options.Apply)
@@ -359,6 +403,6 @@ public sealed partial class DockerHost(
     [LoggerMessage(Level = LogLevel.Information, Message = "Restarting Docker with the changed configuration for the app pool {Pool}")]
     private partial void LogRestarting(string pool);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Stopping Docker: no backend app is left")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Stopping Docker: no app and no project needs it")]
     private partial void LogStopping();
 }

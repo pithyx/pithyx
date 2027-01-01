@@ -179,6 +179,27 @@ public static partial class ZfsPlans
     }
 
     /// <summary>
+    /// A project's dataset (D447), mounted at <c>/&lt;pool&gt;/.pithyx/projects/&lt;name&gt;</c>: no device files, which a
+    /// container gets only from Docker. <c>-p</c> makes the folder dataset of a pool that had no project yet.
+    /// </summary>
+    public static CommandRequest CreateProjectDataset(string pool, string name) =>
+        new("zfs", ["create", "-p", "-o", $"mountpoint=/{pool}/.pithyx/projects/{name}", "-o", "devices=off", ProjectDataset(pool, name)]);
+
+    /// <summary>Destroys a project's dataset with its snapshots, when an administrator removes the project with its data.</summary>
+    public static CommandRequest DestroyProjectDataset(string pool, string name) => new("zfs", ["destroy", "-r", ProjectDataset(pool, name)], TimeSpan.FromMinutes(10));
+
+    /// <summary>The project's dataset; both names are checked, so it never names another one or a snapshot.</summary>
+    public static string ProjectDataset(string pool, string name)
+    {
+        RequirePoolName(pool);
+        if (!Containers.ProjectStorage.IsName(name))
+        {
+            throw new ArgumentException($"Not a project dataset: {pool}/pithyx/projects/{name}.", nameof(name));
+        }
+        return $"{pool}/pithyx/projects/{name}";
+    }
+
+    /// <summary>
     /// restic's caches of the backup jobs (D415) on a pool, mounted at <c>/&lt;pool&gt;/.pithyx/backup-cache</c>: never
     /// shown, never snapshotted, no quota (a cache grows with its repository), rebuildable. <c>-p</c> succeeds when it
     /// exists already.

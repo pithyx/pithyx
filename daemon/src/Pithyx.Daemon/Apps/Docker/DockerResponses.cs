@@ -76,6 +76,54 @@ public static class DockerResponses
         }
     }
 
+    /// <summary>One line of <c>GET /events</c> about any container, or null for anything else.</summary>
+    public static Containers.ContainerEvent? ContainerEvent(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return null;
+        }
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            if (Text(root, "Type") != "container" || Text(root, "Action") is not { } action || !root.TryGetProperty("Actor", out var actor) || Text(actor, "ID") is not { } id)
+            {
+                return null;
+            }
+            var attributes = Labels(actor, "Attributes");
+            return new Containers.ContainerEvent(
+                action.Split(':')[0],
+                id,
+                attributes.GetValueOrDefault("name") ?? "",
+                long.TryParse(attributes.GetValueOrDefault(Containers.ProjectRewriter.ProjectLabel), NumberStyles.None, CultureInfo.InvariantCulture, out var project) ? project : null,
+                int.TryParse(attributes.GetValueOrDefault("exitCode"), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exit) ? exit : null);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The bytes of one layer from a line of a pull's progress; null for any other line.</summary>
+    public static (string Id, long Done, long Total)? LayerProgress(string line)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            // Unpacking counts the same bytes once more.
+            return Text(root, "status") == "Downloading" && Text(root, "id") is { } id
+                && root.TryGetProperty("progressDetail", out var detail) && detail.TryGetProperty("current", out var current) && detail.TryGetProperty("total", out var total)
+                    ? (id, current.GetInt64(), total.GetInt64())
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The image ids of <c>POST /images/load?quiet=1</c>: lines like <c>{"stream":"Loaded image ID: sha256:..."}</c>.</summary>
     public static IReadOnlyList<string> LoadedImages(string output)
     {
