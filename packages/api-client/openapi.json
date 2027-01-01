@@ -17449,8 +17449,7 @@
       "CreateProjectRequest": {
         "required": [
           "name",
-          "compose",
-          "environment"
+          "compose"
         ],
         "type": "object",
         "properties": {
@@ -23315,8 +23314,7 @@
       "ProjectCheckRequest": {
         "required": [
           "name",
-          "compose",
-          "environment"
+          "compose"
         ],
         "type": "object",
         "properties": {
@@ -28571,8 +28569,7 @@
       },
       "UpdateProjectRequest": {
         "required": [
-          "compose",
-          "environment"
+          "compose"
         ],
         "type": "object",
         "properties": {

@@ -65,7 +65,7 @@ public sealed record ProjectCheck(
 /// <param name="Name">The project's name: small letters, digits, <c>-</c> and <c>_</c>, at most 50.</param>
 /// <param name="Compose">The Compose file.</param>
 /// <param name="Environment">The <c>.env</c> file; empty or null for none.</param>
-public sealed record ProjectCheckRequest(string Name, string Compose, string? Environment);
+public sealed record ProjectCheckRequest(string Name, string Compose, string? Environment = null);
 
 /// <param name="Name">The project's name; it stays.</param>
 /// <param name="Compose">The Compose file.</param>
@@ -81,7 +81,7 @@ public sealed record ProjectCheckRequest(string Name, string Compose, string? En
 public sealed record CreateProjectRequest(
     string Name,
     string Compose,
-    string? Environment,
+    string? Environment = null,
     IReadOnlyList<string>? Rights = null,
     string? ConfirmCritical = null,
     bool BoxAccess = false,
@@ -94,7 +94,7 @@ public sealed record CreateProjectRequest(
 /// <summary>The same as <see cref="CreateProjectRequest"/> for an existing project; a running one starts again with the change.</summary>
 public sealed record UpdateProjectRequest(
     string Compose,
-    string? Environment,
+    string? Environment = null,
     IReadOnlyList<string>? Rights = null,
     string? ConfirmCritical = null,
     bool BoxAccess = false,

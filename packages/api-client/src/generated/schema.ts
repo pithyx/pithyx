@@ -6262,7 +6262,7 @@ export type components = {
             /** @description The project's name, typed in by the administrator, for a critical right. */
             confirmCritical?: null | string;
             /** @description The `.env` file; empty or null for none. */
-            environment: null | string;
+            environment?: null | string;
             /** @description The group a service runs with in its container, by service, where the box cannot tell it itself. */
             groups?: null | {
                 [key: string]: number;
@@ -8381,7 +8381,7 @@ export type components = {
             /** @description The Compose file. */
             compose: string;
             /** @description The `.env` file; empty or null for none. */
-            environment: null | string;
+            environment?: null | string;
             /** @description The project's name: small letters, digits, `-` and `_`, at most 50. */
             name: string;
         };
@@ -10583,7 +10583,7 @@ export type components = {
             boxAccess: boolean;
             compose: string;
             confirmCritical?: null | string;
-            environment: null | string;
+            environment?: null | string;
             groups?: null | {
                 [key: string]: number;
             };

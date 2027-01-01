@@ -60,12 +60,12 @@ public sealed partial class ProjectRuntime(
 
     public static string FilesOf(string root) => Path.Combine(root, ProjectRewriter.FilesFolder);
 
-    /// <summary>The shared folders a project may mount: every one of the administrators, not the system's own views.</summary>
+    /// <summary>The shared folders a project may mount without a right: not the homes, which belong to one user, and not the system's own views.</summary>
     public async Task<IReadOnlyList<ProjectShare>> SharesAsync(CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
         return [.. await connection.QueryAsync<ProjectShare>(new CommandDefinition(
-            "SELECT id AS Id, name AS Name, path AS Path, read_gid AS ReadGid, write_gid AS WriteGid FROM shares WHERE system = 0", cancellationToken: cancellationToken))];
+            "SELECT id AS Id, name AS Name, path AS Path, read_gid AS ReadGid, write_gid AS WriteGid FROM shares WHERE home = 0 AND system IS NULL", cancellationToken: cancellationToken))];
     }
 
     /// <summary>Reads a file that is not saved yet, with relative paths from the project's folder.</summary>

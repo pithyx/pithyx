@@ -27,6 +27,7 @@ namespace Pithyx.Daemon.Tests.Apps.Docker;
 /// The test configures Docker with the box's own files on a throwaway pool; the script puts the machine back afterwards.
 /// </summary>
 [Trait("Category", Category)]
+[Collection(Category)]
 public sealed class DockerIntegrationTests
 {
     public const string Category = "DockerIntegration";
@@ -35,10 +36,25 @@ public sealed class DockerIntegrationTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static void RequireEnabled() =>
+    internal static void RequireEnabled() =>
         Assert.SkipUnless(
             Environment.GetEnvironmentVariable("PITHYX_DOCKER_INTEGRATION") == "1",
             "Real Docker tests run only on the dev VM through tools/dev-vm/integration.sh --docker (PITHYX_DOCKER_INTEGRATION=1, as root).");
+
+    /// <summary>
+    /// Docker's remapped root must pass through every folder above its data root, as it does through /&lt;pool&gt; on a
+    /// box; the temporary folders of the run are private.
+    /// </summary>
+    internal static void OpenFolders(string path)
+    {
+        for (var folder = new DirectoryInfo(path); folder is not null && folder.FullName != "/dev/shm" && folder.FullName != "/"; folder = folder.Parent)
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                File.SetUnixFileMode(folder.FullName, File.GetUnixFileMode(folder.FullName) | UnixFileMode.OtherExecute);
+            }
+        }
+    }
 
     [Fact]
     public async Task ABackendRunsIsReachableLogsAndARolledBackUpdateBringsTheOldOneBack()
@@ -47,15 +63,7 @@ public sealed class DockerIntegrationTests
         await using var vdevs = FileVdevs.Create(1);
         await vdevs.CreateLayoutPoolAsync();
         var pool = vdevs.PoolName;
-        // Docker's remapped root must pass through every folder above its data root, as it does through /<pool> on a box;
-        // the temporary folders of the run are private.
-        for (var folder = new DirectoryInfo(vdevs.AltRoot); folder is not null && folder.FullName != "/dev/shm" && folder.FullName != "/"; folder = folder.Parent)
-        {
-            if (OperatingSystem.IsLinux())
-            {
-                File.SetUnixFileMode(folder.FullName, File.GetUnixFileMode(folder.FullName) | UnixFileMode.OtherExecute);
-            }
-        }
+        OpenFolders(vdevs.AltRoot);
         var pools = new PoolInventory();
         var disks = new DiskInventory();
         var facts = new StorageFacts(disks, pools, DeploymentEnvironment.Prod, SystemFiles.Host);
@@ -412,7 +420,7 @@ public sealed class DockerIntegrationTests
     }
 
     /// <summary>An image of the host's busybox and the libraries it loads, imported into Docker; returns its id.</summary>
-    private static async Task<string> ImportImageAsync(FileVdevs vdevs, string staging)
+    internal static async Task<string> ImportImageAsync(FileVdevs vdevs, string staging)
     {
         var busybox = (await vdevs.RunAsync("sh", ["-c", "command -v busybox"])).Trim();
         var libraries = (await vdevs.RunAsync("ldd", [busybox])).Split('\n')

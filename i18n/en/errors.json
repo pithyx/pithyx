@@ -77,7 +77,7 @@
       "not_requested": "The app does not ask for the permission {permission}."
     },
     "pool": {
-      "fixed": "Apps live on the pool {pool}. They cannot move to another pool while an app is installed.",
+      "fixed": "Apps and containers live on the pool {pool}. They cannot move to another pool while an app is installed or a project exists.",
       "required": "Choose a pool for the app data.",
       "unavailable": "The pool {pool} cannot hold apps now: {reason, select, missing {it is not imported} offline {it is not online} read_only {it is read-only} locked {it is locked} not_prepared {it was not set up by Pithyx} other {it is not available}}."
     },

@@ -16,13 +16,13 @@ internal static partial class SimulatedCompose
     public static NormalizedCompose Read(string project, string compose, string environment, string folder)
     {
         var missing = new SortedSet<string>(StringComparer.Ordinal);
-        var text = Interpolate(compose, Variables(environment), missing);
-        var (root, issues) = ComposeYaml.Read(Encoding.UTF8.GetBytes(text), ComposeConfig.MaxCharacters * 4, 64);
+        var variables = Variables(environment);
+        var (root, issues) = ComposeYaml.Read(Encoding.UTF8.GetBytes(compose), ComposeConfig.MaxCharacters * 4, 64);
         if (root is not ComposeMap)
         {
             throw ComposeConfig.Invalid(issues.Count > 0 ? "The file is not valid YAML." : "The file is empty.");
         }
-        var config = (JsonObject)Json(root)!;
+        var config = (JsonObject)Json(root, text => Interpolate(text, variables, missing))!;
         config["name"] = project;
         foreach (var (name, node) in (config["services"] as JsonObject ?? []).ToList())
         {
@@ -170,14 +170,14 @@ internal static partial class SimulatedCompose
             return "";
         });
 
-    private static JsonNode? Json(ComposeNode node) => node switch
+    private static JsonNode? Json(ComposeNode node, Func<string, string> text) => node switch
     {
-        ComposeMap map => new JsonObject(map.Entries.Select(entry => KeyValuePair.Create(entry.Key, Json(entry.Value)))),
-        ComposeSequence sequence => new JsonArray([.. sequence.Items.Select(Json)]),
+        ComposeMap map => new JsonObject(map.Entries.Select(entry => KeyValuePair.Create(entry.Key, Json(entry.Value, text)))),
+        ComposeSequence sequence => new JsonArray([.. sequence.Items.Select(item => Json(item, text))]),
         ComposeScalar { Kind: ComposeScalarKind.Null } => null,
         ComposeScalar { Kind: ComposeScalarKind.Bool } scalar => JsonValue.Create(bool.Parse(scalar.Value)),
         ComposeScalar { Kind: ComposeScalarKind.WholeNumber } scalar => JsonValue.Create(long.Parse(scalar.Value, CultureInfo.InvariantCulture)),
-        ComposeScalar scalar => JsonValue.Create(scalar.Value),
+        ComposeScalar scalar => JsonValue.Create(text(scalar.Value)),
         _ => null,
     };
 
