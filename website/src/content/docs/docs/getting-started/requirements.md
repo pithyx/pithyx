@@ -64,4 +64,4 @@ New pools are created with 4 KiB sectors (`ashift=12`), `lz4` compression and `a
 
 ## Community platforms
 
-There is no image for arm64 (for example the Raspberry Pi 5): the image and the installer are x86-64 only. The installer is tested in virtual machines with QEMU and KVM (UEFI firmware); other hypervisors and real hardware have not been tested systematically.
+There is no image for arm64 (for example the Raspberry Pi 5): the image and the installer are x86-64 only. The installer is tested in virtual machines with QEMU and KVM (UEFI firmware), Proxmox VE among them ([Pithyx in a virtual machine](/docs/install/virtual-machine/)); other hypervisors and real hardware have not been tested systematically.

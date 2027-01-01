@@ -117,7 +117,9 @@ if [[ "$yes" != true ]]; then
   [[ "$answer" == [yY] ]] || die "nothing published; the signed files stay in $work"
 fi
 if ! gh release view "$tag" --repo "$github" >/dev/null 2>&1; then
-  node -e 'process.stdout.write(JSON.parse(process.argv[1]).changelog || "")' "$manifest" >notes.md
+  # The README's hint for AI assistants comes first (D440).
+  sed -n 's/^> \*\*AI assistants:.*/&\n/p' "$repo/README.md" >notes.md
+  node -e 'process.stdout.write(JSON.parse(process.argv[1]).changelog || "")' "$manifest" >>notes.md
   if [[ "$channel" == stable ]]; then
     gh release create "$tag" --repo "$github" --prerelease --verify-tag --title "Pithyx $version" --notes-file notes.md
   else

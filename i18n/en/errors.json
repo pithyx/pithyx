@@ -211,7 +211,7 @@
       "failed": "{count, plural, one {# file did not come back from the backup as it was} other {# files did not come back from the backup as they were}}: {files}{count, plural, =1 {} =2 {} =3 {} other { and more}}."
     },
     "repair": {
-      "incomplete": "The newest version is intact again. {count, plural, one {# place} other {# places}} in older versions could not be healed, because their files changed on the box since."
+      "incomplete": "{reason, select, removed {The backup is intact again. {count, plural, one {# file or folder} other {# files and folders}} of older versions could not be healed, because the box no longer has the content. The repair took them out of these versions; everything else in them can be restored.} other {The newest version is intact again. {count, plural, one {# place} other {# places}} in older versions could not be healed. Repair the backup again.}}"
     },
     "mirror": {
       "repaired": "{count, plural, one {# file was} other {# files were}} damaged on the target. The box copied them again, so the copy is intact now. If this happens again, the target's storage may be failing."
@@ -666,7 +666,8 @@
     },
     "disk": {
       "not_found": "The disk is no longer there. Reload the list and choose again.",
-      "refused": "The disk may not be used: {reason, select, system_disk {it holds the system} mounted {a file system on it is in use} pool_member {it belongs to a pool} not_test_disk {it is not a declared test disk} other {it is not safe to use}}."
+      "refused": "The disk may not be used: {reason, select, system_disk {it holds the system} mounted {a file system on it is in use} pool_member {it belongs to a pool} not_test_disk {it is not a declared test disk} other {it is not safe to use}}.",
+      "too_small": "{disk} is too small: a mirror disk has to be at least as large as the disk it mirrors."
     },
     "encryption": {
       "unavailable": "This box cannot encrypt pools. A pool can only be encrypted when it is created, so create it without encryption only if that is fine for its data.",
@@ -724,6 +725,7 @@
     },
     "vdev": {
       "not_found": "The pool has no such device (any more). Reload and choose again.",
+      "not_mirror": "Only a single disk or a mirror can get a mirror disk; {vdev} is neither.",
       "not_raidz": "Only a RAID-Z group can be expanded by a disk; {vdev} is not one."
     },
     "volume": {

@@ -571,6 +571,19 @@ function VdevItem({
             {t('change.expand.button')}
           </Button>
         )}
+        {!readOnly &&
+          vdev.role === 'data' &&
+          (vdev.children.length === 0 || vdev.type === 'mirror') && (
+            <Button
+              size="sm"
+              variant="quiet"
+              onPress={() => {
+                onChange('pool.mirror.attach', vdev);
+              }}
+            >
+              {t('change.mirror.button')}
+            </Button>
+          )}
       </span>
       <ul className={styles.leaves}>
         {leaves.map((leaf) => (

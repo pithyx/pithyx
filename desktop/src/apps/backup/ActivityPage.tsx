@@ -228,6 +228,7 @@ function RunDetails({
   const number = new Intl.NumberFormat(locale);
   const seconds = runSeconds(run);
   const more = run.warnings - run.unreadable.length;
+  const repaired = run.errorCode === 'backup.repair.incomplete';
   return (
     <div className={styles.details}>
       <div className={styles.detailsHead}>
@@ -293,11 +294,13 @@ function RunDetails({
         <>
           <h3 className={styles.detailsTitle}>
             {t(
-              run.kind === 'backup' || run.kind === 'repair'
-                ? 'activity.unreadableTitle'
-                : run.kind === 'test'
-                  ? 'activity.testTitle'
-                  : 'activity.checkTitle',
+              repaired
+                ? 'activity.repairTitle'
+                : run.kind === 'backup' || run.kind === 'repair'
+                  ? 'activity.unreadableTitle'
+                  : run.kind === 'test'
+                    ? 'activity.testTitle'
+                    : 'activity.checkTitle',
               { count: run.warnings },
             )}
           </h3>
@@ -314,7 +317,7 @@ function RunDetails({
           {more > 0 && (
             <p className={styles.muted}>{t('activity.unreadableMore', { count: more })}</p>
           )}
-          {(run.kind === 'backup' || run.kind === 'repair') && (
+          {(run.kind === 'backup' || run.kind === 'repair') && !repaired && (
             <p className={styles.hint}>{t('activity.unreadableHint')}</p>
           )}
         </>
@@ -551,6 +554,7 @@ export function ActivityPage({
       {history.isError && <ErrorNotice error={describeProblem(history.error)} />}
       <DataTable
         aria-label={t('activity.historyTitle')}
+        {...(selected === undefined ? {} : { className: styles.besideRun })}
         columns={columns}
         items={runs}
         getKey={(run) => run.id}

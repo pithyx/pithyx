@@ -436,6 +436,8 @@ export function samplePlan(request: StoragePlanRequest): StoragePlanPreview {
     }
     case 'pool.replace':
       return preview([`zpool replace ${pool} ${request.vdev ?? ''} ${devicePath(disks[0])}`]);
+    case 'pool.mirror.attach':
+      return preview([`zpool attach ${pool} ${request.vdev ?? ''} ${devicePath(disks[0])}`]);
     case 'pool.destroy':
       return preview([`zpool destroy ${pool}`], {
         datasets: sampleDatasets.filter((entry) => entry.pool === pool).map((entry) => entry.name),

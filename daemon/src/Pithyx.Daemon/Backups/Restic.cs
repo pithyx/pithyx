@@ -209,15 +209,19 @@ public static class ResticCommands
 
     /// <summary>
     /// <c>restore</c> of <paramref name="paths"/> (live paths as stored, with their parents) of a version below
-    /// <paramref name="target"/>, which then holds each path in full.
+    /// <paramref name="target"/>, which then holds each path in full but for <paramref name="without"/>.
     /// </summary>
-    public static IReadOnlyList<string> Restore(IReadOnlyList<string> global, string snapshot, string target, IReadOnlyList<string> paths)
+    public static IReadOnlyList<string> Restore(IReadOnlyList<string> global, string snapshot, string target, IReadOnlyList<string> paths, IReadOnlyList<string>? without = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var arguments = new List<string>(global) { "restore", "--target", target };
         foreach (var path in paths)
         {
             arguments.AddRange(["--include", Literal(path)]);
+        }
+        foreach (var path in without ?? [])
+        {
+            arguments.AddRange(["--include", "!" + LiteralOfRestic(path)]);
         }
         arguments.AddRange(["--", snapshot]);
         return arguments;
@@ -231,6 +235,35 @@ public static class ResticCommands
 
     /// <summary>Takes what is intact out of damaged packs and removes them, so that a backup adds the rest again.</summary>
     public static IReadOnlyList<string> RepairPacks(IReadOnlyList<string> global, IReadOnlyList<string> packs) => [.. global, "repair", "packs", "--", .. packs];
+
+    /// <summary>
+    /// Says what each version, or only <paramref name="snapshot"/>, misses in the repository (<see cref="ResticLost"/>).
+    /// Always a dry run: for real, restic would leave the files in the versions, only shorter (D431).
+    /// </summary>
+    public static IReadOnlyList<string> FindLost(IReadOnlyList<string> global, string? snapshot) =>
+        [.. global, "repair", "snapshots", "--dry-run", .. snapshot is null ? Array.Empty<string>() : ["--", snapshot]];
+
+    /// <summary>
+    /// Takes <paramref name="paths"/> out of a version. It gets a new id and keeps its time, its tags and the id it was
+    /// made with.
+    /// </summary>
+    public static IReadOnlyList<string> TakeOut(IReadOnlyList<string> global, string snapshot, IReadOnlyList<string> paths) =>
+        [.. global, "rewrite", "--forget", .. paths.SelectMany(path => new[] { "--exclude", LiteralOfRestic(path) }), "--", snapshot];
+
+    /// <summary>The most bytes of paths one call takes; Linux allows about 2 MiB of arguments.</summary>
+    public const int MaxPathBytes = 1 << 20;
+
+    /// <summary>The first of <paramref name="paths"/> that fit into one call.</summary>
+    public static IReadOnlyList<string> Fitting(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var bytes = 0;
+        // Each comes with its flag, its end and its share of the argument table.
+        return [.. paths.TakeWhile(path => (bytes += System.Text.Encoding.UTF8.GetByteCount(LiteralOfRestic(path)) + 32) <= MaxPathBytes)];
+    }
+
+    /// <summary>A path restic named as a pattern. A byte that is no UTF-8 cannot be written as text, so it matches any character.</summary>
+    private static string LiteralOfRestic(string path) => Literal(path).Replace('\uFFFD', '?');
 
     /// <summary>A path as a restic pattern that matches only itself: the pattern characters escaped.</summary>
     public static string Literal(string path)
@@ -319,6 +352,67 @@ public sealed record ResticUnreadable(string Item, string Message)
         : "other";
 }
 
+/// <summary>A file or folder of a version whose data is gone from the repository.</summary>
+/// <param name="Path">Its path as restic stored it; <c>/</c> when nothing of the version can be read.</param>
+/// <param name="Folder">The list of a folder is gone, and with it everything below.</param>
+public sealed record ResticLostEntry(string Path, bool Folder);
+
+/// <summary>A version that misses data, by the start of its id.</summary>
+public sealed record ResticLostVersion(string Snapshot, IReadOnlyList<ResticLostEntry> Entries);
+
+/// <summary>Collects what versions miss from the lines of <see cref="ResticCommands.FindLost"/>, which are text also with <c>--json</c>.</summary>
+public sealed partial class ResticLost
+{
+    private readonly List<(string Snapshot, List<ResticLostEntry> Entries)> _versions = [];
+
+    /// <summary>The versions that miss something.</summary>
+    public IReadOnlyList<ResticLostVersion> Versions =>
+        [.. _versions.Where(version => version.Entries.Count > 0).Select(version => new ResticLostVersion(version.Snapshot, version.Entries))];
+
+    public void Read(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (Version().Match(line) is { Success: true } version)
+        {
+            _versions.Add((version.Groups["id"].Value, []));
+        }
+        else if (_versions.Count > 0 && Entry().Match(line) is { Success: true } entry)
+        {
+            _versions[^1].Entries.Add(new ResticLostEntry(Unquote(entry.Groups["path"].Value), entry.Groups["kind"].Value == "dir"));
+        }
+    }
+
+    /// <summary>The text of a string quoted by Go's <c>%q</c>; a byte that is no UTF-8 becomes U+FFFD.</summary>
+    public static string Unquote(string quoted) => Escape().Replace(quoted, match =>
+    {
+        var escape = match.Value[1..];
+        return escape[0] switch
+        {
+            'a' => "\a",
+            'b' => "\b",
+            'f' => "\f",
+            'n' => "\n",
+            'r' => "\r",
+            't' => "\t",
+            'v' => "\v",
+            'x' or 'u' or 'U' when escape.Length > 1 => Character(int.Parse(escape.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture), escape[0] == 'x'),
+            _ => escape,
+        };
+    });
+
+    private static string Character(int value, bool isByte) =>
+        (isByte && value >= 0x80) || !System.Text.Rune.IsValid(value) ? "\uFFFD" : new System.Text.Rune(value).ToString();
+
+    [GeneratedRegex(@"^snapshot (?<id>[0-9a-f]{8,64}) of \[")]
+    private static partial Regex Version();
+
+    [GeneratedRegex(@"^  (?<kind>file|dir) ""(?<path>(?:[^""\\]|\\.)*)"": (?:removed missing content|replaced with empty directory|not readable)$")]
+    private static partial Regex Entry();
+
+    [GeneratedRegex(@"\\(?:x[0-9a-f]{2}|u[0-9a-f]{4}|U[0-9a-f]{8}|.)")]
+    private static partial Regex Escape();
+}
+
 /// <summary>restic's JSON lines and exit codes (D415), pure.</summary>
 public static partial class ResticOutput
 {
@@ -327,12 +421,30 @@ public static partial class ResticOutput
     /// </summary>
     public static bool IsDamage(string message) => Damage().IsMatch(message) || Crash().IsMatch(message);
 
+    /// <summary>The message of a file whose data is gone from the repository, in restic's words.</summary>
+    public const string LostMessage = "not found in repository";
+
     /// <summary>The start of the id of a version whose file on the target cannot be read, from restic's message; null without one.</summary>
     public static string? DamagedSnapshot(string message) =>
         UnreadableSnapshot().Match(message) is { Success: true } match ? match.Groups["id"].Value : null;
 
-    [GeneratedRegex(@"invalid data returned|file is too short|returned invalid hash|does not match|ciphertext verification failed|is damaged|unexpected pack id|unexpected file size|not found in (index|repository)|: does not exist|no such file or directory|file does not exist|contains \d+ errors|repository contains (errors|damaged)")]
+    [GeneratedRegex(@"invalid data returned|file is too short|returned invalid hash|does not match|ciphertext verification failed|is damaged|unexpected pack id|unexpected file size|not found in (index|repository|the index)|[Uu]nknown blob|index is not complete|: does not exist|no such file or directory|file does not exist|contains \d+ errors|repository contains (errors|damaged)")]
     private static partial Regex Damage();
+
+    /// <summary>Whether a restore ended at the first file whose data the index does not know, before it wrote anything.</summary>
+    public static bool StoppedAtLost(string standardError) => UnknownBlob().IsMatch(standardError);
+
+    /// <summary>
+    /// Whether restic could not read something while it looked for what versions miss. It then calls folders lost that
+    /// may be intact, and still ends with 0.
+    /// </summary>
+    public static bool ReadFailed(string standardError) => LostConnection(standardError) || FailedRead().IsMatch(standardError);
+
+    [GeneratedRegex(@"[Uu]nknown blob")]
+    private static partial Regex UnknownBlob();
+
+    [GeneratedRegex(@"\b(Load|LoadRaw|List|Stat)\(.*(failed|returned error)")]
+    private static partial Regex FailedRead();
 
     // restic 0.18 crashes when it lists a version with a folder it cannot read.
     [GeneratedRegex(@"panic: runtime error[\s\S]*restic/internal/walker")]

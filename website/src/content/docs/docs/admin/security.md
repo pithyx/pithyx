@@ -42,6 +42,27 @@ Switching either off never stops SSH for the system's own accounts; Pithyx never
 
 The administrator you created in the installer is in the group `sudo` and gets root with `sudo` and its own password (it needs to have signed in to the web interface once since the installation, so the system knows the password). Other administrators get no `sudo`. Root itself stays locked; what you do with it is up to you. `sudo`, `nano`, `htop`, `curl`, `wget` and `git` are installed.
 
+### SSH step by step
+
+1. **Right**: in Settings > **Users and groups**, open the rights of the user and tick **Sign in over SSH with a shell**. This step is easily missed. Administrators have the right already.
+2. **Switch**: in Settings > **File services**, switch on **Let users with the SSH login right sign in with a shell** under **SSH logins**. That also opens port 22 in the firewall.
+3. **Password**: the user signs in to the web desktop once, if they have not since the installation, so the system knows the password.
+4. **Sign in** from another computer:
+
+   ```sh
+   ssh <user>@<box-address>
+   ```
+
+5. **Key** (optional): put the public key into the file `.ssh/authorized_keys` of the user's [home folder](/docs/admin/home-folders/), one per line. On Linux and macOS this does it:
+
+   ```sh
+   ssh-copy-id <user>@<box-address>
+   ```
+
+   The home folder is on a pool, so a key works only once the box has a pool, and only while that pool is unlocked. The password keeps working next to the key.
+
+If the sign-in is refused, see [Troubleshooting](/docs/admin/troubleshooting/#permission-denied-over-ssh).
+
 ## Two-factor sign-in
 
 Every user can turn on two-factor sign-in (TOTP) in **Personal settings** under **Two-factor authentication**: scan the QR code or enter the key, enter a code, choose **Turn on**, and keep the 10 recovery codes shown once; each works once. The codes use SHA-1, 6 digits and 30 seconds. At sign-in, enter the code or choose "Use a recovery code instead"; the challenge is valid for 5 minutes. Turning it off needs the password. After 5 failed attempts for one user from one address, or 30 from one address, in 5 minutes, further attempts are refused for a while. Sessions end after 7 days without use or 30 days in total.

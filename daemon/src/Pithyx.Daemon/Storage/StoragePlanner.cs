@@ -120,11 +120,33 @@ public sealed class StoragePlanner(
                         RequiresConfirmName = assessment.RequiresConfirmName,
                     };
                 }
+            case "pool.mirror.attach":
+                {
+                    var pool = WritablePool(request.Pool);
+                    var group = DataVdev(pool, request.Vdev);
+                    if (group.Children.Count > 0 && group.Type != "mirror")
+                    {
+                        throw new PithyxException(ErrorCodes.StorageVdevNotMirror, new Dictionary<string, object?> { ["vdev"] = group.Name });
+                    }
+                    // ZFS copies from the group's healthy disks and wants one of them named, not the mirror.
+                    var source = group.Leaves().FirstOrDefault(leaf => leaf is { State: "ONLINE", Missing: false })
+                        ?? throw new PithyxException(ErrorCodes.StoragePoolDisksMissing, new Dictionary<string, object?> { ["name"] = pool.Name });
+                    RequireOneDisk(diskIds);
+                    return await WithDisksAsync(
+                        request,
+                        diskIds,
+                        confirmations,
+                        disks =>
+                        {
+                            RequireRoomFor(pool, disks[0].Disk);
+                            return ZfsPlans.Attach(pool.Name, source.VdevGuid, disks[0]);
+                        },
+                        cancellationToken);
+                }
             case "pool.raidz.expand":
                 {
                     var pool = WritablePool(request.Pool);
-                    var raidz = pool.Vdevs.FirstOrDefault(vdev => vdev.Role == "data" && vdev.VdevGuid == request.Vdev)
-                        ?? throw new PithyxException(ErrorCodes.StorageVdevNotFound, new Dictionary<string, object?> { ["vdev"] = request.Vdev });
+                    var raidz = DataVdev(pool, request.Vdev);
                     if (raidz.Type != "raidz")
                     {
                         throw new PithyxException(ErrorCodes.StorageVdevNotRaidz, new Dictionary<string, object?> { ["vdev"] = raidz.Name });
@@ -135,7 +157,7 @@ public sealed class StoragePlanner(
                     }
                     RequireOneDisk(diskIds);
                     var typed = TypedNameOrNull(pool, request.ConfirmName);
-                    var result = await WithDisksAsync(request, diskIds, confirmations, disks => ZfsPlans.ExpandRaidz(pool.Name, raidz.VdevGuid, disks[0]), cancellationToken);
+                    var result = await WithDisksAsync(request, diskIds, confirmations, disks => ZfsPlans.Attach(pool.Name, raidz.VdevGuid, disks[0]), cancellationToken);
                     return AwaitingName(result, typed is null) with { Warnings = ["irreversible"], RequiresConfirmName = true };
                 }
             case var action when DatasetPlanner.Actions.Contains(action):
@@ -240,7 +262,7 @@ public sealed class StoragePlanner(
         var properties = await commands.RunAsync(ImportPlans.MountProperties(pool.Name), cancellationToken);
         if (properties.ExitCode != 0)
         {
-            throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "zfs", ["exitCode"] = properties.ExitCode });
+            throw StorageCommandError.Of("zfs", properties);
         }
         var mounts = ImportPlans.DecideMounts(ZfsDatasetParser.ParseProperties(properties.StandardOutput), current.Mounts);
         // Datasets that get canmount=noauto change the pool, so the user types its name for them as for a forced import.
@@ -377,6 +399,22 @@ public sealed class StoragePlanner(
         PoolHealth.Unreachable(pool) is { } code
             ? throw new PithyxException(code, new Dictionary<string, object?> { ["name"] = pool.Name })
             : pool;
+
+    private static Vdev DataVdev(Pool pool, string? guid) =>
+        pool.Vdevs.FirstOrDefault(vdev => vdev.Role == "data" && vdev.VdevGuid == guid)
+        ?? throw new PithyxException(ErrorCodes.StorageVdevNotFound, new Dictionary<string, object?> { ["vdev"] = guid });
+
+    /// <summary>
+    /// Refuses a disk that is too small before it is erased. The pool's size says what one group needs; with more groups
+    /// it does not, and ZFS decides.
+    /// </summary>
+    private static void RequireRoomFor(Pool pool, Disk disk)
+    {
+        if (pool.Vdevs.Count(vdev => vdev.Role is "data" or "special" or "dedup") == 1 && disk.SizeBytes < pool.SizeBytes)
+        {
+            throw new PithyxException(ErrorCodes.StorageDiskTooSmall, new Dictionary<string, object?> { ["disk"] = disk.Name });
+        }
+    }
 
     private static Vdev Leaf(Pool pool, string? guid) =>
         pool.Vdevs.SelectMany(vdev => vdev.Leaves()).FirstOrDefault(leaf => leaf.VdevGuid == guid)

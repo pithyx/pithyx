@@ -73,7 +73,7 @@ Die Box legt an dem Ort ein verschlüsseltes Repository an, startet das erste Ba
 
 Ein neues Box-Backup sichert jeden Tag um 02:00, behält 7 tägliche, 4 wöchentliche und 12 monatliche Versionen, prüft das Repository jeden Sonntag um 05:00, wobei es 5 Prozent der Daten liest, und testet am Ersten jedes Monats um 06:00 mit bis zu 50 GB, [ob es sich wiederherstellen lässt](#wiederherstellungstest).
 
-Sichern lassen sich nur Ordner auf einem Pool, denn jeder Lauf beginnt mit einem Snapshot ([`backup.source.unsupported`](/de/docs/reference/errors/#backup.source.unsupported)). Ein Ordner, dessen Pool fehlt oder gesperrt ist, lässt den Lauf mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehlschlagen.
+Sichern lassen sich nur Ordner auf einem Pool, denn jeder Lauf beginnt mit einem Snapshot ([`backup.source.unsupported`](/de/docs/reference/errors/#backup.source.unsupported)). Ein Ordner, dessen Pool fehlt oder gesperrt ist, lässt den Lauf mit [`backup.source.unavailable`](/de/docs/reference/errors/#backup.source.unavailable) fehlschlagen. Das gilt auch für einen gelöschten freigegebenen Ordner; ein neuer mit demselben Namen tritt nicht an seine Stelle, wähle ihn also unter **Ordner** neu aus.
 
 Ziel und Repository eines Box-Backups bleiben, wie sie sind; für ein anderes Ziel oder Repository fügst du ein neues Box-Backup hinzu. Alles andere lässt sich mit **Bearbeiten** ändern.
 
@@ -156,7 +156,7 @@ Auch auf der anderen Seite kann Speicher kaputtgehen: Ein Bit kippt, eine Datei 
 2. Sie liest das ganze Backup einmal vom Ziel, was bei einem großen dauert, und entfernt, was beschädigt ist.
 3. Sie sichert noch einmal. Die Box schickt die fehlenden Daten aus den Originalen, und das heilt auch die älteren Versionen, weil sich Versionen die Daten unveränderter Dateien teilen.
 
-Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lässt sich in den älteren Versionen nicht heilen. Die Reparatur endet dann mit der Warnung [`backup.repair.incomplete`](/de/docs/reference/errors/#backup.repair.incomplete): Die neueste Version ist in Ordnung, und die beschädigten älteren verschwinden mit der Aufbewahrung.
+Eine Datei, die sich auf der Box seitdem geändert hat oder gelöscht wurde, lässt sich in den älteren Versionen nicht heilen. Die Reparatur nimmt solche Dateien aus den Versionen heraus, denen sie fehlen, denn schon ein einziges fehlendes Stück hindert `restic` daran, die ganze Version wiederherzustellen und das Ziel aufzuräumen. Sie endet dann mit der Warnung [`backup.repair.incomplete`](/de/docs/reference/errors/#backup.repair.incomplete), und **Aktivität** nennt die Dateien in den Details des Laufs. Das Backup ist wieder in Ordnung: Die neueste Version ist vollständig, und alles andere in den älteren lässt sich wiederherstellen. Die Box nimmt nur dann Dateien heraus, wenn sie das ganze Backup lesen konnte; bricht die Verbindung ab, bleiben die Versionen, wie sie sind, und du kannst noch einmal reparieren.
 
 ## Weitere Einstellungen
 

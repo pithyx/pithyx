@@ -211,6 +211,75 @@ public sealed class BackupDatabaseTests : IAsyncLifetime
         Assert.Equal([30010, 30011], await _live.QueryAsync<long>("SELECT id FROM id_allocations WHERE kind = 'group' ORDER BY id"));
     }
 
+    private static Task<int> JobAsync(SqliteConnection connection, string sources, long? destination = null) =>
+        connection.ExecuteAsync(
+            """
+            INSERT INTO backup_targets (id, name, kind, host, port, user_name, path, host_key, ssh_private_key, ssh_public_key, created_at, updated_at, purpose)
+            VALUES (1, 'Box', 'sftp', 'h', 22, 'u', 'p', 'ssh-ed25519 A', 'K', 'K', 'x', 'x', 'target');
+            INSERT INTO backup_jobs (id, name, kind, target_id, repository, repository_key, sources, schedule, enabled, created_at, updated_at, destination_share_id, destination_folder, destination_dataset, remote_paths, delete_removed, pull_owners)
+            VALUES (1, 'Job', @kind, 1, 'job', 'KEY', @sources, '0 3 * * *', 1, 'x', 'x', @destination, 'f', 'd', '[]', 0, 'server');
+            """,
+            new { sources, destination, kind = destination is null ? "versioned" : "pull" });
+
+    private Task<string?> SourcesAsync() => _live.ExecuteScalarAsync<string>("SELECT sources FROM backup_jobs");
+
+    [Fact]
+    public async Task RestoredBackupsFollowTheirSharedFoldersByName()
+    {
+        await ShareAsync(_backup, 1, "Photos");
+        await ShareAsync(_backup, 2, "Music");
+        await JobAsync(_backup, """[{"shareId":1,"path":"2026"},{"shareId":2,"path":""}]""");
+        // On this box the id of Photos belongs to another shared folder, and Music is not there.
+        await ShareAsync(_live, 1, "Private");
+        await ShareAsync(_live, 7, "Photos");
+        await _live.ExecuteAsync("UPDATE shares SET created_at = 'y'");
+
+        await RestoreAsync(BackupCategory.Backups);
+
+        Assert.Equal("""[{"shareId":7,"path":"2026"},{"shareId":0,"path":""}]""", await SourcesAsync());
+    }
+
+    [Fact]
+    public async Task BackupsOfThisBoxFollowRestoredSharedFolders()
+    {
+        await ShareAsync(_backup, 1, "Private");
+        await ShareAsync(_backup, 2, "Server");
+        await ShareAsync(_live, 1, "Server");
+        await _live.ExecuteAsync("UPDATE shares SET created_at = 'y'");
+        await JobAsync(_live, "[]", destination: 1);
+
+        await RestoreAsync(BackupCategory.SharedFolders);
+
+        Assert.Equal(2, await _live.ExecuteScalarAsync<long>("SELECT destination_share_id FROM backup_jobs"));
+        Assert.Equal("[]", await SourcesAsync());
+    }
+
+    [Fact]
+    public async Task ASharedFolderRenamedSinceTheBackupKeepsItsBackup()
+    {
+        await ShareAsync(_backup, 1, "Photos");
+        await JobAsync(_backup, """[{"shareId":1,"path":""}]""");
+        await ShareAsync(_live, 1, "Pictures");
+
+        await RestoreAsync(BackupCategory.Backups);
+
+        Assert.Equal("""[{"shareId":1,"path":""}]""", await SourcesAsync());
+    }
+
+    [Theory]
+    [InlineData(true, BackupCategory.Users, BackupCategory.SharedFolders, BackupCategory.Backups)]
+    [InlineData(false, BackupCategory.SharedFolders, BackupCategory.Backups)]
+    [InlineData(false, BackupCategory.Backups)]
+    public async Task VersionsStayThisBoxsOwnOnlyWithTheUsersAndSharedFoldersTheyWereMadeWith(bool own, params BackupCategory[] categories)
+    {
+        await JobAsync(_backup, "[]");
+        await _backup.ExecuteAsync("INSERT INTO backup_versions (job_id, snapshot, origin, time, own) SELECT id, 'abc', 'abc', 't', 1 FROM backup_jobs");
+
+        await RestoreAsync(categories);
+
+        Assert.Equal(own, await _live.ExecuteScalarAsync<bool>("SELECT own FROM backup_versions"));
+    }
+
     [Fact]
     public async Task StorageAndSystemLeaveUsersAndSharedFoldersAlone()
     {

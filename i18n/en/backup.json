@@ -137,7 +137,7 @@
     "lastTest": "Last test {time}: {state}",
     "testPassed": "{time}: {files, plural, one {# file} other {# files}} came back from the target, {compared, number} compared byte by byte with the originals. In an emergency this backup can be restored.",
     "damaged": "This backup is damaged on the target (found {time}). Repair it: the box sends again what is missing, and older versions heal as well as far as their files are still here.",
-    "damagedOlder": "The newest version is intact. Some files of older versions on the target are damaged and could not be healed, because they changed here since. These versions go with the retention.",
+    "damagedOlder": "The newest version is intact. Older versions miss files that cannot be healed, because they changed here since. Repair the backup: the box takes these files out of the older versions, then the rest can be restored and the target cleaned up again.",
     "progressValue": "{done} of {total}",
     "runNow": "Back up now",
     "checkNow": "Check now",
@@ -360,6 +360,7 @@
     "throughput": "Throughput",
     "unreadableTitle": "{count, plural, one {# file not backed up} other {# files not backed up}}",
     "testTitle": "{count, plural, one {# file did not come back as it was} other {# files did not come back as they were}}",
+    "repairTitle": "{count, plural, one {# file or folder is missing} other {# files and folders are missing}} from older versions",
     "checkTitle": "{count, plural, one {# damaged file, copied again} other {# damaged files, copied again}}",
     "reasons": {
       "permission": "No permission",

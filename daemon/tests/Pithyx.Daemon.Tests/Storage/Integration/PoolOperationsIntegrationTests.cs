@@ -243,6 +243,77 @@ public sealed class PoolOperationsIntegrationTests
         Assert.Equal(["mirror", "file"], pool.Vdevs.Where(vdev => vdev.Role == "data").Select(vdev => vdev.Type));
     }
 
+    /// <summary>
+    /// A disk from another system (#489): its arrays are assembled, one runs with a missing member and one is too
+    /// incomplete to start, and both hold their partitions until the plan stops them.
+    /// </summary>
+    [Fact]
+    public async Task ADiskWithSoftwareRaidsOfAnotherSystemIsClearedAndUsed()
+    {
+        FileVdevs.RequireEnabled();
+        await using var vdevs = FileVdevs.Create(1);
+        await vdevs.CreatePoolAsync();
+        var loop = await vdevs.AttachLoopDeviceAsync(vdevs.AddFile("old.img"));
+        var others = new[] { await vdevs.AttachLoopDeviceAsync(vdevs.AddFile("other0.img")), await vdevs.AttachLoopDeviceAsync(vdevs.AddFile("other1.img")) };
+        var suffix = vdevs.PoolName.Split('-')[1];
+        string[] arrays = [$"/dev/md/{suffix}a", $"/dev/md/{suffix}b"];
+        try
+        {
+            await vdevs.RunAsync("sh", ["-c", $"printf 'label: gpt\\nsize=64M\\nsize=64M\\n' | sfdisk --quiet --no-reread {loop} && partx --update {loop}"]);
+            await vdevs.RunAsync("mdadm", ["--create", arrays[0], "--run", "--metadata=0.90", "--level=1", "--raid-devices=10", $"{loop}p1", .. Enumerable.Repeat("missing", 9)]);
+            await vdevs.RunAsync("mdadm", ["--create", arrays[1], "--run", "--metadata=1.2", "--level=5", "--raid-devices=3", $"{loop}p2", .. others]);
+            await vdevs.RunAsync("mdadm", ["--stop", arrays[1]]);
+            // One of three members, as after a start with the other disks gone; mdadm answers 1 when an array stays incomplete.
+            await vdevs.Commands.RunAsync(new CommandRequest("mdadm", ["--incremental", $"{loop}p2"]), Token);
+
+            var json = await vdevs.RunAsync(SystemStateService.Lsblk.FileName, [.. SystemStateService.Lsblk.Arguments, loop]);
+            var (disk, device) = Assert.Single(LsblkParser.ParseWithDevices(json.Replace("\"type\": \"loop\"", "\"type\": \"disk\"", StringComparison.Ordinal)));
+            Assert.Equal(["raid1", "md"], device.Children.Select(partition => Assert.Single(partition.Children).Type));
+            Assert.NotEqual(0, (await vdevs.Commands.RunAsync(new CommandRequest("wipefs", ["--all", $"{loop}p1"]), Token)).ExitCode);
+
+            // The pool is on a file, which ZFS counts as another replication level than a disk.
+            var typed = TypedName.Confirm(vdevs.PoolName, vdevs.PoolName);
+            await RunAsync(vdevs, ZfsPlans.AddVdev(vdevs.PoolName, "single", [new GuardDisk(disk, device, new DiskSignatures(["gpt"]))], typed));
+
+            var pool = Find(await ReadAsync(vdevs), vdevs)!;
+            Assert.Equal(2, pool.Vdevs.Count(vdev => vdev.Role == "data"));
+            Assert.DoesNotContain(Path.GetFileName(loop), await File.ReadAllTextAsync("/proc/mdstat", Token), StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var line in (await File.ReadAllLinesAsync("/proc/mdstat", CancellationToken.None)).Where(line => line.StartsWith("md", StringComparison.Ordinal) && line.Contains(Path.GetFileName(loop) + "p", StringComparison.Ordinal)))
+            {
+                await vdevs.Commands.RunAsync(new CommandRequest("mdadm", ["--stop", $"/dev/{line.Split(' ')[0]}"]), CancellationToken.None);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ASingleDiskBecomesAMirrorThatSurvivesTheLossOfTheFirstDisk()
+    {
+        FileVdevs.RequireEnabled();
+        await using var vdevs = FileVdevs.Create(1);
+        await vdevs.CreatePoolAsync();
+        var mountPoint = Path.Combine(vdevs.Directory, "data");
+        await vdevs.RunAsync("zfs", ["create", "-o", $"mountpoint={mountPoint}", $"{vdevs.PoolName}/data"]);
+        var data = new byte[32 * 1024 * 1024];
+        Random.Shared.NextBytes(data);
+        await File.WriteAllBytesAsync(Path.Combine(mountPoint, "blob"), data, Token);
+        var single = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
+
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, single.VdevGuid, FileDisk(vdevs.AddFile("vdev1.img"), 1)));
+        await vdevs.RunAsync("zpool", ["wait", "-t", "resilver", vdevs.PoolName]);
+
+        var mirror = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
+        Assert.Equal(("mirror", 2), (mirror.Type, mirror.Children.Count));
+        // A third disk joins the mirror through one of its disks, and the first can go.
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, mirror.Children[0].VdevGuid, FileDisk(vdevs.AddFile("vdev2.img"), 2)));
+        await vdevs.RunAsync("zpool", ["wait", "-t", "resilver", vdevs.PoolName]);
+        await vdevs.RunAsync("zpool", ["offline", vdevs.PoolName, single.VdevGuid]);
+        Assert.Equal(3, Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs).Children.Count);
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(mountPoint, "blob"), Token));
+    }
+
     [Fact]
     public async Task ARaidzGrowsByOneDiskAndReportsTheExpansion()
     {
@@ -262,7 +333,7 @@ public sealed class PoolOperationsIntegrationTests
         var raidz = Assert.Single(Find(await ReadAsync(vdevs), vdevs)!.Vdevs);
         Assert.Null(Find(await ReadAsync(vdevs), vdevs)!.Expansion);
 
-        await RunAsync(vdevs, ZfsPlans.ExpandRaidz(vdevs.PoolName, raidz.VdevGuid, FileDisk(vdevs.AddFile("vdev3.img"), 3)));
+        await RunAsync(vdevs, ZfsPlans.Attach(vdevs.PoolName, raidz.VdevGuid, FileDisk(vdevs.AddFile("vdev3.img"), 3)));
 
         var status = await vdevs.RecordAsync("zfs-raidz-expanding", "zpool-status", "pithyxtestr", "zpool", ZfsBackend.Status.Arguments);
         await vdevs.RecordAsync("zfs-raidz-expanding", "zpool-list", "pithyxtestr", "zpool", ZfsBackend.List.Arguments);

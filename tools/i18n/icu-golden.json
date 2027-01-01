@@ -1654,6 +1654,12 @@
       },
       "expected": "The disk may not be used: it belongs to a pool."
     },
+    "storage.disk.too_small": {
+      "params": {
+        "disk": "sdc"
+      },
+      "expected": "sdc is too small: a mirror disk has to be at least as large as the disk it mirrors."
+    },
     "storage.encryption.unavailable": {
       "params": {},
       "expected": "This box cannot encrypt pools. A pool can only be encrypted when it is created, so create it without encryption only if that is fine for its data."
@@ -1852,6 +1858,12 @@
         "vdev": "123"
       },
       "expected": "The pool has no such device (any more). Reload and choose again."
+    },
+    "storage.vdev.not_mirror": {
+      "params": {
+        "vdev": "raidz1-0"
+      },
+      "expected": "Only a single disk or a mirror can get a mirror disk; raidz1-0 is neither."
     },
     "storage.vdev.not_raidz": {
       "params": {
@@ -2453,9 +2465,10 @@
     },
     "backup.repair.incomplete": {
       "params": {
+        "reason": "removed",
         "count": 1
       },
-      "expected": "The newest version is intact again. 1 place in older versions could not be healed, because their files changed on the box since."
+      "expected": "The backup is intact again. 1 file or folder of older versions could not be healed, because the box no longer has the content. The repair took them out of these versions; everything else in them can be restored."
     },
     "backup.test.failed": {
       "params": {

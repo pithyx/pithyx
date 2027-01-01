@@ -1,11 +1,21 @@
-import { faqBundle, llmsBundle, textHeaders, type Locale } from './docs.ts';
+import {
+  faqBundle,
+  llmsAreaIndex,
+  llmsBundle,
+  llmsIndexes,
+  textHeaders,
+  type LlmsIndex,
+  type Locale,
+} from './docs.ts';
 import { allSections } from './sections.ts';
 
-/** /llms/<id>.txt for every section and its children, plus /llms/faq.txt. */
+const isIndex = (id: string): id is LlmsIndex => id in llmsIndexes;
+
+/** /llms/<id>.txt for every section and its children, /llms/faq.txt and the indexes with links only. */
 export function sectionBundlePaths() {
-  return [...allSections.map((section) => section.id), 'faq'].map((section) => ({
-    params: { section },
-  }));
+  return [...allSections.map((section) => section.id), 'faq', ...Object.keys(llmsIndexes)].map(
+    (section) => ({ params: { section } }),
+  );
 }
 
 export async function sectionBundleResponse(
@@ -14,6 +24,10 @@ export async function sectionBundleResponse(
   site: URL,
 ): Promise<Response> {
   const section = allSections.find((candidate) => candidate.id === id);
-  const text = section ? await llmsBundle(locale, site, section) : await faqBundle(locale, site);
+  const text = section
+    ? await llmsBundle(locale, site, section)
+    : isIndex(id)
+      ? await llmsAreaIndex(locale, site, id)
+      : await faqBundle(locale, site);
   return new Response(text, { headers: textHeaders });
 }

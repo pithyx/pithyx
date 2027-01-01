@@ -1,6 +1,6 @@
 {
   "name": "@pithyx/sdk",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "SDK for building Pithyx apps: the API between an app and the Pithyx desktop",
   "keywords": [
     "pithyx",
@@ -65,9 +65,9 @@
   "devDependencies": {
     "json-schema-to-typescript": "^16.0.0",
     "typedoc": "^0.28.20",
-    "vite": "^8.3.1",
+    "vite": "^8.4.6",
     "vite-plugin-dts": "^5.1.1",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "intl-messageformat": "^11.2.15"

@@ -462,7 +462,14 @@
       "button": "Add disks…",
       "title": "Add disks to {pool}",
       "explain": "The chosen disks become a new group in {pool}, and the pool grows by its space. Data already on the pool stays where it is.",
-      "run": "Add disks"
+      "run": "Add disks",
+      "singleHint": "The data on {pool} is on a single disk. To protect it, choose \"Add a mirror disk…\" at that disk instead. Disks you add here only make the pool larger; the data is lost when one of them fails, and they can never be removed again."
+    },
+    "mirror": {
+      "button": "Add a mirror disk…",
+      "title": "Add a mirror disk to {pool}",
+      "explain": "The disk becomes a copy of {vdev}: ZFS copies the data onto it and keeps both the same from then on, so the data survives when one of them fails. The pool stays usable meanwhile and does not get larger. The new disk has to be at least as large.",
+      "run": "Add mirror disk"
     },
     "expand": {
       "button": "Expand with a disk…",

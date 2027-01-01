@@ -593,18 +593,16 @@ function DamageNotice({ app, job }: { app: PithyxApp; job: BackupJob }) {
           time: when(job.damage.since),
         })}
       </p>
-      {!job.damage.onlyOlder && (
-        <Button
-          size="sm"
-          isDisabled={start.isPending}
-          onPress={() => {
-            start.mutate({ job, kind: 'repair' });
-          }}
-        >
-          <IconTool size={16} stroke={1.75} aria-hidden />
-          {t('jobs.repair')}
-        </Button>
-      )}
+      <Button
+        size="sm"
+        isDisabled={start.isPending}
+        onPress={() => {
+          start.mutate({ job, kind: 'repair' });
+        }}
+      >
+        <IconTool size={16} stroke={1.75} aria-hidden />
+        {t('jobs.repair')}
+      </Button>
       {start.isError && <ErrorNotice error={describeProblem(start.error)} />}
     </div>
   );

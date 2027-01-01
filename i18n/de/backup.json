@@ -137,7 +137,7 @@
     "lastTest": "Letzter Test {time}: {state}",
     "testPassed": "{time}: {files, plural, one {# Datei kam} other {# Dateien kamen}} vom Ziel zurück, {compared, number} davon Byte für Byte mit den Originalen verglichen. Im Ernstfall lässt sich dieses Backup wiederherstellen.",
     "damaged": "Dieses Backup ist auf dem Ziel beschädigt (gefunden {time}). Repariere es: Die Box schickt noch einmal, was fehlt, und auch ältere Versionen heilen, soweit ihre Dateien noch hier sind.",
-    "damagedOlder": "Die neueste Version ist in Ordnung. Einige Dateien älterer Versionen sind auf dem Ziel beschädigt und ließen sich nicht heilen, weil sie sich hier seitdem geändert haben. Diese Versionen verschwinden mit der Aufbewahrung.",
+    "damagedOlder": "Die neueste Version ist in Ordnung. Älteren Versionen fehlen Dateien, die nicht mehr zu retten sind, weil sie sich hier seitdem geändert haben. Repariere das Backup: Die Box nimmt diese Dateien aus den älteren Versionen heraus, danach lässt sich der Rest wiederherstellen und das Ziel wieder aufräumen.",
     "progressValue": "{done} von {total}",
     "runNow": "Jetzt sichern",
     "checkNow": "Jetzt prüfen",
@@ -360,6 +360,7 @@
     "throughput": "Durchsatz",
     "unreadableTitle": "{count, plural, one {# Datei nicht gesichert} other {# Dateien nicht gesichert}}",
     "testTitle": "{count, plural, one {# Datei kam nicht so zurück, wie sie war} other {# Dateien kamen nicht so zurück, wie sie waren}}",
+    "repairTitle": "{count, plural, one {# Datei oder Ordner fehlt} other {# Dateien und Ordner fehlen}} in älteren Versionen",
     "checkTitle": "{count, plural, one {# beschädigte Datei, neu kopiert} other {# beschädigte Dateien, neu kopiert}}",
     "reasons": {
       "permission": "Keine Rechte",

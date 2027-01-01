@@ -73,7 +73,7 @@ The box makes an encrypted repository at the place, starts the first backup and 
 
 A new box backup backs up every day at 02:00, keeps 7 daily, 4 weekly and 12 monthly versions, checks the repository every Sunday at 05:00, reading 5 percent of the data, and tests on the first of every month at 06:00 with up to 50 GB [whether it can be restored](#restore-test).
 
-Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable).
+Only folders on a pool can be backed up, since every run starts from a snapshot ([`backup.source.unsupported`](/docs/reference/errors/#backup.source.unsupported)). A folder whose pool is missing or locked fails the run with [`backup.source.unavailable`](/docs/reference/errors/#backup.source.unavailable). So does a shared folder that was deleted; a new one with the same name does not take its place, so choose it again under **Folders**.
 
 The target and the repository of a box backup stay as they are; for another target or repository, add a new box backup. Everything else can be changed with **Edit**.
 
@@ -156,7 +156,7 @@ Storage can fail on the other side as well: a bit flips, a file is cut off or de
 2. It reads the whole backup from the target once, which takes a while for a large one, and removes what is damaged.
 3. It backs up again. The box sends the missing data from the originals, and that heals the older versions too, because versions share the data of unchanged files.
 
-A file that changed or was deleted on the box since cannot be healed in the older versions. The repair then ends with the warning [`backup.repair.incomplete`](/docs/reference/errors/#backup.repair.incomplete): the newest version is intact, and the damaged older ones go with the retention.
+A file that changed or was deleted on the box since cannot be healed in the older versions. The repair takes such files out of the versions that miss them, because a single missing piece would keep `restic` from restoring the whole version and from cleaning up the target. It then ends with the warning [`backup.repair.incomplete`](/docs/reference/errors/#backup.repair.incomplete), and **Activity** lists the files in the details of the run. The backup is intact again: the newest version is complete, and everything else in the older ones can be restored. The box only takes files out when it could read the whole backup; if the connection breaks off, the versions stay as they are and you can repair again.
 
 ## More settings
 

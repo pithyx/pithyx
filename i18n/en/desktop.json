@@ -52,7 +52,15 @@
   "error": {
     "title": "Something went wrong",
     "close": "Close",
-    "network": "The daemon is not reachable. Check the connection and try again."
+    "network": "The daemon is not reachable. Check the connection and try again.",
+    "command": {
+      "busy": "Something is still using the disk, pool or folder. Close open files and programs that use it and try again; if nothing uses it, restart the box.",
+      "noSpace": "There is no space left. Delete what you do not need, also old snapshots, and try again.",
+      "readOnly": "It is read-only at the moment, so nothing can be changed there.",
+      "disk": "A disk did not answer or reported an error. Check the disks in Settings > Storage.",
+      "output": "The command said:",
+      "docs": "About this error in the docs"
+    }
   },
   "realtime": {
     "reconnecting": "Connection lost. Reconnecting…",
