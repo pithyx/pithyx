@@ -47,10 +47,13 @@ export function TerminalView({
   const [copied, setCopied] = useState<boolean | null>(null);
   const handle = useRef<TerminalHandle>(null);
   const toolbar = useRef<HTMLDivElement>(null);
+  // The container of the first shell, when the user picked none.
+  const [opened, setOpened] = useState<string | null>(null);
+  const wanted = name ?? opened;
   const running = containers.filter((container) => container.state === 'running');
-  const chosen = running.find((container) => container.name === name);
-  // The container the user picked may have stopped; its terminal says so instead of moving to another one.
-  const shown = name === null ? running[0] : chosen;
+  // A container that stops ends its terminal, which says so: moving on to another one would send the next keys there.
+  const shown =
+    wanted === null ? running[0] : running.find((container) => container.name === wanted);
   const label = (container: ContainerInfo) => container.service ?? container.name;
   const again = () => {
     setState({ kind: 'connecting' });
@@ -68,7 +71,7 @@ export function TerminalView({
             <Select
               aria-label={t('output.container')}
               className={styles.select}
-              placeholder={name ?? t('terminal.none')}
+              placeholder={wanted ?? t('terminal.none')}
               options={running.map((container) => ({
                 id: container.name,
                 label: label(container),
@@ -145,7 +148,7 @@ export function TerminalView({
       )}
       {shown === undefined ? (
         <p className={styles.empty}>
-          {name === null ? t('terminal.noContainers') : t('terminal.stopped', { name })}
+          {wanted === null ? t('terminal.noContainers') : t('terminal.stopped', { name: wanted })}
         </p>
       ) : (
         <div className={styles.frame} data-refused={refused === null ? undefined : ''}>
@@ -164,6 +167,7 @@ export function TerminalView({
                 setState(next);
                 setCopied(null);
                 if (next.kind === 'open') {
+                  setOpened(shown.name);
                   setCredentials(null);
                 }
               }}
