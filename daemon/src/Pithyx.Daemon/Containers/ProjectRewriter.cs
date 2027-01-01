@@ -104,6 +104,16 @@ public static class ProjectRewriter
             foreach (var bind in binds.Where(bind => bind.Service == name && bind.Index >= 0))
             {
                 var mount = (JsonObject)((JsonArray)service["volumes"]!)[bind.Index]!;
+                if (ProjectFile.Text(mount["type"]) == "volume")
+                {
+                    if (bind.Share is null)
+                    {
+                        continue;
+                    }
+                    // A volume that binds a shared folder becomes a plain bind mount, which can show each service its own group.
+                    mount["type"] = "bind";
+                    mount.Remove("volume");
+                }
                 // A folder that is missing stops the start; Docker would make an empty one that hides what is wrong.
                 var options = mount["bind"] as JsonObject ?? [];
                 options["create_host_path"] = false;
@@ -150,6 +160,11 @@ public static class ProjectRewriter
     private static bool Service(string name, JsonObject service, bool hostUsers, ProjectHost host)
     {
         var labels = service["labels"] as JsonObject ?? [];
+        // The box tells by its labels which containers belong to a store app; a file cannot claim that.
+        foreach (var claimed in labels.Select(label => label.Key).Where(key => key.StartsWith("com.pithyx.", StringComparison.Ordinal)).ToList())
+        {
+            labels.Remove(claimed);
+        }
         labels[ProjectLabel] = host.Id.ToString(CultureInfo.InvariantCulture);
         labels[ServiceLabel] = name;
         if (labels.Parent is null)

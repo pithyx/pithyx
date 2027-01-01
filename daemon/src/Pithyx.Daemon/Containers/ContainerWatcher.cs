@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using Pithyx.Daemon.Apps.Docker;
 
 namespace Pithyx.Daemon.Containers;

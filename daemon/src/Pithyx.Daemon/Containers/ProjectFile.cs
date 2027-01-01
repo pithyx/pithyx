@@ -2,7 +2,6 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Pithyx.Daemon.Apps.Compose;
-using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Apps.Manifest;
 using Pithyx.Daemon.Errors;
 
@@ -32,7 +31,7 @@ public enum MountPlace
 
 /// <summary>One bind mount of a service.</summary>
 /// <param name="Service">The service.</param>
-/// <param name="Index">Its place in the service's <c>volumes</c>; -1 for a volume, secret or config.</param>
+/// <param name="Index">Its place in the service's <c>volumes</c>; -1 for a secret or config.</param>
 /// <param name="Source">The path on the box, normalized.</param>
 /// <param name="Target">The path in the container.</param>
 /// <param name="ReadOnly">The container only reads.</param>
@@ -63,6 +62,12 @@ public static class ProjectFile
 
     /// <summary><c>device_cgroup_rules</c>: device files by number, also such that are not listed.</summary>
     public const string HostDevices = "host.devices";
+
+    /// <summary>The network, processes, memory or volumes of a container outside the project, by its name.</summary>
+    public const string ContainerModePrefix = "container:";
+
+    /// <summary>A network of a store app's backend, which trusts who reaches it there (D323).</summary>
+    public const string AppNetworkPrefix = "app.network:";
 
     public const string PathPrefix = "path:";
     public const string SecurityPrefix = "security:";
@@ -150,11 +155,11 @@ public static class ProjectFile
             {
                 binds.Add(Classify(name, mount.Index, mount.Source, mount.Target, mount.ReadOnly, folder, shares));
             }
-            foreach (var (volume, target, readOnly) in NamedVolumes(service))
+            foreach (var (index, volume, target, readOnly) in NamedVolumes(service))
             {
                 if (config["volumes"]?[volume] is JsonObject definition && BindDevice(definition) is { } device)
                 {
-                    binds.Add(Classify(name, -1, device, target, readOnly, folder, shares));
+                    binds.Add(Classify(name, index, device, target, readOnly, folder, shares));
                 }
             }
             foreach (var kind in new[] { "secrets", "configs" })
@@ -207,6 +212,11 @@ public static class ProjectFile
                     Add(right, RiskTier.High, name);
                 }
             }
+            string?[] joined = [Text(service["network_mode"]), Text(service["pid"]), Text(service["ipc"]), .. Texts(service["volumes_from"])];
+            foreach (var mode in joined.OfType<string>().Where(mode => mode.StartsWith(ContainerModePrefix, StringComparison.Ordinal)))
+            {
+                Add(ContainerModePrefix + mode.Split(':')[1], RiskTier.High, name);
+            }
             foreach (var capability in Texts(service["cap_add"]).Select(CapabilityName))
             {
                 var powerful = ComposeValidator.Rules.BlockedCapabilities.Contains(capability);
@@ -232,6 +242,10 @@ public static class ProjectFile
                 {
                     Add(HostInterface, RiskTier.High, name);
                 }
+                if (Text(config["networks"]?[network]?["name"]) is { } existing && existing.StartsWith("pithyx-", StringComparison.Ordinal))
+                {
+                    Add(AppNetworkPrefix + existing, RiskTier.High, name);
+                }
             }
         }
         foreach (var bind in binds)
@@ -249,6 +263,14 @@ public static class ProjectFile
             .Select(entry => new ProjectRight(entry.Key, entry.Value.Tier, entry.Value.Services))
             .OrderByDescending(right => right.Tier)
             .ThenBy(right => right.Right, StringComparer.Ordinal)];
+    }
+
+    /// <summary>The rights of a file nobody granted yet, or only for less risk: a path is worth more once its service runs as the box's root.</summary>
+    public static IReadOnlyList<ProjectRight> Missing(IReadOnlyList<ProjectRight> asked, IReadOnlyList<GrantedRight> granted)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(granted);
+        return [.. asked.Where(right => !granted.Any(held => held.Right == right.Right && held.Tier >= right.Tier))];
     }
 
     /// <summary>The shared folders among the binds, for the administrator to read.</summary>
@@ -315,10 +337,11 @@ public static class ProjectFile
             .Where(entry => Text(entry.Mount?["type"]) == "bind" && Text(entry.Mount?["source"]) is not null)
             .Select(entry => (entry.Index, Text(entry.Mount!["source"])!, Text(entry.Mount["target"]) ?? "", Flag(entry.Mount["read_only"])));
 
-    private static IEnumerable<(string Volume, string Target, bool ReadOnly)> NamedVolumes(JsonObject service) =>
-        (service["volumes"] as JsonArray ?? []).OfType<JsonObject>()
-            .Where(mount => Text(mount["type"]) == "volume" && Text(mount["source"]) is not null)
-            .Select(mount => (Text(mount["source"])!, Text(mount["target"]) ?? "", Flag(mount["read_only"])));
+    private static IEnumerable<(int Index, string Volume, string Target, bool ReadOnly)> NamedVolumes(JsonObject service) =>
+        (service["volumes"] as JsonArray ?? [])
+            .Select((mount, index) => (Mount: mount as JsonObject, Index: index))
+            .Where(entry => Text(entry.Mount?["type"]) == "volume" && Text(entry.Mount?["source"]) is not null)
+            .Select(entry => (entry.Index, Text(entry.Mount!["source"])!, Text(entry.Mount["target"]) ?? "", Flag(entry.Mount["read_only"])));
 
     private static ProjectBind Classify(string service, int index, string source, string target, bool readOnly, string folder, IReadOnlyList<ProjectShare> shares)
     {

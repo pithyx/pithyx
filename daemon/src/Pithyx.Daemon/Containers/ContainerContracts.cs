@@ -29,6 +29,9 @@ public sealed record ProjectProblem(string Code, IReadOnlyDictionary<string, obj
 /// <param name="Services">The services of the file that ask for it.</param>
 public sealed record ProjectRight(string Right, RiskTier Tier, IReadOnlyList<string> Services);
 
+/// <summary>A right an administrator granted a project. One whose tier rose since, because the service now runs as the box's root, has to be granted again.</summary>
+public sealed record GrantedRight(string Right, RiskTier Tier);
+
 /// <summary>A folder of a shared folder that a project mounts.</summary>
 /// <param name="Service">The service.</param>
 /// <param name="ShareId">The shared folder.</param>
@@ -67,13 +70,13 @@ public sealed record ProjectCheckRequest(string Name, string Compose, string? En
 /// <param name="Name">The project's name; it stays.</param>
 /// <param name="Compose">The Compose file.</param>
 /// <param name="Environment">The <c>.env</c> file; empty or null for none.</param>
-/// <param name="Rights">The rights the administrator accepted; every one the file asks for must be among them.</param>
+/// <param name="Rights">The rights the administrator accepted; every one the file asks for and the project does not hold yet must be among them.</param>
 /// <param name="ConfirmCritical">The project's name, typed in by the administrator, for a critical right.</param>
 /// <param name="BoxAccess">Whether its containers may reach the box's own services.</param>
 /// <param name="Groups">The group a service runs with in its container, by service, where the box cannot tell it itself.</param>
 /// <param name="Start">Whether it starts right away.</param>
 /// <param name="Pool">The app pool, asked for only when the box has none yet.</param>
-/// <param name="Password">The administrator's password for the step-up of rights with a high or critical tier.</param>
+/// <param name="Password">The administrator's password for the step-up that rights with a high or critical tier need, unless the session holds one.</param>
 /// <param name="TotpCode">The code of the second factor, when it is on.</param>
 public sealed record CreateProjectRequest(
     string Name,
@@ -116,7 +119,7 @@ public sealed record ProjectSummary(
     bool Wanted,
     ProjectProblem? Problem,
     bool BoxAccess,
-    IReadOnlyList<string> Rights,
+    IReadOnlyList<GrantedRight> Rights,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 

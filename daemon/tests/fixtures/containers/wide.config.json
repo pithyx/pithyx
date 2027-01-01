@@ -1,0 +1,295 @@
+{
+  "configs": {
+    "conf": {
+      "name": "demo_conf",
+      "file": "/opt/conf"
+    }
+  },
+  "name": "demo",
+  "networks": {
+    "default": {
+      "name": "demo_default",
+      "ipam": {}
+    },
+    "inside": {
+      "name": "demo_inside",
+      "ipam": {},
+      "internal": true
+    }
+  },
+  "secrets": {
+    "token": {
+      "name": "demo_token",
+      "file": "/pool/.pithyx/projects/demo/files/token.txt"
+    }
+  },
+  "services": {
+    "agent": {
+      "cap_add": [
+        "SYS_PTRACE",
+        "CAP_NET_ADMIN"
+      ],
+      "command": null,
+      "configs": [
+        {
+          "source": "conf",
+          "target": "/conf"
+        }
+      ],
+      "device_cgroup_rules": [
+        "c 188:* rmw"
+      ],
+      "devices": [
+        {
+          "source": "/dev/kmsg",
+          "target": "/dev/kmsg",
+          "permissions": "rwm"
+        },
+        {
+          "source": "/dev/dri",
+          "target": "/dev/dri",
+          "permissions": "rwm"
+        },
+        {
+          "source": "/dev/sdb",
+          "target": "/dev/sdb",
+          "permissions": "r"
+        }
+      ],
+      "entrypoint": null,
+      "image": "ghcr.io/example/agent",
+      "logging": {
+        "driver": "local"
+      },
+      "network_mode": "host",
+      "pid": "host",
+      "privileged": true,
+      "secrets": [
+        {
+          "source": "token",
+          "target": "/run/secrets/token"
+        }
+      ],
+      "security_opt": [
+        "apparmor:unconfined",
+        "no-new-privileges:true"
+      ],
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/var/run/docker.sock",
+          "target": "/var/run/docker.sock",
+          "read_only": true,
+          "bind": {
+            "create_host_path": true
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/etc",
+          "target": "/host/etc",
+          "read_only": true,
+          "bind": {
+            "create_host_path": true
+          }
+        }
+      ]
+    },
+    "db": {
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "EMPTY": null,
+        "POSTGRES_PASSWORD": "pa$$word"
+      },
+      "image": "postgres:16",
+      "networks": {
+        "inside": null
+      },
+      "user": "999:999",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "db",
+          "target": "/var/lib/postgresql/data",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "linked",
+          "target": "/linked",
+          "volume": {}
+        }
+      ]
+    },
+    "probe": {
+      "command": null,
+      "entrypoint": null,
+      "image": "alpine",
+      "network_mode": "bridge"
+    },
+    "sidecar": {
+      "command": null,
+      "depends_on": {
+        "agent": {
+          "condition": "service_started",
+          "restart": true,
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "image": "alpine",
+      "network_mode": "service:agent",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/root",
+          "target": "/r",
+          "bind": {
+            "create_host_path": true
+          }
+        }
+      ]
+    },
+    "web": {
+      "command": null,
+      "container_name": "demo-web",
+      "depends_on": {
+        "db": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "PGID": "1000",
+        "TZ": "Europe/Vienna"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "curl",
+          "-f",
+          "http://localhost"
+        ]
+      },
+      "image": "nginx:",
+      "labels": {
+        "a": "b"
+      },
+      "networks": {
+        "default": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 80,
+          "published": "8080",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 443,
+          "published": "8443",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 53,
+          "published": "5353",
+          "protocol": "udp"
+        },
+        {
+          "mode": "ingress",
+          "target": 7000,
+          "published": "7000",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 7001,
+          "published": "7001",
+          "protocol": "tcp"
+        }
+      ],
+      "restart": "always",
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/pool/.pithyx/projects/demo/files/html",
+          "target": "/usr/share/nginx/html",
+          "read_only": true,
+          "bind": {
+            "create_host_path": true
+          }
+        },
+        {
+          "type": "volume",
+          "source": "data",
+          "target": "/data",
+          "volume": {}
+        },
+        {
+          "type": "bind",
+          "source": "/tank/media/films",
+          "target": "/films",
+          "read_only": true,
+          "bind": {
+            "create_host_path": true
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/tank/media",
+          "target": "/media",
+          "bind": {
+            "create_host_path": true
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/etc/localtime",
+          "target": "/etc/localtime",
+          "read_only": true,
+          "bind": {
+            "create_host_path": true
+          }
+        },
+        {
+          "type": "bind",
+          "source": "/srv/other",
+          "target": "/other"
+        },
+        {
+          "type": "volume",
+          "target": "/anonymous",
+          "volume": {}
+        }
+      ]
+    }
+  },
+  "volumes": {
+    "data": {
+      "name": "demo_data"
+    },
+    "db": {
+      "name": "demo_db"
+    },
+    "linked": {
+      "name": "demo_linked",
+      "driver_opts": {
+        "device": "/srv/linked",
+        "o": "bind",
+        "type": "none"
+      }
+    }
+  },
+  "x-common": {
+    "environment": {
+      "PGID": "1000",
+      "TZ": "Europe/Vienna"
+    },
+    "restart": "always"
+  }
+}

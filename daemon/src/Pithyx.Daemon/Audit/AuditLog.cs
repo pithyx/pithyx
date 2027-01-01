@@ -23,6 +23,16 @@ public sealed class AuditLog(SqliteConnectionFactory connections, LogStore logs,
     public const string ElevatedGranted = "app.elevated.granted";
     public const string ElevatedRevoked = "app.elevated.revoked";
     public const string SupportBundleCreated = "support.bundle.created";
+    public const string ProjectCreated = "containers.project.created";
+    public const string ProjectChanged = "containers.project.changed";
+    public const string ProjectStarted = "containers.project.started";
+    public const string ProjectStopped = "containers.project.stopped";
+    public const string ProjectRestarted = "containers.project.restarted";
+    public const string ProjectRemoved = "containers.project.removed";
+    public const string ProjectRightGranted = "containers.right.granted";
+
+    /// <summary>Followed by what an administrator did with a container: start, stop or restart.</summary>
+    public const string ContainerPrefix = "containers.container.";
 
     /// <summary>Records what <paramref name="actor"/> did; null for the box itself.</summary>
     public async Task RecordAsync(ClaimsPrincipal? actor, string action, string? target, IReadOnlyDictionary<string, string>? parameters, CancellationToken cancellationToken)
@@ -72,6 +82,7 @@ public sealed class AuditLog(SqliteConnectionFactory connections, LogStore logs,
             StepUpFailed => $"{who} failed a step-up",
             ElevatedGranted => $"{who} granted {right} to the app {target}",
             ElevatedRevoked => $"{who} revoked {right} from the app {target}",
+            ProjectRightGranted => $"{who} granted {right} to the project {target}",
             _ => $"{who}: {action} {target}",
         };
     }

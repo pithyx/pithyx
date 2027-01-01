@@ -10534,6 +10534,508 @@
         }
       }
     },
+    "/api/containers": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Every Compose project with its state and every container on the box, also those of store apps (appId). The topic containers carries the same and its changes.",
+        "operationId": "ListContainers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerOverview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/check": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Reads a Compose file with its .env without saving anything: its services, the rights it asks for beyond the isolation with their risk tier, the shared folders it mounts and the variables without a value.",
+        "operationId": "CheckContainerProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCheck"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Creates a project from a Compose file as a job, whose result names its id, and starts it unless start is false. The first app or project needs pool. Every right the file asks for must be in rights (containers.project.rights_required otherwise); high and critical ones need a step-up (password, or one of this session made in the last five minutes), a critical one also the project's name in confirmCritical.",
+        "operationId": "CreateContainerProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. A project with its Compose file, its .env and its folder on the box.",
+        "operationId": "GetContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Replaces a project's Compose file, .env and settings as a job; a project that should run applies them at once, and only containers that changed are made again. Rights the project does not hold yet ask for the same consent as at its creation.",
+        "operationId": "UpdateContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Removes a project with its containers and networks as a job: data=keep leaves its files and volumes on the app pool for a later project with the same name, data=delete destroys them with every snapshot. Shared folders are never touched.",
+        "operationId": "RemoveContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/start": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Starts a project as a job: downloads missing images, then makes and starts its containers. It starts again with the box from then on.",
+        "operationId": "StartContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/stop": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Stops a project's containers as a job; they stay with their output, and the project stays stopped when the box restarts.",
+        "operationId": "StopContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/restart": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Stops a project and starts it again as a job.",
+        "operationId": "RestartContainerProject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/{containerId}/start": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Starts a container as a job.",
+        "operationId": "StartContainer",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/{containerId}/stop": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Stops a container as a job; it gets 30 seconds to end by itself. Its project keeps whether it should run, so its next start brings the container back.",
+        "operationId": "StopContainer",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/{containerId}/restart": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Stops a container and starts it again as a job.",
+        "operationId": "RestartContainer",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/store": {
       "get": {
         "tags": [
@@ -16719,6 +17221,187 @@
           null
         ]
       },
+      "ContainerInfo": {
+        "required": [
+          "id",
+          "name",
+          "image",
+          "projectId",
+          "service",
+          "appId",
+          "state",
+          "health",
+          "exitCode",
+          "restartCount",
+          "startedAt",
+          "finishedAt",
+          "ports",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Engine's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "image": {
+            "type": "string",
+            "description": "The image as the container names it."
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The project it belongs to.",
+            "format": "int64"
+          },
+          "service": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service of the project, or of the app's backend."
+          },
+          "appId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The store app whose backend it is: a container of the system, which the box runs by itself."
+          },
+          "state": {
+            "type": "string",
+            "description": "`running`, `exited`, `created`, `restarting`, `paused`, `removing` or `dead`."
+          },
+          "health": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`healthy`, `unhealthy` or `starting`; null without a health check."
+          },
+          "exitCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The exit code of a container that ended.",
+            "format": "int32"
+          },
+          "restartCount": {
+            "type": "integer",
+            "description": "How often Docker started it again after it ended.",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it started last.",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended last.",
+            "format": "date-time"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerPort"
+            },
+            "description": "Its ports."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "A container on the box."
+      },
+      "ContainerOverview": {
+        "required": [
+          "engineRunning",
+          "pool",
+          "projects",
+          "containers"
+        ],
+        "type": "object",
+        "properties": {
+          "engineRunning": {
+            "type": "boolean",
+            "description": "Whether Docker runs; it does only while an app or a project needs it."
+          },
+          "pool": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The app pool; null before the first app or project."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            },
+            "description": "The projects by name."
+          },
+          "containers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerInfo"
+            },
+            "description": "Every container by name."
+          }
+        },
+        "description": "Everything the topic `containers` shows."
+      },
+      "ContainerPort": {
+        "required": [
+          "port",
+          "protocol",
+          "hostPort",
+          "hostIp"
+        ],
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "integer",
+            "description": "The port in the container.",
+            "format": "int32"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "tcp or udp."
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The port on the box; null when it is not published.",
+            "format": "int32"
+          },
+          "hostIp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The box's address it listens on; null for every address."
+          }
+        },
+        "description": "A published port of a container or service."
+      },
       "CopyLayoutRequest": {
         "required": [
           "deviceId"
@@ -16760,6 +17443,90 @@
           "password": {
             "type": "string",
             "description": "The backup password: needed to restore, never stored. The same rules as for an account password."
+          }
+        }
+      },
+      "CreateProjectRequest": {
+        "required": [
+          "name",
+          "compose",
+          "environment"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The project's name; it stays."
+          },
+          "compose": {
+            "type": "string",
+            "description": "The Compose file."
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `.env` file; empty or null for none."
+          },
+          "rights": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The rights the administrator accepted; every one the file asks for and the project does not hold yet must be among them."
+          },
+          "confirmCritical": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The project's name, typed in by the administrator, for a critical right."
+          },
+          "boxAccess": {
+            "type": "boolean",
+            "description": "Whether its containers may reach the box's own services.",
+            "default": false
+          },
+          "groups": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The group a service runs with in its container, by service, where the box cannot tell it itself."
+          },
+          "start": {
+            "type": "boolean",
+            "description": "Whether it starts right away.",
+            "default": true
+          },
+          "pool": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The app pool, asked for only when the box has none yet."
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The administrator's password for the step-up that rights with a high or critical tier need, unless the session holds one."
+          },
+          "totpCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code of the second factor, when it is on."
           }
         }
       },
@@ -17830,6 +18597,22 @@
           "backup.target.unreachable",
           "backup.test.failed",
           "backup.version.not_found",
+          "containers.compose.invalid",
+          "containers.container.command_failed",
+          "containers.container.not_found",
+          "containers.image.pull_failed",
+          "containers.project.build_unsupported",
+          "containers.project.busy",
+          "containers.project.command_failed",
+          "containers.project.confirmation_required",
+          "containers.project.files_missing",
+          "containers.project.folder_missing",
+          "containers.project.folder_outside",
+          "containers.project.name_invalid",
+          "containers.project.name_taken",
+          "containers.project.not_found",
+          "containers.project.rights_required",
+          "containers.project.share_unavailable",
           "desktop.device.not_found",
           "desktop.file_default.invalid",
           "desktop.file_default.limit_reached",
@@ -18820,6 +19603,22 @@
           "allow"
         ],
         "description": "How far a grant goes: `read` or `readWrite` for a shared folder, `allow` for everything else."
+      },
+      "GrantedRight": {
+        "required": [
+          "right",
+          "tier"
+        ],
+        "type": "object",
+        "properties": {
+          "right": {
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/RiskTier"
+          }
+        },
+        "description": "A right an administrator granted a project. One whose tier rose since, because the service now runs as the box's root, has to be granted again."
       },
       "GrantsRequest": {
         "required": [
@@ -22472,6 +23271,289 @@
           }
         },
         "description": "Snapshot and event of `system/processes`."
+      },
+      "ProjectCheck": {
+        "required": [
+          "services",
+          "rights",
+          "shares",
+          "missingVariables"
+        ],
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectServiceInfo"
+            },
+            "description": "Its services."
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectRight"
+            },
+            "description": "What it asks for beyond the isolation."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectShareMount"
+            },
+            "description": "The shared folders it mounts."
+          },
+          "missingVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Variables the file uses without a value or a default; Compose takes an empty text."
+          }
+        },
+        "description": "What the box read from a Compose file, before anything is saved."
+      },
+      "ProjectCheckRequest": {
+        "required": [
+          "name",
+          "compose",
+          "environment"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The project's name: small letters, digits, `-` and `_`, at most 50."
+          },
+          "compose": {
+            "type": "string",
+            "description": "The Compose file."
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `.env` file; empty or null for none."
+          }
+        }
+      },
+      "ProjectDetails": {
+        "required": [
+          "project",
+          "compose",
+          "environment",
+          "groups",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "description": "The project.",
+            "$ref": "#/components/schemas/ProjectSummary"
+          },
+          "compose": {
+            "type": "string",
+            "description": "Its Compose file."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Its `.env` file."
+          },
+          "groups": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The groups an administrator set for its services."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The project's folder on the box, which relative paths of the file start from."
+          }
+        },
+        "description": "A project with its files."
+      },
+      "ProjectProblem": {
+        "required": [
+          "code",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          }
+        },
+        "description": "Why a project does not run as wanted: an error code with its parameters."
+      },
+      "ProjectRight": {
+        "required": [
+          "right",
+          "tier",
+          "services"
+        ],
+        "type": "object",
+        "properties": {
+          "right": {
+            "type": "string",
+            "description": "`host.network`, `device:/dev/dri`, `path:/srv` and the like."
+          },
+          "tier": {
+            "description": "How much granting it asks for (D388).",
+            "$ref": "#/components/schemas/RiskTier"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The services of the file that ask for it."
+          }
+        },
+        "description": "A right a project's file asks for beyond the isolation."
+      },
+      "ProjectServiceInfo": {
+        "required": [
+          "name",
+          "image",
+          "ports"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerPort"
+            }
+          }
+        },
+        "description": "A service of a project's file."
+      },
+      "ProjectShareMount": {
+        "required": [
+          "service",
+          "shareId",
+          "share",
+          "path",
+          "target",
+          "readOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "The service."
+          },
+          "shareId": {
+            "type": "integer",
+            "description": "The shared folder.",
+            "format": "int64"
+          },
+          "share": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "path": {
+            "type": "string",
+            "description": "The folder in it, without a leading slash; empty for the whole shared folder."
+          },
+          "target": {
+            "type": "string",
+            "description": "Where the container sees it."
+          },
+          "readOnly": {
+            "type": "boolean",
+            "description": "The container only reads."
+          }
+        },
+        "description": "A folder of a shared folder that a project mounts."
+      },
+      "ProjectState": {
+        "enum": [
+          "running",
+          "partial",
+          "failed",
+          "stopped",
+          "working"
+        ],
+        "description": "How a project stands, from its containers and what the administrator wants."
+      },
+      "ProjectSummary": {
+        "required": [
+          "id",
+          "name",
+          "state",
+          "wanted",
+          "problem",
+          "boxAccess",
+          "rights",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Its number, never given out again.",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "state": {
+            "description": "How it stands.",
+            "$ref": "#/components/schemas/ProjectState"
+          },
+          "wanted": {
+            "type": "boolean",
+            "description": "Whether it should run."
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it does not run as wanted, when the box knows.",
+                "$ref": "#/components/schemas/ProjectProblem"
+              }
+            ],
+            "description": "Why a project does not run as wanted: an error code with its parameters."
+          },
+          "boxAccess": {
+            "type": "boolean",
+            "description": "Whether its containers may reach the box's own services."
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrantedRight"
+            },
+            "description": "The granted rights."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When its file or settings changed last.",
+            "format": "date-time"
+          }
+        },
+        "description": "A project in the list."
       },
       "ProxyBasicAuthUser": {
         "required": [
@@ -26935,6 +28017,7 @@
           "apps",
           "apps/+/context",
           "apps/admin",
+          "containers",
           "files/+/+",
           "files/recent",
           "jobs",
@@ -26967,6 +28050,9 @@
           },
           "apps/admin": {
             "$ref": "#/components/schemas/AdminAppList"
+          },
+          "containers": {
+            "$ref": "#/components/schemas/ContainerOverview"
           },
           "files/+/+": {
             "$ref": "#/components/schemas/FolderChanges"
@@ -27038,6 +28124,7 @@
           "apps",
           "apps/+/context",
           "apps/admin",
+          "containers",
           "files/+/+",
           "files/recent",
           "jobs",
@@ -27070,6 +28157,9 @@
           },
           "apps/admin": {
             "$ref": "#/components/schemas/AdminAppList"
+          },
+          "containers": {
+            "$ref": "#/components/schemas/ContainerOverview"
           },
           "files/+/+": {
             "$ref": "#/components/schemas/FolderWatchState"
@@ -27478,6 +28568,66 @@
           }
         },
         "description": "Why the last check could not read the channel, as an error code with its params."
+      },
+      "UpdateProjectRequest": {
+        "required": [
+          "compose",
+          "environment"
+        ],
+        "type": "object",
+        "properties": {
+          "compose": {
+            "type": "string"
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rights": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmCritical": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "boxAccess": {
+            "type": "boolean",
+            "default": false
+          },
+          "groups": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totpCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The same as CreateProjectRequest for an existing project; a running one starts again with the change."
       },
       "UpdateSettingsRequest": {
         "required": [
@@ -28514,6 +29664,9 @@
     },
     {
       "name": "Backups"
+    },
+    {
+      "name": "Containers"
     },
     {
       "name": "Store"

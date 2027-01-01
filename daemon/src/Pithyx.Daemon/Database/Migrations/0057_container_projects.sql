@@ -11,7 +11,8 @@ CREATE TABLE container_projects (
     wanted INTEGER NOT NULL DEFAULT 0 CHECK (wanted IN (0, 1)),
     -- Whether its networks may open connections to the box's own services (desktop, SSH, SMB).
     box_access INTEGER NOT NULL DEFAULT 0 CHECK (box_access IN (0, 1)),
-    -- The rights beyond the isolation an administrator granted, a JSON array of strings; a file that asks for others does not start.
+    -- The rights beyond the isolation an administrator granted, a JSON array of objects
+    -- with right and tier; a file that asks for others, or for one with a higher tier, does not start.
     rights TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(rights)),
     -- The group a service runs with in its container, by service, where the box cannot tell it itself: a JSON object of numbers.
     groups TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(groups)),

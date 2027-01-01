@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Pithyx.Daemon.Containers;
 
 namespace Pithyx.Daemon.Apps.Docker;
 
@@ -77,7 +78,7 @@ public static class DockerResponses
     }
 
     /// <summary>One line of <c>GET /events</c> about any container, or null for anything else.</summary>
-    public static Containers.ContainerEvent? ContainerEvent(string line)
+    public static ContainerEvent? ContainerEvent(string line)
     {
         if (string.IsNullOrWhiteSpace(line))
         {
@@ -92,11 +93,11 @@ public static class DockerResponses
                 return null;
             }
             var attributes = Labels(actor, "Attributes");
-            return new Containers.ContainerEvent(
+            return new ContainerEvent(
                 action.Split(':')[0],
                 id,
                 attributes.GetValueOrDefault("name") ?? "",
-                long.TryParse(attributes.GetValueOrDefault(Containers.ProjectRewriter.ProjectLabel), NumberStyles.None, CultureInfo.InvariantCulture, out var project) ? project : null,
+                long.TryParse(attributes.GetValueOrDefault(ProjectRewriter.ProjectLabel), NumberStyles.None, CultureInfo.InvariantCulture, out var project) ? project : null,
                 int.TryParse(attributes.GetValueOrDefault("exitCode"), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exit) ? exit : null);
         }
         catch (JsonException)

@@ -221,6 +221,32 @@
       "partial": "Eine einzelne Datei der App {id} kann nicht in die App zurück, weil ihre Dateien zusammengehören. Stell die ganze App wieder her, oder leg die Datei in einen anderen Ordner."
     }
   },
+  "containers": {
+    "compose": {
+      "invalid": "Die Compose-Datei ist nicht verwendbar: {reason}"
+    },
+    "container": {
+      "command_failed": "Docker hat das für den Container {name} abgelehnt: {reason}",
+      "not_found": "Diesen Container gibt es nicht mehr. Ein Projekt, das neu startet, kann neue haben."
+    },
+    "image": {
+      "pull_failed": "Das Image {image} ließ sich nicht herunterladen: {reason}"
+    },
+    "project": {
+      "build_unsupported": "Der Dienst {service} baut sein Image selbst (build), was die Box noch nicht kann. Nenne stattdessen ein fertiges Image.",
+      "busy": "Das Projekt {name} wird gerade gestartet, gestoppt, geändert oder entfernt. Warte, bis das fertig ist.",
+      "command_failed": "Docker Compose endete mit einem Fehler (Exit-Code {exitCode}): {reason}",
+      "confirmation_required": "Das Recht {right} gibt dem Projekt die volle Kontrolle über die Box. Gib den Namen des Projekts ein, um es zu erteilen.",
+      "files_missing": "Die Compose-Datei des Projekts liegt nicht mehr auf dem App-Pool.",
+      "folder_missing": "Den Ordner {path} gibt es nicht. Lege ihn an oder ändere das Projekt.",
+      "folder_outside": "Ein Link führt {path} aus seinem Ordner heraus, deshalb bindet die Box ihn nicht ein.",
+      "name_invalid": "Der Name eines Projekts hat Kleinbuchstaben, Ziffern, - und _, beginnt mit einem Buchstaben oder einer Ziffer und hat höchstens 50 Zeichen. Er darf nicht mit pithyx- beginnen.",
+      "name_taken": "Ein Projekt mit dem Namen {name} gibt es schon.",
+      "not_found": "Dieses Projekt gibt es nicht mehr.",
+      "rights_required": "Das Projekt verlangt Rechte, die noch niemand erteilt hat: {rights}",
+      "share_unavailable": "Das Projekt braucht den freigegebenen Ordner {share}, der nicht erreichbar ist ({reason, select, locked {sein Pool ist gesperrt} not_mounted {er ist nicht eingehängt} other {sein Pool fehlt}})."
+    }
+  },
   "desktop": {
     "device": {
       "not_found": "Für dieses Gerät wurde kein gespeicherter Desktop gefunden. Er ist vielleicht abgelaufen."

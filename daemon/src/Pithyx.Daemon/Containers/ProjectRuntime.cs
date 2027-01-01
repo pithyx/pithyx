@@ -3,7 +3,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
-using Pithyx.Daemon.Apps;
 using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Database;
@@ -114,7 +113,7 @@ public sealed partial class ProjectRuntime(
         var folder = FilesOf(root);
         var (text, environment) = await ReadFilesAsync(root, cancellationToken);
         var reading = await ReadAsync(project.Name, text, environment, folder, cancellationToken);
-        if (reading.Rights.Where(right => !project.Rights.Contains(right.Right, StringComparer.Ordinal)).ToList() is { Count: > 0 } missing)
+        if (ProjectFile.Missing(reading.Rights, project.Rights) is { Count: > 0 } missing)
         {
             throw RightsRequired(missing);
         }
@@ -136,6 +135,11 @@ public sealed partial class ProjectRuntime(
         var groups = await GroupsAsync(project, config, reading.Binds, cancellationToken);
         var run = ProjectRewriter.Rewrite(config, reading.Binds, new ProjectHost(project.Id, project.Name, root, MountRootOf(project.Id), groups));
         await FoldersAsync(root, run, cancellationToken);
+        // Secrets and configs are mounted as they are, so a link in them must not lead anywhere else either.
+        foreach (var file in reading.Binds.Where(bind => bind is { Index: < 0, Place: MountPlace.Project or MountPlace.Share } && Path.Exists(bind.Source)))
+        {
+            RequireInside(file.Source, file.Share?.Path ?? folder);
+        }
         var folderOfRun = Path.Combine(root, ProjectRewriter.RunFolder);
         await WriteAsync(Path.Combine(folderOfRun, MountsFile), JsonSerializer.Serialize(run.Shares, _json), cancellationToken);
         await WriteAsync(Path.Combine(folderOfRun, RunFile), run.Config.ToJsonString(_json), cancellationToken);
@@ -172,6 +176,38 @@ public sealed partial class ProjectRuntime(
         }
         File.Delete(StartedMark(project.Id));
         await UnmountAsync(project.Id, null, cancellationToken);
+    }
+
+    /// <summary>Starts, stops or restarts one container; what one of a stopped project mounts is there first.</summary>
+    /// <param name="pool">The app pool.</param>
+    /// <param name="project">The project the container belongs to, or null.</param>
+    /// <param name="container">The container.</param>
+    /// <param name="action"><c>start</c>, <c>stop</c> or <c>restart</c>.</param>
+    /// <param name="cancellationToken">Ends the wait for Docker.</param>
+    public async Task ControlAsync(string? pool, ContainerProject? project, ContainerInfo container, string action, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        if (!options.Apply)
+        {
+            var now = time.GetUtcNow();
+            var next = action == "stop"
+                ? container with { State = "exited", ExitCode = 0, Health = null, FinishedAt = now }
+                : container with { State = "running", ExitCode = null, StartedAt = now, FinishedAt = null };
+            states.Set(true, [.. states.All.Select(known => known.Id == container.Id ? next : known)]);
+            return;
+        }
+        if (action != "stop" && project is not null && pool is not null)
+        {
+            await PrepareAsync(pool, project, cancellationToken);
+        }
+        try
+        {
+            await engine.ControlAsync(container.Id, action == "start" ? action : $"{action}?t={StopSeconds.ToString(CultureInfo.InvariantCulture)}", cancellationToken);
+        }
+        catch (DockerEngineException exception)
+        {
+            throw new PithyxException(ErrorCodes.ContainersContainerCommandFailed, new Dictionary<string, object?> { ["name"] = container.Name, ["reason"] = Shorten(exception.Message) });
+        }
     }
 
     /// <summary>Removes a project's containers and networks; its volumes are folders of its dataset, so only their names go.</summary>
@@ -382,7 +418,7 @@ public sealed partial class ProjectRuntime(
     }
 
     /// <summary>Unmounts a project's shared folders except <paramref name="keep"/>, and removes the empty folders.</summary>
-    private async Task UnmountAsync(long id, IReadOnlySet<string>? keep, CancellationToken cancellationToken)
+    private async Task UnmountAsync(long id, HashSet<string>? keep, CancellationToken cancellationToken)
     {
         var root = MountRootOf(id);
         if (!Directory.Exists(root))
@@ -420,7 +456,7 @@ public sealed partial class ProjectRuntime(
 
     private async Task ComposeAsync(string name, string? run, TimeSpan timeout, IReadOnlyList<string> command, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> arguments = run is not null && File.Exists(Path.Combine(run, RunFile))
+        var arguments = run is not null && File.Exists(Path.Combine(run, RunFile))
             ? AppBackendRuntime.Compose(name, run, [.. command])
             : ["compose", "--project-name", name, "--env-file", "/dev/null", "--progress", "plain", .. command];
         var result = await commands.RunAsync(new CommandRequest("docker", arguments, timeout), cancellationToken);

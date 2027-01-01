@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dapper;
 using Pithyx.Daemon.Database;
 
@@ -21,7 +22,7 @@ public sealed record ContainerProject(
     string Name,
     bool Wanted,
     bool BoxAccess,
-    IReadOnlyList<string> Rights,
+    IReadOnlyList<GrantedRight> Rights,
     IReadOnlyDictionary<string, int> Groups,
     IReadOnlyList<long> Shares,
     DateTimeOffset CreatedAt,
@@ -33,6 +34,9 @@ public sealed record ContainerProject(
 /// </summary>
 public sealed class ProjectRegistry(SqliteConnectionFactory connections)
 {
+    /// <summary>How rights are written into <c>container_projects.rights</c>.</summary>
+    public static JsonSerializerOptions StoredJson { get; } = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
+
     private readonly Lock _lock = new();
     private readonly ConcurrentDictionary<long, bool> _busy = new();
     private readonly ConcurrentDictionary<long, ProjectProblem> _failures = new();
@@ -132,7 +136,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
             row.Name,
             row.Wanted == 1,
             row.BoxAccess == 1,
-            JsonSerializer.Deserialize<List<string>>(row.Rights)!,
+            JsonSerializer.Deserialize<List<GrantedRight>>(row.Rights, StoredJson)!,
             JsonSerializer.Deserialize<Dictionary<string, int>>(row.Groups)!,
             JsonSerializer.Deserialize<List<long>>(row.Shares)!,
             DateTimeOffset.Parse(row.CreatedAt, CultureInfo.InvariantCulture),

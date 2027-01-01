@@ -1,12 +1,11 @@
+using System.Text.Json;
+using Dapper;
 using Pithyx.Daemon.Apps;
 using Pithyx.Daemon.Apps.Docker;
-using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Files;
 using Pithyx.Daemon.Storage;
-using Dapper;
-using System.Text.Json;
 
 namespace Pithyx.Daemon.Containers;
 
@@ -290,7 +289,7 @@ public sealed partial class ProjectSupervisor(
                 if (standing.Up && projects.TryBegin(project.Id))
                 {
                     LogShareGone(project.Name);
-                    _ = InBackgroundAsync(project, () => HaltAsync(project.Id, problem, stoppingToken));
+                    _ = InBackgroundAsync(project, () => HaltAsync(project.Id, problem, stoppingToken), cancellationToken: stoppingToken);
                     continue;
                 }
                 Remember(project.Id, Standing.Fresh);
@@ -401,7 +400,7 @@ public sealed partial class ProjectSupervisor(
     }
 
     private static ProjectProblem ProblemOf(Exception exception) => exception is PithyxException known
-        ? new ProjectProblem(known.Code, known.Params)
+        ? new ProjectProblem(known.Code, known.Parameters)
         : new ProjectProblem(ErrorCodes.SystemInternalUnexpected, new Dictionary<string, object?>());
 
     private async Task RefreshQuietlyAsync()

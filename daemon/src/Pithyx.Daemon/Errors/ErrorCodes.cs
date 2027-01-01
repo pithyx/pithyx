@@ -698,6 +698,88 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string BackupVersionNotFound = "backup.version.not_found";
 
+    /// <summary>The Compose file cannot be used; <c>params.reason</c> is what Compose said about it.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersComposeInvalid = "containers.compose.invalid";
+
+    /// <summary>Docker refused to start, stop or restart the container <c>params.name</c>; <c>params.reason</c> is its message.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string ContainersContainerCommandFailed = "containers.container.command_failed";
+
+    /// <summary>No container with this id is on the box any more; <c>params.id</c>. A project that starts again may get new ones.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string ContainersContainerNotFound = "containers.container.not_found";
+
+    /// <summary>The image <c>params.image</c> could not be downloaded; <c>params.reason</c> is what Docker said.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string ContainersImagePullFailed = "containers.image.pull_failed";
+
+    /// <summary>
+    /// The service <c>params.service</c> builds its image itself (<c>build</c>), which the box does not do yet. Name a finished
+    /// image.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersProjectBuildUnsupported = "containers.project.build_unsupported";
+
+    /// <summary>Something else starts, stops, changes or removes the project <c>params.name</c> right now.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectBusy = "containers.project.busy";
+
+    /// <summary>
+    /// Compose ended with <c>params.exitCode</c> when it started or stopped the project; <c>params.reason</c> has its last lines,
+    /// for example that a port is in use.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string ContainersProjectCommandFailed = "containers.project.command_failed";
+
+    /// <summary>
+    /// Granting the critical right <c>params.right</c> (root on the box) needs the administrator to type the project's name; the
+    /// request carries it in <c>confirmCritical</c> (D388, D447).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersProjectConfirmationRequired = "containers.project.confirmation_required";
+
+    /// <summary>The project's Compose file is not in its folder on the app pool any more.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectFilesMissing = "containers.project.files_missing";
+
+    /// <summary>The folder <c>params.path</c> of a shared folder, which the project mounts, does not exist.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectFolderMissing = "containers.project.folder_missing";
+
+    /// <summary>A link leads the mounted path <c>params.path</c> out of its shared folder or the project's folder.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectFolderOutside = "containers.project.folder_outside";
+
+    /// <summary>
+    /// A project's name has small letters, digits, <c>-</c> and <c>_</c>, starts with a letter or digit, is at most 50 characters
+    /// long and does not start with <c>pithyx-</c>; <c>params.name</c>.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersProjectNameInvalid = "containers.project.name_invalid";
+
+    /// <summary>Another project has this name already; <c>params.name</c>.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectNameTaken = "containers.project.name_taken";
+
+    /// <summary>No project with this id; <c>params.id</c>.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string ContainersProjectNotFound = "containers.project.not_found";
+
+    /// <summary>
+    /// The project's file asks for rights beyond the isolation that nobody granted yet: <c>params.rights</c>, separated by commas.
+    /// Granting them is up to an administrator (D388).
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectRightsRequired = "containers.project.rights_required";
+
+    /// <summary>
+    /// The shared folder <c>params.share</c>, which the project mounts, cannot be reached; <c>params.reason</c> is
+    /// <c>pool_missing</c>, <c>pool_unavailable</c>, <c>not_mounted</c> or <c>locked</c>.
+    /// </summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersProjectShareUnavailable = "containers.project.share_unavailable";
+
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string DesktopDeviceNotFound = "desktop.device.not_found";
 

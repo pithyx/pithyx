@@ -221,6 +221,32 @@
       "partial": "A single file of the app {id} cannot go back into it, because its files belong together. Restore the whole app, or restore the file into another folder."
     }
   },
+  "containers": {
+    "compose": {
+      "invalid": "The Compose file cannot be used: {reason}"
+    },
+    "container": {
+      "command_failed": "Docker refused this for the container {name}: {reason}",
+      "not_found": "This container is gone. A project that starts again may have new ones."
+    },
+    "image": {
+      "pull_failed": "The image {image} could not be downloaded: {reason}"
+    },
+    "project": {
+      "build_unsupported": "The service {service} builds its image itself (build), which the box cannot do yet. Name a finished image instead.",
+      "busy": "The project {name} is being started, stopped, changed or removed right now. Wait until that is done.",
+      "command_failed": "Docker Compose ended with an error (exit code {exitCode}): {reason}",
+      "confirmation_required": "The right {right} gives the project full control of the box. Type the project's name to grant it.",
+      "files_missing": "The project's Compose file is not on the app pool any more.",
+      "folder_missing": "The folder {path} does not exist. Create it or change the project.",
+      "folder_outside": "A link leads {path} out of its folder, so the box does not mount it.",
+      "name_invalid": "A project's name has small letters, digits, - and _, starts with a letter or digit and has at most 50 characters. It cannot start with pithyx-.",
+      "name_taken": "There is a project named {name} already.",
+      "not_found": "This project does not exist any more.",
+      "rights_required": "The project asks for rights nobody granted yet: {rights}",
+      "share_unavailable": "The project needs the shared folder {share}, which cannot be reached ({reason, select, locked {its pool is locked} not_mounted {it is not mounted} other {its pool is missing}})."
+    }
+  },
   "desktop": {
     "device": {
       "not_found": "No saved desktop was found for that device. It may have expired."
