@@ -22,5 +22,5 @@ internal static class ProjectSamples
     public static JsonObject One(string service, string rest = "") =>
         (JsonObject)JsonNode.Parse($$"""{ "name": "demo", "services": { "app": { "image": "alpine", {{service}} } } {{rest}} }""")!;
 
-    public static IReadOnlyList<ProjectRight> Rights(JsonObject config) => ProjectFile.Rights(config, ProjectFile.Binds(config, Folder, AllShares));
+    public static IReadOnlyList<ProjectRight> Rights(JsonObject config) => ProjectFile.Rights(config, ProjectFile.Binds(config, Folder, AllShares), Folder);
 }

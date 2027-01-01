@@ -69,11 +69,23 @@ public static class ProjectFile
     /// <summary>A network of a store app's backend, which trusts who reaches it there (D323).</summary>
     public const string AppNetworkPrefix = "app.network:";
 
+    /// <summary>A volume for which Docker itself mounts a file system of the box, such as a disk: its type, device and options.</summary>
+    public const string MountPrefix = "mount:";
+
+    /// <summary>
+    /// The project's own Compose file or <c>.env</c>, writable for a container: it can then change what the project runs and
+    /// mounts at its next start, shared folders included.
+    /// </summary>
+    public const string OwnFiles = "project.files";
+
     public const string PathPrefix = "path:";
     public const string SecurityPrefix = "security:";
 
     private static readonly FrozenSet<string> _sockets = FrozenSet.ToFrozenSet(["/run/docker.sock", "/var/run/docker.sock"], StringComparer.Ordinal);
     private static readonly FrozenSet<string> _harmless = FrozenSet.ToFrozenSet(["/etc/localtime", "/etc/timezone", "/usr/share/zoneinfo"], StringComparer.Ordinal);
+
+    // Volumes of these types hold nothing of the box: memory, or a folder of another machine.
+    private static readonly FrozenSet<string> _foreignTypes = FrozenSet.ToFrozenSet(["tmpfs", "nfs", "nfs4", "cifs", "smb3"], StringComparer.Ordinal);
 
     // Whole disks, memory and everything at once: with one of them a container reads and writes past every file system.
     private static readonly string[] _rawDevices = ["/dev/sd", "/dev/nvme", "/dev/hd", "/dev/vd", "/dev/md", "/dev/dm-", "/dev/mapper", "/dev/zd", "/dev/zvol", "/dev/zfs", "/dev/disk", "/dev/loop", "/dev/mmcblk", "/dev/mem", "/dev/kmem", "/dev/port", "/dev/sg"];
@@ -103,6 +115,11 @@ public static class ProjectFile
                 throw ComposeConfig.Invalid($"The service {name} has no image.");
             }
         }
+        // A volume becomes a folder of its name; Compose takes these two, which would lead out of it.
+        if ((config["volumes"] as JsonObject ?? []).Select(entry => entry.Key).FirstOrDefault(key => key is "." or "..") is { } volume)
+        {
+            throw ComposeConfig.Invalid($"A volume cannot be named {volume}");
+        }
     }
 
     public static IReadOnlyList<ProjectServiceInfo> Summaries(JsonObject config) =>
@@ -118,7 +135,7 @@ public static class ProjectFile
         var services = Services(config).ToList();
         var host = services
             .Where(entry => Flag(entry.Service["privileged"])
-                || Text(entry.Service["network_mode"]) == "host"
+                || UsesHostNetwork(config, entry.Service)
                 || Text(entry.Service["pid"]) == "host"
                 || Text(entry.Service["userns_mode"]) == "host"
                 || Mounts(entry.Service).Any(mount => _sockets.Contains(Normalize(mount.Source))))
@@ -177,7 +194,10 @@ public static class ProjectFile
     }
 
     /// <summary>Everything the file asks for beyond the isolation, the riskiest first.</summary>
-    public static IReadOnlyList<ProjectRight> Rights(JsonObject config, IReadOnlyList<ProjectBind> binds)
+    /// <param name="config">The normalized file.</param>
+    /// <param name="binds">Its mounts, from <see cref="Binds"/>.</param>
+    /// <param name="folder">The project's folder.</param>
+    public static IReadOnlyList<ProjectRight> Rights(JsonObject config, IReadOnlyList<ProjectBind> binds, string folder)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(binds);
@@ -205,7 +225,15 @@ public static class ProjectFile
             {
                 Add(HostFull, RiskTier.Critical, name);
             }
-            foreach (var (key, right) in new[] { ("network_mode", HostNetwork), ("pid", HostPid), ("ipc", HostIpc), ("uts", HostUts), ("cgroup", HostCgroup), ("userns_mode", HostUsers) })
+            if (UsesHostNetwork(config, service))
+            {
+                Add(HostNetwork, RiskTier.High, name);
+            }
+            if (Text(service["network_mode"]) is { } joinedNetwork && IsAppNetwork(joinedNetwork))
+            {
+                Add(AppNetworkPrefix + joinedNetwork, RiskTier.High, name);
+            }
+            foreach (var (key, right) in new[] { ("pid", HostPid), ("ipc", HostIpc), ("uts", HostUts), ("cgroup", HostCgroup), ("userns_mode", HostUsers) })
             {
                 if (Text(service[key]) == "host")
                 {
@@ -242,9 +270,16 @@ public static class ProjectFile
                 {
                     Add(HostInterface, RiskTier.High, name);
                 }
-                if (Text(config["networks"]?[network]?["name"]) is { } existing && existing.StartsWith("pithyx-", StringComparison.Ordinal))
+                if (Text(config["networks"]?[network]?["name"]) is { } existing && IsAppNetwork(existing))
                 {
                     Add(AppNetworkPrefix + existing, RiskTier.High, name);
+                }
+            }
+            foreach (var volume in NamedVolumes(service).Select(mount => config["volumes"]?[mount.Volume]).OfType<JsonObject>())
+            {
+                if (BoxMount(volume) is { } mount)
+                {
+                    Add(MountPrefix + mount, RiskTier.Critical, name);
                 }
             }
         }
@@ -257,6 +292,10 @@ public static class ProjectFile
             else if (bind.Place == MountPlace.Box)
             {
                 Add(PathPrefix + bind.Source, hostUsers.Contains(bind.Service) ? RiskTier.Critical : RiskTier.High, bind.Service);
+            }
+            else if (bind is { Place: MountPlace.Project, ReadOnly: false } && IsOwnFile(bind.Source, folder))
+            {
+                Add(OwnFiles, RiskTier.High, bind.Service);
             }
         }
         return [.. found
@@ -326,10 +365,35 @@ public static class ProjectFile
     internal static string? BindDevice(JsonObject volume) =>
         Text(volume["driver"]) is null or "local"
         && volume["driver_opts"] is JsonObject options
-        && Text(options["device"]) is { } device && device.StartsWith('/')
+        && Text(options["device"]) is { Length: > 0 } device
         && (Text(options["o"]) ?? "").Split(',').Any(option => option is "bind" or "rbind")
-            ? device
+            // Docker runs in the root folder, so that is where a relative path starts.
+            ? device.StartsWith('/') ? device : "/" + device
             : null;
+
+    /// <summary>What Docker mounts for a local volume with a file system of the box (a disk, an overlay), or null.</summary>
+    private static string? BoxMount(JsonObject volume)
+    {
+        if (Text(volume["driver"]) is not (null or "local") || volume["driver_opts"] is not JsonObject options || BindDevice(volume) is not null)
+        {
+            return null;
+        }
+        var type = Text(options["type"]);
+        string?[] parts = [type, Text(options["device"]), Text(options["o"])];
+        return type is not null && _foreignTypes.Contains(type) || parts[..2].All(string.IsNullOrEmpty)
+            ? null
+            : string.Join(' ', parts.Where(part => !string.IsNullOrEmpty(part)));
+    }
+
+    /// <summary>The box's network by its mode, or as a network of the file that is Docker's network <c>host</c>.</summary>
+    private static bool UsesHostNetwork(JsonObject config, JsonObject service) =>
+        Text(service["network_mode"]) == "host"
+        || (service["networks"] as JsonObject ?? []).Any(entry => Text(config["networks"]?[entry.Key]?["name"]) == "host" || Text(config["networks"]?[entry.Key]?["driver"]) == "host");
+
+    private static bool IsAppNetwork(string name) => name.StartsWith("pithyx-", StringComparison.Ordinal);
+
+    private static bool IsOwnFile(string path, string folder) =>
+        path == TrimEnd(folder) || path == Path.Combine(folder, ProjectRuntime.ComposeFile) || path == Path.Combine(folder, ProjectRuntime.EnvironmentFile);
 
     private static IEnumerable<(int Index, string Source, string Target, bool ReadOnly)> Mounts(JsonObject service) =>
         (service["volumes"] as JsonArray ?? [])

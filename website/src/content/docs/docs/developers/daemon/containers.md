@@ -40,22 +40,26 @@ What reaches beyond the isolation is a right with one of the [risk tiers](/docs/
 | `host.devices`                                                                                             | `device_cgroup_rules`                                         | critical                                                  |
 | `device:<path>`                                                                                            | `devices`                                                     | critical for disks and memory, otherwise as for apps      |
 | `path:<path>`                                                                                              | a mount outside the project's folder and the shared folders   | high, critical when the service runs as the box's users   |
+| `mount:<type> <device> <options>` | a volume whose `driver_opts` mount a disk or another file system of the box; `tmpfs`, `nfs` and `cifs` need no right | critical |
 | `capability:<NAME>`                                                                                        | `cap_add`                                                     | elevated to critical                                      |
-| `host.network`, `host.pid`, `host.ipc`, `host.uts`, `host.cgroup`, `host.users`                            | the mode `host`                                               | high                                                      |
+| `host.network`, `host.pid`, `host.ipc`, `host.uts`, `host.cgroup`, `host.users`                            | the mode `host`, for the network also Docker's network `host`                                               | high                                                      |
 | `host.interface`                                                                                           | a `macvlan` or `ipvlan` network                               | high                                                      |
 | `container:<name>`                                                                                         | joining a container outside the project                       | high                                                      |
 | `app.network:<name>`                                                                                       | joining the network of a store app                            | high                                                      |
+| `project.files` | a writable mount of the project's folder itself, its `compose.yaml` or its `.env` | high |
 | `security:<option>`                                                                                        | `security_opt`                                                | high                                                      |
 
 A service with `privileged`, the box's network or processes, or the Docker socket runs as the box's users, because Docker refuses these inside a user namespace. So does a service that joins its network or processes.
 
 Every right has to be named in the request. High and critical ones need a step-up, critical ones also the project's name typed in. Rights are stored with their tier: when a later version of the file raises the tier, for example because the service with a mounted path becomes privileged, the box asks again. A file that was changed in its folder starts only with the rights the project holds ([`containers.project.rights_required`](/docs/reference/errors/#containers.project.rights_required)). Each grant is in the audit log.
 
+Shared folders are not rights, so a container that can write the project's own files could give itself every shared folder at the next start. That is what `project.files` asks about; a folder next to them, such as `./data`, needs nothing.
+
 ## Shared folders
 
 A mount inside a shared folder needs no right. Each service sees the shared folder's group as the group of its own process: the box makes a bind mount with mapped ids (`X-mount.idmap`) below `/run/pithyx/projects/<id>/`, and files the container writes keep the shared folder's group on the disk. The container's group is, in this order: the one set for the service in `groups`, the group in `user`, the variable `PGID` (or `GROUP_ID`, `GID`, `USERMAP_GID`, `USER_GID`, `APP_GID`), the group of the image's `USER`, or 0.
 
-Home folders are not shared folders here; mounting one is a `path:` right. Links that lead a mount out of its folder are refused with [`containers.project.folder_outside`](/docs/reference/errors/#containers.project.folder_outside).
+Home folders are not shared folders here; mounting one is a `path:` right. Links that lead a mount, the `compose.yaml` or the `.env` out of their folder are refused with [`containers.project.folder_outside`](/docs/reference/errors/#containers.project.folder_outside).
 
 ## Storage
 

@@ -91,6 +91,7 @@ public sealed class ProjectFileTests
     [InlineData(""" "network_mode": "container:pithyx-com_example_chat-server-1" """, "container:pithyx-com_example_chat-server-1")]
     [InlineData(""" "pid": "container:other" """, "container:other")]
     [InlineData(""" "volumes_from": ["container:other:ro"] """, "container:other")]
+    [InlineData(""" "network_mode": "pithyx-com_example_chat_default" """, "app.network:pithyx-com_example_chat_default")]
     [InlineData(""" "userns_mode": "host" """, "host.users")]
     [InlineData(""" "ipc": "host" """, "host.ipc")]
     [InlineData(""" "uts": "host" """, "host.uts")]
@@ -110,6 +111,44 @@ public sealed class ProjectFileTests
         Assert.Equal(
             [("app.network:pithyx-com_example_chat_default", RiskTier.High), ("host.interface", RiskTier.High)],
             Rights(config).Select(right => (right.Right, right.Tier)));
+    }
+
+    [Theory]
+    [InlineData(""" "name": "host", "external": true """)]
+    [InlineData(""" "name": "demo_box", "driver": "host" """)]
+    public void DockersHostNetworkIsTheBoxsNetworkUnderAnyName(string network)
+    {
+        var config = One(""" "networks": { "box": null } """, $$""", "networks": { "box": { {{network}} } } """);
+        Assert.Equal(("host.network", RiskTier.High), Assert.Single(Rights(config).Select(right => (right.Right, right.Tier))));
+        Assert.Equal(["app"], ProjectFile.HostUserServices(config));
+    }
+
+    [Theory]
+    [InlineData(""" "type": "ext4", "device": "/dev/sda2" """, "mount:ext4 /dev/sda2", RiskTier.Critical)]
+    [InlineData(""" "type": "overlay", "device": "overlay", "o": "lowerdir=/etc,upperdir=/a,workdir=/b" """, "mount:overlay overlay lowerdir=/etc,upperdir=/a,workdir=/b", RiskTier.Critical)]
+    [InlineData(""" "type": "none", "o": "rw,bind", "device": "etc" """, "path:/etc", RiskTier.High)]
+    [InlineData(""" "type": "nfs", "o": "bind", "device": "/etc" """, "path:/etc", RiskTier.High)]
+    [InlineData(""" "type": "nfs", "o": "addr=192.168.1.5,rw", "device": ":/films" """, null, null)]
+    [InlineData(""" "type": "tmpfs", "device": "tmpfs", "o": "size=100m" """, null, null)]
+    public void AVolumeThatMountsSomethingOfTheBoxIsARight(string options, string? right, RiskTier? tier)
+    {
+        var config = One(
+            """ "volumes": [{ "type": "volume", "source": "data", "target": "/d" }] """,
+            $$""", "volumes": { "data": { "name": "demo_data", "driver_opts": { {{options}} } } } """);
+        var asked = Rights(config).SingleOrDefault();
+        Assert.Equal((right, tier), (asked?.Right, asked?.Tier));
+    }
+
+    [Theory]
+    [InlineData("", false, true)]
+    [InlineData("/compose.yaml", false, true)]
+    [InlineData("/.env", false, true)]
+    [InlineData("", true, false)]
+    [InlineData("/data", false, false)]
+    public void WritingTheProjectsOwnFilesIsARight(string path, bool readOnly, bool asked)
+    {
+        var config = One($$""" "volumes": [{ "type": "bind", "source": "{{Folder}}{{path}}", "target": "/x", "read_only": {{(readOnly ? "true" : "false")}} }] """);
+        Assert.Equal(asked ? [("project.files", RiskTier.High)] : [], Rights(config).Select(right => (right.Right, right.Tier)));
     }
 
     [Fact]
@@ -151,6 +190,7 @@ public sealed class ProjectFileTests
         ProjectFile.RequireRunnable(Wide());
         Assert.Equal(ErrorCodes.ContainersProjectBuildUnsupported, Code(One(""" "build": { "context": "." } """)));
         Assert.Equal(ErrorCodes.ContainersComposeInvalid, Code(new JsonObject { ["services"] = new JsonObject() }));
+        Assert.Equal(ErrorCodes.ContainersComposeInvalid, Code(One(""" "command": null """, """, "volumes": { "..": null } """)));
         Assert.Equal(ErrorCodes.ContainersComposeInvalid, Code(new JsonObject { ["services"] = new JsonObject { ["app"] = new JsonObject() } }));
 
         static string Code(JsonObject config) => Assert.Throws<PithyxException>(() => ProjectFile.RequireRunnable(config)).Code;

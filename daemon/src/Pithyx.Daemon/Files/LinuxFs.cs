@@ -21,6 +21,9 @@ internal static unsafe partial class LinuxFs
     private const uint RenameNoReplace = 1;
 
     public const int ReadOnly = 0;
+
+    /// <summary>Opening a pipe does not wait for a writer.</summary>
+    public const int NonBlocking = 0x800;
     public const int WriteOnly = 1;
     public const int Create = 0x40;
     public const int Exclusive = 0x80;

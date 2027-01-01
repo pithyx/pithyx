@@ -40,22 +40,26 @@ Was über die Isolation hinausreicht, ist ein Recht mit einer der [Risikostufen]
 | `host.devices`                                                                                             | `device_cgroup_rules`                                              | `critical`                                                             |
 | `device:<Pfad>`                                                                                            | `devices`                                                          | `critical` für Datenträger und Speicher, sonst wie bei Apps            |
 | `path:<Pfad>`                                                                                              | einen Mount außerhalb von Projektordner und freigegebenen Ordnern  | `high`, `critical`, wenn der Dienst mit den Benutzern der Box läuft    |
+| `mount:<Typ> <Gerät> <Optionen>` | ein Volume, dessen `driver_opts` einen Datenträger oder ein anderes Dateisystem der Box einhängen; `tmpfs`, `nfs` und `cifs` brauchen kein Recht | `critical` |
 | `capability:<NAME>`                                                                                        | `cap_add`                                                          | `elevated` bis `critical`                                              |
-| `host.network`, `host.pid`, `host.ipc`, `host.uts`, `host.cgroup`, `host.users`                            | den Modus `host`                                                   | `high`                                                                 |
+| `host.network`, `host.pid`, `host.ipc`, `host.uts`, `host.cgroup`, `host.users`                            | den Modus `host`, beim Netzwerk auch Dockers Netzwerk `host`                                                   | `high`                                                                 |
 | `host.interface`                                                                                           | ein Netzwerk mit `macvlan` oder `ipvlan`                           | `high`                                                                 |
 | `container:<Name>`                                                                                         | den Anschluss an einen Container außerhalb des Projekts            | `high`                                                                 |
 | `app.network:<Name>`                                                                                       | den Anschluss an das Netzwerk einer Store-App                      | `high`                                                                 |
+| `project.files` | einen beschreibbaren Mount des Projektordners selbst, seiner `compose.yaml` oder seiner `.env` | `high` |
 | `security:<Option>`                                                                                        | `security_opt`                                                     | `high`                                                                 |
 
 Ein Dienst mit `privileged`, dem Netzwerk oder den Prozessen der Box oder dem Docker-Socket läuft mit den Benutzern der Box, weil Docker das in einem User-Namespace ablehnt. Dasselbe gilt für einen Dienst, der sich an dessen Netzwerk oder Prozesse anschließt.
 
 Jedes Recht muss in der Anfrage genannt sein. Die Stufen `high` und `critical` brauchen eine erneute Passwortabfrage, `critical` auch den eingetippten Namen des Projekts. Rechte werden mit ihrer Stufe gespeichert: Hebt eine spätere Fassung der Datei die Stufe an, etwa weil der Dienst mit einem eingehängten Pfad privilegiert wird, fragt die Box erneut. Eine Datei, die in ihrem Ordner geändert wurde, startet nur mit den Rechten, die das Projekt schon hat ([`containers.project.rights_required`](/de/docs/reference/errors/#containers.project.rights_required)). Jede Erteilung steht im Audit-Protokoll.
 
+Freigegebene Ordner sind keine Rechte. Ein Container, der die eigenen Dateien des Projekts beschreiben kann, könnte sich also beim nächsten Start jeden freigegebenen Ordner geben. Danach fragt `project.files`; ein Ordner daneben wie `./data` braucht nichts.
+
 ## Freigegebene Ordner
 
 Ein Mount in einem freigegebenen Ordner braucht kein Recht. Jeder Dienst sieht die Gruppe des freigegebenen Ordners als die Gruppe seines eigenen Prozesses: Die Box legt unter `/run/pithyx/projects/<id>/` einen Bind-Mount mit umgesetzten IDs an (`X-mount.idmap`), und Dateien, die der Container schreibt, behalten auf der Platte die Gruppe des freigegebenen Ordners. Die Gruppe des Containers ist, in dieser Reihenfolge: die in `groups` für den Dienst gesetzte, die Gruppe in `user`, die Variable `PGID` (oder `GROUP_ID`, `GID`, `USERMAP_GID`, `USER_GID`, `APP_GID`), die Gruppe aus dem `USER` des Images oder 0.
 
-Home-Ordner zählen hier nicht als freigegebene Ordner; einen einzuhängen ist ein `path:`-Recht. Links, die einen Mount aus seinem Ordner hinausführen, werden mit [`containers.project.folder_outside`](/de/docs/reference/errors/#containers.project.folder_outside) abgelehnt.
+Home-Ordner zählen hier nicht als freigegebene Ordner; einen einzuhängen ist ein `path:`-Recht. Links, die einen Mount, die `compose.yaml` oder die `.env` aus ihrem Ordner hinausführen, werden mit [`containers.project.folder_outside`](/de/docs/reference/errors/#containers.project.folder_outside) abgelehnt.
 
 ## Speicher
 

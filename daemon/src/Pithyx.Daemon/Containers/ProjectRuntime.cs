@@ -74,7 +74,7 @@ public sealed partial class ProjectRuntime(
         var normalized = await compose.ReadAsync(name, text, environment, folder, cancellationToken);
         ProjectFile.RequireRunnable(normalized.Config);
         var binds = ProjectFile.Binds(normalized.Config, folder, await SharesAsync(cancellationToken));
-        return new ProjectReading(normalized, binds, ProjectFile.Rights(normalized.Config, binds));
+        return new ProjectReading(normalized, binds, ProjectFile.Rights(normalized.Config, binds, folder));
     }
 
     /// <summary>
@@ -256,16 +256,43 @@ public sealed partial class ProjectRuntime(
         }
     }
 
-    /// <summary>The Compose file and the <c>.env</c> of a project.</summary>
+    /// <summary>
+    /// The Compose file and the <c>.env</c> of a project. A container may be able to write there, so a link that leads out of
+    /// the folder is refused: the box would read one of its own files into the project.
+    /// </summary>
     public static async Task<(string Compose, string Environment)> ReadFilesAsync(string root, CancellationToken cancellationToken)
     {
-        var file = Path.Combine(FilesOf(root), ComposeFile);
-        var environment = Path.Combine(FilesOf(root), EnvironmentFile);
-        if (!File.Exists(file))
+        var folder = FilesOf(root);
+        return (
+            await ReadInsideAsync(folder, ComposeFile, cancellationToken) ?? throw new PithyxException(ErrorCodes.ContainersProjectFilesMissing),
+            await ReadInsideAsync(folder, EnvironmentFile, cancellationToken) ?? "");
+    }
+
+    private static async Task<string?> ReadInsideAsync(string folder, string name, CancellationToken cancellationToken)
+    {
+        try
         {
-            throw new PithyxException(ErrorCodes.ContainersProjectFilesMissing);
+            using var root = LinuxFs.OpenRoot(folder);
+            using var handle = LinuxFs.OpenBeneath(root, name, LinuxFs.ReadOnly | LinuxFs.NonBlocking);
+            if (LinuxFs.Stat(handle, "").Kind != FsKind.File)
+            {
+                throw Outside(Path.Combine(folder, name));
+            }
+            if (RandomAccess.GetLength(handle) > 4L * ComposeConfig.MaxCharacters)
+            {
+                throw ComposeConfig.Invalid($"The file {name} is larger than 1 MB.");
+            }
+            using var reader = new StreamReader(new FileStream(handle, FileAccess.Read));
+            return await reader.ReadToEndAsync(cancellationToken);
         }
-        return (await File.ReadAllTextAsync(file, cancellationToken), File.Exists(environment) ? await File.ReadAllTextAsync(environment, cancellationToken) : "");
+        catch (FsError error) when (error.Errno == LinuxFs.ENOENT)
+        {
+            return null;
+        }
+        catch (FsError error) when (error.Errno is LinuxFs.EXDEV or LinuxFs.ELOOP)
+        {
+            throw Outside(Path.Combine(folder, name));
+        }
     }
 
     /// <summary>Writes the Compose file and the <c>.env</c>, readable only for the box and the containers' root.</summary>
@@ -378,9 +405,12 @@ public sealed partial class ProjectRuntime(
     {
         if (!FsPath.IsSameOrInside(LinuxFs.RealPath(path) ?? "", LinuxFs.RealPath(folder) ?? folder))
         {
-            throw new PithyxException(ErrorCodes.ContainersProjectFolderOutside, new Dictionary<string, object?> { ["path"] = path });
+            throw Outside(path);
         }
     }
+
+    private static PithyxException Outside(string path) =>
+        new(ErrorCodes.ContainersProjectFolderOutside, new Dictionary<string, object?> { ["path"] = path });
 
     private async Task MountAsync(IReadOnlyList<ShareMount> mounts, CancellationToken cancellationToken)
     {

@@ -172,6 +172,20 @@ public sealed class ContainerApiTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(ProjectRuntime.ComposeFile)]
+    [InlineData(ProjectRuntime.EnvironmentFile)]
+    public async Task ALinkInPlaceOfAProjectsFileNeverReadsAFileOfTheBox(string name)
+    {
+        var id = await DemoAsync();
+        var file = Path.Combine(ProjectRuntime.FilesOf(Storage.RootOf(Pool, "demo")!), name);
+        File.Delete(file);
+        File.CreateSymbolicLink(file, "/etc/hostname");
+        await RefusedAsync(await _admin.GetAsync($"/api/containers/projects/{id}", Token), ErrorCodes.ContainersProjectFolderOutside);
+        var job = await FinishAsync(_factory, await _admin.PostAsync($"/api/containers/projects/{id}/restart", null, Token));
+        Assert.Equal((JobState.Failed, ErrorCodes.ContainersProjectFolderOutside), (job.State, job.ErrorCode));
+    }
+
+    [Theory]
     [InlineData("", ErrorCodes.ContainersProjectNameInvalid)]
     [InlineData("Demo", ErrorCodes.ContainersProjectNameInvalid)]
     [InlineData("../demo", ErrorCodes.ContainersProjectNameInvalid)]
