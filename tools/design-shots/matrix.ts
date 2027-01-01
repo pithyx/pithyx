@@ -44,6 +44,24 @@ export async function screenIds(page: Page, baseUrl: string): Promise<string[]> 
   });
 }
 
+/** How many tests share the screens: the gallery grows with each app, and one test for all of it ran out of time. */
+export const parts = [1, 2, 3, 4] as const;
+
+/**
+ * The screens one of the {@link parts} checks. `DESIGN_SCREENS=containers` limits a run to the screens whose id starts
+ * like that.
+ */
+export async function screensOfPart(
+  page: Page,
+  baseUrl: string,
+  part: (typeof parts)[number],
+): Promise<string[]> {
+  const prefix = process.env.DESIGN_SCREENS ?? '';
+  return (await screenIds(page, baseUrl))
+    .filter((id) => id.startsWith(prefix))
+    .filter((_, index) => index % parts.length === part - 1);
+}
+
 /** Loads a screen and waits until fonts and the delayed loading hint of the welcome screen are shown. */
 export async function openScreen(
   page: Page,
