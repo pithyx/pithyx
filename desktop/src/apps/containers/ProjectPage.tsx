@@ -126,20 +126,22 @@ export function ProjectPage({
           ))}
         </div>
       )}
-      <Toolbar aria-label={t('project.toolbar')}>
-        <PowerButtons
-          {...projectPower(project)}
-          onPower={(action) => {
-            power.mutate({ id: project.id, action });
-          }}
-        />
-        <ToolbarSeparator />
-        {edit('md')}
-        <Button isDisabled={busy} onPress={onRemove}>
-          <IconTrash size={18} stroke={1.75} aria-hidden />
-          {t('power.remove')}
-        </Button>
-      </Toolbar>
+      <div className={styles.projectActions}>
+        <Toolbar aria-label={t('project.toolbar')}>
+          <PowerButtons
+            {...projectPower(project)}
+            onPower={(action) => {
+              power.mutate({ id: project.id, action });
+            }}
+          />
+          <ToolbarSeparator />
+          {edit('md')}
+          <Button isDisabled={busy} onPress={onRemove}>
+            <IconTrash size={18} stroke={1.75} aria-hidden />
+            {t('power.remove')}
+          </Button>
+        </Toolbar>
+      </div>
       <ProjectNotice project={project} job={job} />
       {power.isError && <ErrorNotice error={describeProblem(power.error)} />}
       <Tabs

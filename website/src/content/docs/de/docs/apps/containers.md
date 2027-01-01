@@ -72,7 +72,7 @@ _Die Logs eines Projekts, mit den Zeilen aller Container in einer Liste._
 
 - **Herunterladen** speichert alles, was die Box von einem Container noch hat, als Textdatei.
 - **Leeren** blendet aus, was bisher geschrieben wurde, und zwar für alle Administratoren. Das lässt sich nicht rückgängig machen.
-- **Eigenes Fenster** öffnet die Logs neben dem Rest, damit du sie im Blick hast, während du etwas anderes machst.
+- **Eigenes Fenster** öffnet die Logs neben dem Rest, damit du sie im Blick hast, während du etwas anderes machst. Zeigt die Seite mehrere Container, wählst du einen davon aus.
 
 Jeder Container behält höchstens 50 MB, die ältesten Zeilen fallen zuerst weg. Die **Einstellungen** der App ändern das für alle Projekte, die **Einstellungen** auf der Seite eines Projekts für dieses eine. Richtet eine Datei ihr `logging` selbst ein, gelten ihre eigenen Grenzen.
 

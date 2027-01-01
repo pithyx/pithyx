@@ -18,6 +18,14 @@
   display: none;
 }
 
+/* On a phone the lines and the terminal get the room; starting and stopping is one tab away. */
+@container pithyx-frame (width < 600px) {
+  .fill .addresses,
+  .fill .projectActions {
+    display: none;
+  }
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);

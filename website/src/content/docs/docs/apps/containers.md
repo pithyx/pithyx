@@ -72,7 +72,7 @@ _The logs of a project, with the lines of all its containers in one list._
 
 - **Download** saves everything the box still has of a container as a text file.
 - **Clear** stops showing what was written so far, for every administrator. This cannot be undone.
-- **Own window** opens the logs next to the rest, so you can watch them while you work on something else.
+- **Own window** opens the logs next to the rest, so you can watch them while you work on something else. If the page shows several containers, you pick one of them.
 
 Each container keeps at most 50 MB, and the oldest lines go first. **Settings** of the app changes that for all projects, **Settings** on a project's page for one project. A file that sets up its `logging` itself keeps its own limits.
 

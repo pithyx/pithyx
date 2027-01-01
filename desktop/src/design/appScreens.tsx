@@ -528,7 +528,7 @@ export const appScreens: ScreenDefinition[] = [
         Component={ContainersApp}
         answers={containersAnswers}
         seed={seedContainers()}
-        script={[{ press: 'containers:nav.containers' }]}
+        script={[{ press: 'containers:nav.containers', inside: 'containers:nav.mine' }]}
       />
     ),
   },

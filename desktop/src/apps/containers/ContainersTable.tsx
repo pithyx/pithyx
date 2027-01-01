@@ -106,6 +106,7 @@ export function ContainersTable({
       id: 'memory',
       label: t('projects.memory'),
       align: 'end',
+      hideWhenNarrow: true,
       width: 96,
       cell: (container) => {
         const bytes = usage.get(container.id)?.memoryBytes;

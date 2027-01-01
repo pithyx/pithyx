@@ -33,15 +33,15 @@ const text = (key: string, params?: Record<string, string>) =>
   key.includes(':') ? translate(key, params) : key;
 
 // Where to look, first match wins: the topmost open dialog or menu (overlays are added at the end of the page), or the
-// list items, rows, cards and sections that contain `inside` (a text or a translation key), innermost first, then the
+// navigation, list items, rows, cards and sections that contain `inside` (a text or a translation key), innermost first, then the
 // page.
 function scopes(inside?: string): ParentNode[] {
   const overlay = [...document.querySelectorAll('[role="dialog"], [role="menu"]')].at(-1);
   if (inside === undefined) {
     return [overlay ?? document];
   }
-  const holders = [...document.querySelectorAll('li, tr, article, section')].filter((element) =>
-    element.textContent.includes(text(inside)),
+  const holders = [...document.querySelectorAll('nav, li, tr, article, section')].filter(
+    (element) => element.textContent.includes(text(inside)),
   );
   return [...holders.reverse(), document];
 }

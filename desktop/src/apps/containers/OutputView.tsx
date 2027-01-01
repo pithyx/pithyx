@@ -202,6 +202,12 @@ export function OutputView({
       {t('output.download')}
     </>
   );
+  const windowLabel = (
+    <>
+      <IconExternalLink size={18} stroke={1.75} aria-hidden />
+      {t('output.window')}
+    </>
+  );
   if (containers.length === 0) {
     return <p className={styles.empty}>{t('output.noContainers')}</p>;
   }
@@ -301,19 +307,34 @@ export function OutputView({
           <IconEraser size={18} stroke={1.75} aria-hidden />
           {t('output.clear')}
         </Button>
-        {onWindow !== undefined && (
-          <Button
-            isDisabled={chosen === undefined && containers.length > 1}
-            onPress={() => {
-              if (only !== undefined) {
+        {onWindow !== undefined &&
+          (shown.length === 1 && only !== undefined ? (
+            <Button
+              onPress={() => {
                 onWindow(only.name);
-              }
-            }}
-          >
-            <IconExternalLink size={18} stroke={1.75} aria-hidden />
-            {t('output.window')}
-          </Button>
-        )}
+              }}
+            >
+              {windowLabel}
+            </Button>
+          ) : (
+            <MenuTrigger>
+              <Button>{windowLabel}</Button>
+              <MenuPopover placement="bottom start">
+                <Menu
+                  aria-label={t('output.window')}
+                  onAction={(name) => {
+                    onWindow(String(name));
+                  }}
+                >
+                  {shown.map((container) => (
+                    <MenuItem key={container.name} id={container.name}>
+                      {shortName(container)}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </MenuPopover>
+            </MenuTrigger>
+          ))}
       </Toolbar>
       {output.isError && <ErrorNotice error={describeProblem(output.error)} />}
       {older.isError && <ErrorNotice error={describeProblem(older.error)} />}
