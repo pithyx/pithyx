@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Dapper;
 using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Commands;
@@ -500,6 +501,10 @@ public sealed partial class ProjectRuntime(
         if (result.ExitCode != 0)
         {
             LogComposeFailed(name, command[0], result.ExitCode);
+            if (TakenPort(result.StandardError) is { } port)
+            {
+                throw new PithyxException(ErrorCodes.ContainersPortTaken, new Dictionary<string, object?> { ["port"] = port });
+            }
             throw new PithyxException(ErrorCodes.ContainersProjectCommandFailed, new Dictionary<string, object?> { ["exitCode"] = result.ExitCode, ["reason"] = Reason(result.StandardError) });
         }
     }
@@ -517,6 +522,13 @@ public sealed partial class ProjectRuntime(
             .ToList();
         return Shorten(string.Join('\n', lines.TakeLast(3)));
     }
+
+    /// <summary>The port of the box that something else has already, when that is why Docker did not start a container.</summary>
+    public static int? TakenPort(string standardError) =>
+        PortTaken().Match(standardError) is { Success: true } match ? int.Parse(match.Groups["port"].Value, CultureInfo.InvariantCulture) : null;
+
+    [GeneratedRegex(@"(?:listen (?:tcp|udp)[46]? \S*:(?<port>\d{1,5}): bind: address already in use|Bind for \S*:(?<port>\d{1,5}) failed: port is already allocated)", RegexOptions.CultureInvariant)]
+    private static partial Regex PortTaken();
 
     private async Task OwnAsync(IReadOnlyList<string> paths, long owner, CancellationToken cancellationToken)
     {

@@ -23,6 +23,57 @@ public sealed class ComposeConfigTests
         Assert.Equal(reason, ComposeConfig.Reason(Warning + output, "/run/pithyx/compose/check-1"));
 
     [Fact]
+    public void AMissingEnvFileIsNamed()
+    {
+        const string Work = "/run/pithyx/compose/check-1/tank/.pithyx/projects/demo/files";
+        var reason = ComposeConfig.Reason(Warning + $"env file {Work}/docker-compose.env not found: stat {Work}/docker-compose.env: no such file or directory\n", Work);
+        Assert.Equal("docker-compose.env", ComposeConfig.MissingEnvironmentFile(reason));
+        Assert.Null(ComposeConfig.MissingEnvironmentFile("yaml: line 2: did not find expected node content"));
+    }
+
+    [Fact]
+    public void ComposeReadsInACopyWithoutTheOldFilesAndItsPathsComeBack()
+    {
+        var work = Directory.CreateTempSubdirectory("pithyx-compose-").FullName;
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(work, "pool", "files")).FullName;
+            foreach (var name in new[] { "compose.yaml", ".env", "app.env" })
+            {
+                File.WriteAllText(Path.Combine(folder, name), "OLD=1");
+            }
+            var mirror = ComposeConfig.Mirror(Path.Combine(work, "check"), folder);
+            Assert.Equal(["app.env"], Directory.EnumerateFileSystemEntries(mirror).Select(Path.GetFileName));
+            Assert.Equal("OLD=1", File.ReadAllText(Path.Combine(mirror, "app.env")));
+            Assert.True(Directory.Exists(ComposeConfig.Mirror(Path.Combine(work, "check"), folder + "/new")));
+
+            var config = new JsonObject
+            {
+                ["a"] = new JsonArray(mirror + "/html", work + "/check-other", 5, null),
+                ["b"] = new JsonObject { ["c"] = Path.GetDirectoryName(mirror) + "/data", ["d"] = "/tank/media" },
+            };
+            ComposeConfig.Relocate(config, mirror, folder);
+            var expected = new JsonObject
+            {
+                ["a"] = new JsonArray(folder + "/html", work + "/check-other", 5, null),
+                ["b"] = new JsonObject { ["c"] = Path.GetDirectoryName(folder) + "/data", ["d"] = "/tank/media" },
+            };
+            Assert.True(JsonNode.DeepEquals(expected, config), config.ToJsonString());
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("Error response from daemon: driver failed programming external connectivity on endpoint a-1 (9ff7): Error starting userland proxy: listen tcp4 0.0.0.0:7484: bind: address already in use", 7484)]
+    [InlineData("Error response from daemon: driver failed programming external connectivity on endpoint a-1 (9ff7): Bind for 0.0.0.0:8096 failed: port is already allocated", 8096)]
+    [InlineData("Error starting userland proxy: listen udp6 [::]:53: bind: address already in use", 53)]
+    [InlineData("Error response from daemon: No such container: a", null)]
+    public void ATakenPortIsNamed(string output, int? port) => Assert.Equal(port, ProjectRuntime.TakenPort(output));
+
+    [Fact]
     public void TheSimulationReadsTheCommonFormsLikeCompose()
     {
         const string File = """

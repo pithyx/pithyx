@@ -27,7 +27,7 @@ Ein Projekt ist eine Compose-Datei mit einem oder mehreren Containern, die zusam
 ## Ein Projekt hinzufügen
 
 1. Wähl **Projekt hinzufügen**.
-2. Füg die Compose-Datei ein oder wähl **Datei öffnen**. Nutzt die Datei Variablen, trag sie unter **Variablen (.env, optional)** ein. Gib dem Projekt einen Namen; er lässt sich später nicht ändern.
+2. Füg die Compose-Datei ein oder wähl **Datei öffnen**. Nutzt die Datei Variablen, trag sie unter **Variablen (.env, optional)** ein. Von dort liest sie auch eine Zeile `env_file: .env`. Gib dem Projekt einen Namen; er lässt sich später nicht ändern.
 3. Wähl **Prüfen**. Noch startet nichts: Die Box liest die Datei und zeigt die Container, ihre Ports, die freigegebenen Ordner, die sie nutzen, und die Rechte, die sie verlangen.
 4. Wähl den Pool, wenn das das erste Projekt oder die erste App auf der Box ist, und dann **Erstellen und starten**.
 

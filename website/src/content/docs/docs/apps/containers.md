@@ -27,7 +27,7 @@ A project is a Compose file with one or more containers that belong together, fo
 ## Add a project
 
 1. Choose **Add project**.
-2. Paste the Compose file or choose **Open a file**. If the file uses variables, put them under **Variables (.env, optional)**. Give the project a name; it cannot be changed later.
+2. Paste the Compose file or choose **Open a file**. If the file uses variables, put them under **Variables (.env, optional)**. They are also what a line `env_file: .env` reads. Give the project a name; it cannot be changed later.
 3. Choose **Check**. Nothing starts yet: the box reads the file and shows the containers, their ports, the shared folders they use and the rights they ask for.
 4. Choose the pool if this is the first project or app on the box, and then **Create and start**.
 

@@ -698,6 +698,10 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string BackupVersionNotFound = "backup.version.not_found";
 
+    /// <summary>The Compose file names the <c>env_file</c> <c>params.file</c>, which does not exist.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersComposeEnvFileMissing = "containers.compose.env_file_missing";
+
     /// <summary>The Compose file cannot be used; <c>params.reason</c> is what Compose said about it.</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]
     public const string ContainersComposeInvalid = "containers.compose.invalid";
@@ -733,6 +737,10 @@ public static class ErrorCodes
     /// <summary>Docker cannot give back the output of the container <c>params.name</c>, for example because its log driver sends it away; <c>params.reason</c> is its message.</summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string ContainersOutputUnreadable = "containers.output.unreadable";
+
+    /// <summary>A container could not start because the port <c>params.port</c> of the box is taken.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersPortTaken = "containers.port.taken";
 
     /// <summary>The user or the shell of a terminal is not written as Docker takes it.</summary>
     [ErrorStatus(HttpStatusCode.BadRequest)]

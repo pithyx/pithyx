@@ -18,6 +18,7 @@
 }
 
 .scroll {
+  container: pithyx-rows / inline-size;
   flex: 1;
   min-width: 0;
   overflow: auto;
@@ -216,8 +217,10 @@
     border-top: 1px solid var(--color-border);
     border-left: 0;
   }
+}
 
-  /* Columns marked hideWhenNarrow. */
+/* Columns marked hideWhenNarrow also leave when the details pane takes the room. */
+@container pithyx-rows (width < 600px) {
   .wide {
     display: none;
   }

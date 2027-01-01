@@ -276,7 +276,10 @@ export function SampleAppHost({
   );
 }
 
-/** A real core app, maximized on the desktop, on sample data; `script` then opens the dialog the screen shows. */
+/**
+ * A real core app on sample data, maximized on the desktop or, with `windowed`, in a window about as large as it opens;
+ * `script` then opens the dialog the screen shows.
+ */
 export function CoreAppScene({
   context,
   app: appId,
@@ -287,6 +290,7 @@ export function CoreAppScene({
   answers = {},
   options = {},
   seed,
+  windowed = false,
 }: {
   context: SceneContext;
   app: AppId;
@@ -297,6 +301,7 @@ export function CoreAppScene({
   answers?: ExtraAnswers;
   options?: SampleAppOptions;
   seed?: (client: QueryClient) => void;
+  windowed?: boolean;
 }) {
   const apps = useApps();
   const info = apps[appId];
@@ -324,10 +329,14 @@ export function CoreAppScene({
             app={info}
             title={title ?? info.name}
             focused
-            maximized
+            maximized={!windowed}
             compactActive
             layer={1}
-            geometry={{ x: 0, y: 0, width: 100, height: 100 }}
+            geometry={
+              windowed
+                ? { x: 15, y: 8, width: 70, height: 76 }
+                : { x: 0, y: 0, width: 100, height: 100 }
+            }
           >
             <SampleAppHost
               Component={Component}
