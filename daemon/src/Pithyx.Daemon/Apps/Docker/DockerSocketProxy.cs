@@ -283,8 +283,9 @@ public sealed partial class DockerSocketProxy(DockerOptions options, DockerEngin
 
         using var engineSocket = await ConnectEngineAsync(token);
         using var engineStream = new NetworkStream(engineSocket, ownsSocket: false);
-        await engineStream.WriteAsync(request.Forward(target, forwarded.Length, route.Hijack), token);
-        await engineStream.WriteAsync(forwarded, token);
+        // In one piece: after the head of a request without a body the Engine may have answered and closed already, and a
+        // second write, even an empty one, would fail and lose the answer.
+        await engineStream.WriteAsync((byte[])[.. request.Forward(target, forwarded.Length, route.Hijack), .. forwarded], token);
         if (route.Hijack)
         {
             await PipeAsync(client, engineStream, token);
