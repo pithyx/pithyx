@@ -25,6 +25,7 @@ public static partial class SupportDatabase
         ["backup_versions"] = None(),
         ["backup_targets"] = Set("ssh_private_key", "password"),
         ["catalogs"] = Set("ssh_private_key", "registry_token"),
+        ["container_projects"] = None(),
         ["file_services"] = None(),
         ["grants"] = None(),
         ["group_members"] = None(),

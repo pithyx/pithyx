@@ -46,6 +46,7 @@ public sealed partial class AppService(
     Audit.AuditLog audit,
     Notifications.NotificationService notifications,
     Docker.DeviceFs deviceFs,
+    Containers.ProjectRegistry projects,
     TimeProvider time,
     ILogger<AppService> logger,
     AppsShare? appsShare = null)
@@ -101,7 +102,7 @@ public sealed partial class AppService(
         {
             throw new PithyxException(ErrorCodes.AppDeviceMissing, new Dictionary<string, object?> { ["path"] = missing.Path });
         }
-        var pool = ChoosePool(request.Pool);
+        var pool = AppStorage.ChoosePool(registry.Pool, registry.Apps.Count > 0 || projects.Projects.Count > 0, request.Pool);
         storage.RequirePool(pool);
         if (!registry.TryBegin(appId))
         {
@@ -561,7 +562,7 @@ public sealed partial class AppService(
                     }
                     if (hadBackend)
                     {
-                        await ForgetImagesAsync(images, lastBackend: !registry.Apps.Values.Any(app => Docker.BackendApp.Of(app).HasBackend));
+                        await ForgetImagesAsync(images, lastBackend: !projects.NeedEngine && !registry.Apps.Values.Any(app => Docker.BackendApp.Of(app).HasBackend));
                     }
                     LogRemoved(appId, data);
                 }
@@ -904,13 +905,7 @@ public sealed partial class AppService(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         if (installed is null)
         {
-            // Two first installs may have chosen different pools; the one that commits first fixes the pool.
-            var fixedPool = await connection.ExecuteScalarAsync<string?>(
-                "SELECT value FROM settings WHERE key = @key AND EXISTS (SELECT 1 FROM apps)", new { key = AppRegistry.PoolSetting }, transaction);
-            if (fixedPool is not null && fixedPool != pool)
-            {
-                throw new PithyxException(ErrorCodes.AppPoolFixed, new Dictionary<string, object?> { ["pool"] = fixedPool });
-            }
+            await AppStorage.FixPoolAsync(connection, transaction, pool);
             var uid = await UidAllocator.AllocateAppAsync(connection, transaction, appId, now);
             await connection.ExecuteAsync(
                 """
@@ -926,10 +921,6 @@ public sealed partial class AppService(
                     new { group = GroupReconciler.UsersGid, resource = Resources.App(appId) },
                     transaction);
             }
-            await connection.ExecuteAsync(
-                "INSERT INTO settings (key, value) VALUES (@key, @pool) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                new { key = AppRegistry.PoolSetting, pool },
-                transaction);
         }
         else
         {
@@ -1043,24 +1034,6 @@ public sealed partial class AppService(
         new(ErrorCodes.AppMappingInvalid, new Dictionary<string, object?> { ["storage"] = Shorten(storageId), ["reason"] = reason });
 
     private static string Shorten(string value) => value.Length > 100 ? value[..100] : value;
-
-    private string ChoosePool(string? requested)
-    {
-        if (registry.Pool is { } current && (requested is null || requested == current))
-        {
-            return current;
-        }
-        if (requested is null)
-        {
-            throw new PithyxException(ErrorCodes.AppPoolRequired);
-        }
-        // The app pool can change only while no app lives on it.
-        if (registry.Pool is { } fixedPool && registry.Apps.Count > 0)
-        {
-            throw new PithyxException(ErrorCodes.AppPoolFixed, new Dictionary<string, object?> { ["pool"] = fixedPool });
-        }
-        return requested;
-    }
 
     private InstalledApp RequireInstalled(string appId) => registry.Find(appId) ?? throw NotFound(appId);
 

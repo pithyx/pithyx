@@ -142,6 +142,7 @@ public sealed class NetworkConfigTests
         { [new InterfaceConfig("enp9s0", InterfaceKind.Ethernet)], null, "network.interface.unknown", null },
         { [Static(), Static()], null, "network.interface.duplicate", null },
         { [new InterfaceConfig("px-1", InterfaceKind.Bond, Bond: new BondSettings(["enp1s0"], BondMode.ActiveBackup))], null, "network.interface.name_invalid", null },
+        { [new InterfaceConfig("pp-1", InterfaceKind.Bond, Bond: new BondSettings(["enp1s0"], BondMode.ActiveBackup))], null, "network.interface.name_invalid", null },
         { [new InterfaceConfig("enp1s0", InterfaceKind.Bond, Bond: new BondSettings(["enp2s0"], BondMode.ActiveBackup))], null, "network.interface.duplicate", null },
         { [new InterfaceConfig("bond0", InterfaceKind.Bond)], null, "network.interface.kind_invalid", null },
         { [new InterfaceConfig("bond0", InterfaceKind.Bond, Bond: new BondSettings([], BondMode.Lacp))], null, "network.bond.members_missing", null },

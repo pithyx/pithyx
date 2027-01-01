@@ -16,7 +16,7 @@ Die Wörter, die Pithyx in seiner Oberfläche und Dokumentation verwendet, in de
 
 **App-ID (App id).** Die umgekehrte Domain des Autors plus der App-Name, drei bis fünf Teile, etwa `com.mueller.chat`. System-Apps nutzen `org.pithyx.<name>`.
 
-**App-Pool (App pool).** Der Pool, den ein Administrator bei der ersten Installation einer App wählt. Jede App hat dort ein Dataset, und auch die Daten von Docker liegen dort.
+**App-Pool (App pool).** Der Pool, den ein Administrator bei der ersten Installation einer App wählt. Jede App und jedes Container-Projekt hat dort ein Dataset, und auch die Daten von Docker liegen dort.
 
 **Backend.** Die Container einer App, beschrieben durch eine Docker-Compose-Datei. Eine Instanz bedient alle Benutzer und ist nur über den Proxy des Daemons erreichbar.
 

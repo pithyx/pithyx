@@ -4,7 +4,7 @@ description: 'Error codes and problem details, request ids, structured logs and 
 status: ready
 audience: developer
 sidebar:
-  order: 3
+  order: 4
 ---
 
 Every failed API call returns an RFC 9457 problem document with a stable error code, and every request carries a request id that ties the response, the logs and the external commands together. Logs are structured JSON and stay on the box; secrets are masked before they are written.

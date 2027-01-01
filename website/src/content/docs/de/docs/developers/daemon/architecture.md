@@ -11,7 +11,7 @@ Der Daemon (`pithyxd`) ist der einzige privilegierte Prozess auf einer Pithyx-Bo
 
 ## Überblick
 
-Der Daemon ist ein modularer Monolith. Jedes Modul ist ein Ordner unter `daemon/src/Pithyx.Daemon`: Apps, Auth, Backup, Commands, Database, Errors, FileServices, Files, Health, Hosting, Installer, Jobs, Layouts, Localization, Logs, Monitoring, Network, Notifications, Permissions, Realtime, Shares, Storage, SystemSettings, Updates und Users. Die Solution ist `daemon/Pithyx.slnx`, die Tests liegen in `daemon/tests/Pithyx.Daemon.Tests`.
+Der Daemon ist ein modularer Monolith. Jedes Modul ist ein Ordner unter `daemon/src/Pithyx.Daemon`: Apps, Auth, Backup, Commands, Containers, Database, Errors, FileServices, Files, Health, Hosting, Installer, Jobs, Layouts, Localization, Logs, Monitoring, Network, Notifications, Permissions, Realtime, Shares, Storage, SystemSettings, Updates und Users. Die Solution ist `daemon/Pithyx.slnx`, die Tests liegen in `daemon/tests/Pithyx.Daemon.Tests`.
 
 - **Prozess.** `pithyx.service` startet `/usr/lib/pithyx/daemon/pithyxd`. Die Unit startet ihn bei einem Fehler nach 2 Sekunden neu, erlaubt 5 Starts in 120 Sekunden und startet bei den Exit-Codes 65 und 78 nicht neu.
 - **Ports.** Kestrel lauscht auf 7484. Im echten Modus spricht 7484 TLS (`Hosting/WebTransport`): Eine Verbindung, deren erstes Byte kein TLS-Handshake ist, geht an reines HTTP und wird auf `https://` umgeleitet. Auf einer echten Box (Produktions-Build) lauscht er zusätzlich auf 443 (TLS) und 80 (ein Entwicklungs-Build auf den Ports aus `PITHYX_DEV_PROXY_PORTS`). Dort läuft zuerst `ReverseProxy/HostProxy`: Es leitet die Domains der Proxy-Hosts mit YARPs `IHttpForwarder` weiter, leitet die der Weiterleitungs-Hosts um und überlässt jeden anderen Namen `TransportRedirect`, das auf 7484 umleitet, außer `/api/install-id` auf 80. Jeder TLS-Handshake bekommt sein Zertifikat nach Servernamen aus `ReverseProxy/ProxyService`. Simulation und das Live-System des Installers liefern reines HTTP. Die Zertifikate kommen aus `Tls/BoxCertificates`.
@@ -23,7 +23,7 @@ Der Daemon ist ein modularer Monolith. Jedes Modul ist ein Ordner unter `daemon/
 
 Benutzer-IDs pro App kommen aus dem Bereich 40000 bis 49999, Benutzerkonten aus 20000 bis 29999 und Gruppen aus 30000 bis 39999. IDs werden nie wiederverwendet.
 
-Apps laufen als Container: Der Daemon spricht mit Docker über dessen Unix-Socket und startet ein Backend als Job mit `docker compose up --wait`. Siehe [Backends](/de/docs/developers/apps/backend/).
+Apps laufen als Container: Der Daemon spricht mit Docker über dessen Unix-Socket und startet ein Backend als Job mit `docker compose up --wait`. Siehe [Backends](/de/docs/developers/apps/backend/). Daneben laufen die Compose-Projekte der Administratoren, siehe [Container-Projekte](/de/docs/developers/daemon/containers/).
 
 Der Daemon hat keinen Watchdog (`sd_notify`-Heartbeats) und kein Modul für virtuelle Maschinen.
 
@@ -69,6 +69,6 @@ Der Daemon nutzt SQLite über Dapper mit explizitem SQL, ohne ORM und ohne Repos
 | `/var/cache/pithyx/`          | Caches (überschreibbar mit `PITHYX_CACHE_DIR`)                         |
 | `/usr/lib/pithyx/desktop/`    | Der gebaute Desktop                                                    |
 | `/etc/pithyx/environment`     | `dev` kennzeichnet eine Entwicklungsmaschine; alles andere bedeutet `prod` |
-| `/<pool>/.pithyx/`            | App-Daten und Docker-Daten auf dem App-Pool, nie auf der Systemfestplatte |
+| `/<pool>/.pithyx/`            | Daten von Apps, Projekten und Docker auf dem App-Pool, nie auf der Systemfestplatte |
 
 Eine Maschine hat genau eine Pithyx-Installation. Ein Daemon, der aus einem Checkout ohne `PITHYX_DB` auf einer Maschine gestartet wird, die bereits `/etc/pithyx/environment` hat, verweigert den Start und beendet sich mit 78.

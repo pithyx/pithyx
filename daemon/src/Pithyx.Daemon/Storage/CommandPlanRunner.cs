@@ -12,7 +12,7 @@ namespace Pithyx.Daemon.Storage;
 /// vdev in the meantime. Steps of an import are checked with the import rule, after the pools were
 /// read again. When the plan ends, the pools are read again, so an imported or exported pool shows at once.
 /// </summary>
-public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateService state, StorageFacts facts, TimeProvider time, FolderWatches? watches = null, Apps.AppsShare? appsShare = null, Files.Search.SearchIndex? search = null, FileServices.SftpViews? views = null)
+public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateService state, StorageFacts facts, TimeProvider time, FolderWatches? watches = null, Apps.AppsShare? appsShare = null, Files.Search.SearchIndex? search = null, FileServices.SftpViews? views = null, Containers.ProjectSupervisor? projects = null)
 {
     /// <param name="plan">The plan as shown.</param>
     /// <param name="progress">Called before each step with its index and the step count.</param>
@@ -41,6 +41,8 @@ public sealed class CommandPlanRunner(ICommandRunner commands, SystemStateServic
 
     private async Task RunStepsAsync(CommandPlan plan, Action<int, int>? progress, CancellationToken cancellationToken)
     {
+        // First, so nothing a container still holds keeps the others from letting go.
+        await using var projectHold = plan.Releases is { Count: > 0 } && projects is not null ? await projects.HoldBelowAsync(plan.Releases, cancellationToken) : null;
         using var appFolders = plan.Releases is { Count: > 0 } && appsShare is not null ? await appsShare.ReleaseBelowAsync(plan.Releases, cancellationToken) : null;
         await using var viewHold = plan.Releases is { Count: > 0 } && views is not null ? await views.HoldBelowAsync(plan.Releases, cancellationToken) : null;
         using var searchHold = plan.Releases is { Count: > 0 } ? search?.Hold(plan.Releases) : null;

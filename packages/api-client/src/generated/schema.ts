@@ -1415,6 +1415,178 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Every Compose project with its state and every container on the box, also those of store apps (appId). The topic containers carries the same and its changes. */
+        get: operations["ListContainers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Stops a container and starts it again as a job. */
+        post: operations["RestartContainer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Starts a container as a job. */
+        post: operations["StartContainer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Stops a container as a job; it gets 30 seconds to end by itself. Its project keeps whether it should run, so its next start brings the container back. */
+        post: operations["StopContainer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Creates a project from a Compose file as a job, whose result names its id, and starts it unless start is false. The first app or project needs pool. Every right the file asks for must be in rights (containers.project.rights_required otherwise); high and critical ones need a step-up (password, or one of this session made in the last five minutes), a critical one also the project's name in confirmCritical. */
+        post: operations["CreateContainerProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. A project with its Compose file, its .env and its folder on the box. */
+        get: operations["GetContainerProject"];
+        /** @description Administrators only. Replaces a project's Compose file, .env and settings as a job; a project that should run applies them at once, and only containers that changed are made again. Rights the project does not hold yet ask for the same consent as at its creation. */
+        put: operations["UpdateContainerProject"];
+        post?: never;
+        /** @description Administrators only. Removes a project with its containers and networks as a job: data=keep leaves its files and volumes on the app pool for a later project with the same name, data=delete destroys them with every snapshot. Shared folders are never touched. */
+        delete: operations["RemoveContainerProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects/{id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Stops a project and starts it again as a job. */
+        post: operations["RestartContainerProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Starts a project as a job: downloads missing images, then makes and starts its containers. It starts again with the box from then on. */
+        post: operations["StartContainerProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Stops a project's containers as a job; they stay with their output, and the project stays stopped when the box restarts. */
+        post: operations["StopContainerProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/projects/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Reads a Compose file with its .env without saving anything: its services, the rights it asks for beyond the isolation with their risk tier, the shared folders it mounts and the variables without a value. */
+        post: operations["CheckContainerProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desktop": {
         parameters: {
             query?: never;
@@ -5988,6 +6160,83 @@ export type components = {
         };
         /** @enum {unknown} */
         ConflictPolicy: "fail" | "skip" | "overwrite" | "rename" | null;
+        /** @description A container on the box. */
+        ContainerInfo: {
+            /** @description The store app whose backend it is: a container of the system, which the box runs by itself. */
+            appId: null | string;
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: string;
+            /**
+             * Format: int32
+             * @description The exit code of a container that ended.
+             */
+            exitCode: null | number;
+            /**
+             * Format: date-time
+             * @description When it ended last.
+             */
+            finishedAt: null | string;
+            /** @description `healthy`, `unhealthy` or `starting`; null without a health check. */
+            health: null | string;
+            /** @description The Engine's id. */
+            id: string;
+            /** @description The image as the container names it. */
+            image: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Its ports. */
+            ports: components["schemas"]["ContainerPort"][];
+            /**
+             * Format: int64
+             * @description The project it belongs to.
+             */
+            projectId: null | number;
+            /**
+             * Format: int32
+             * @description How often Docker started it again after it ended.
+             */
+            restartCount: number;
+            /** @description The service of the project, or of the app's backend. */
+            service: null | string;
+            /**
+             * Format: date-time
+             * @description When it started last.
+             */
+            startedAt: null | string;
+            /** @description `running`, `exited`, `created`, `restarting`, `paused`, `removing` or `dead`. */
+            state: string;
+        };
+        /** @description Everything the topic `containers` shows. */
+        ContainerOverview: {
+            /** @description Every container by name. */
+            containers: components["schemas"]["ContainerInfo"][];
+            /** @description Whether Docker runs; it does only while an app or a project needs it. */
+            engineRunning: boolean;
+            /** @description The app pool; null before the first app or project. */
+            pool: null | string;
+            /** @description The projects by name. */
+            projects: components["schemas"]["ProjectSummary"][];
+        };
+        /** @description A published port of a container or service. */
+        ContainerPort: {
+            /** @description The box's address it listens on; null for every address. */
+            hostIp: null | string;
+            /**
+             * Format: int32
+             * @description The port on the box; null when it is not published.
+             */
+            hostPort: null | number;
+            /**
+             * Format: int32
+             * @description The port in the container.
+             */
+            port: number;
+            /** @description tcp or udp. */
+            protocol: string;
+        };
         CopyLayoutRequest: {
             deviceId: string;
         };
@@ -6001,6 +6250,38 @@ export type components = {
         CreateBackupRequest: {
             /** @description The backup password: needed to restore, never stored. The same rules as for an account password. */
             password: string;
+        };
+        CreateProjectRequest: {
+            /**
+             * @description Whether its containers may reach the box's own services.
+             * @default false
+             */
+            boxAccess: boolean;
+            /** @description The Compose file. */
+            compose: string;
+            /** @description The project's name, typed in by the administrator, for a critical right. */
+            confirmCritical?: null | string;
+            /** @description The `.env` file; empty or null for none. */
+            environment?: null | string;
+            /** @description The group a service runs with in its container, by service, where the box cannot tell it itself. */
+            groups?: null | {
+                [key: string]: number;
+            };
+            /** @description The project's name; it stays. */
+            name: string;
+            /** @description The administrator's password for the step-up that rights with a high or critical tier need, unless the session holds one. */
+            password?: null | string;
+            /** @description The app pool, asked for only when the box has none yet. */
+            pool?: null | string;
+            /** @description The rights the administrator accepted; every one the file asks for and the project does not hold yet must be among them. */
+            rights?: null | string[];
+            /**
+             * @description Whether it starts right away.
+             * @default true
+             */
+            start: boolean;
+            /** @description The code of the second factor, when it is on. */
+            totpCode?: null | string;
         };
         CreateSupportBundleRequest: {
             /** @description What the bundle holds; at least one part. */
@@ -6367,7 +6648,7 @@ export type components = {
             }[];
         };
         /** @enum {string} */
-        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "backup.app.not_installed" | "backup.app.partial" | "backup.browse.closed" | "backup.check.failed" | "backup.destination.invalid" | "backup.destination.unavailable" | "backup.host_key.scan_failed" | "backup.job.busy" | "backup.job.invalid" | "backup.job.name_taken" | "backup.job.not_found" | "backup.job.unsupported" | "backup.mirror.repaired" | "backup.repair.incomplete" | "backup.repository.damaged" | "backup.repository.exists" | "backup.repository.locked" | "backup.repository.not_found" | "backup.repository.wrong_key" | "backup.restore.failed" | "backup.run.failed" | "backup.server.refused" | "backup.server.rsync_missing" | "backup.source.unavailable" | "backup.source.unsupported" | "backup.target.auth_failed" | "backup.target.host_key_changed" | "backup.target.in_use" | "backup.target.invalid" | "backup.target.name_taken" | "backup.target.not_found" | "backup.target.not_writable" | "backup.target.password_refused" | "backup.target.rsync_missing" | "backup.target.share_not_found" | "backup.target.unreachable" | "backup.test.failed" | "backup.version.not_found" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.apps.confirmation_required" | "fs.apps.root_fixed" | "fs.apps.trash_unsupported" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.quota.exceeded" | "fs.quota.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.in_use" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.system" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.disabled" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.disk.too_small" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_mirror" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.support.busy" | "system.support.no_space" | "system.support.not_found" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
+        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "backup.app.not_installed" | "backup.app.partial" | "backup.browse.closed" | "backup.check.failed" | "backup.destination.invalid" | "backup.destination.unavailable" | "backup.host_key.scan_failed" | "backup.job.busy" | "backup.job.invalid" | "backup.job.name_taken" | "backup.job.not_found" | "backup.job.unsupported" | "backup.mirror.repaired" | "backup.repair.incomplete" | "backup.repository.damaged" | "backup.repository.exists" | "backup.repository.locked" | "backup.repository.not_found" | "backup.repository.wrong_key" | "backup.restore.failed" | "backup.run.failed" | "backup.server.refused" | "backup.server.rsync_missing" | "backup.source.unavailable" | "backup.source.unsupported" | "backup.target.auth_failed" | "backup.target.host_key_changed" | "backup.target.in_use" | "backup.target.invalid" | "backup.target.name_taken" | "backup.target.not_found" | "backup.target.not_writable" | "backup.target.password_refused" | "backup.target.rsync_missing" | "backup.target.share_not_found" | "backup.target.unreachable" | "backup.test.failed" | "backup.version.not_found" | "containers.compose.invalid" | "containers.container.command_failed" | "containers.container.not_found" | "containers.image.pull_failed" | "containers.project.build_unsupported" | "containers.project.busy" | "containers.project.command_failed" | "containers.project.confirmation_required" | "containers.project.files_missing" | "containers.project.folder_missing" | "containers.project.folder_outside" | "containers.project.name_invalid" | "containers.project.name_taken" | "containers.project.not_found" | "containers.project.rights_required" | "containers.project.share_unavailable" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.apps.confirmation_required" | "fs.apps.root_fixed" | "fs.apps.trash_unsupported" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.quota.exceeded" | "fs.quota.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.in_use" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.system" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.disabled" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.disk.too_small" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_mirror" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.support.busy" | "system.support.no_space" | "system.support.not_found" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
         /** @description A failed client message. `id` is empty when the message could not be parsed. */
         ErrorMessage: {
             code: components["schemas"]["ErrorCode"];
@@ -6612,6 +6893,11 @@ export type components = {
             hostName: string;
             /** @description Domains tried for short names, at most six. */
             searchDomains: string[];
+        };
+        /** @description A right an administrator granted a project. One whose tier rose since, because the service now runs as the box's root, has to be granted again. */
+        GrantedRight: {
+            right: string;
+            tier: components["schemas"]["RiskTier"];
         };
         /** @description One grant of a user or a group. */
         GrantEntry: {
@@ -8079,6 +8365,113 @@ export type components = {
                 /** @description Owner's user name, or the numeric id when `/etc/passwd` does not know it. */
                 user: string;
             }[];
+        };
+        /** @description What the box read from a Compose file, before anything is saved. */
+        ProjectCheck: {
+            /** @description Variables the file uses without a value or a default; Compose takes an empty text. */
+            missingVariables: string[];
+            /** @description What it asks for beyond the isolation. */
+            rights: components["schemas"]["ProjectRight"][];
+            /** @description Its services. */
+            services: components["schemas"]["ProjectServiceInfo"][];
+            /** @description The shared folders it mounts. */
+            shares: components["schemas"]["ProjectShareMount"][];
+        };
+        ProjectCheckRequest: {
+            /** @description The Compose file. */
+            compose: string;
+            /** @description The `.env` file; empty or null for none. */
+            environment?: null | string;
+            /** @description The project's name: small letters, digits, `-` and `_`, at most 50. */
+            name: string;
+        };
+        /** @description A project with its files. */
+        ProjectDetails: {
+            /** @description Its Compose file. */
+            compose: string;
+            /** @description Its `.env` file. */
+            environment: string;
+            /** @description The project's folder on the box, which relative paths of the file start from. */
+            folder: string;
+            /** @description The groups an administrator set for its services. */
+            groups: {
+                [key: string]: number;
+            };
+            /** @description The project. */
+            project: components["schemas"]["ProjectSummary"];
+        };
+        /** @description Why a project does not run as wanted: an error code with its parameters. */
+        ProjectProblem: {
+            code: string;
+            params: Record<string, never>;
+        };
+        /** @description A right a project's file asks for beyond the isolation. */
+        ProjectRight: {
+            /** @description `host.network`, `device:/dev/dri`, `path:/srv` and the like. */
+            right: string;
+            /** @description The services of the file that ask for it. */
+            services: string[];
+            /** @description How much granting it asks for (D388). */
+            tier: components["schemas"]["RiskTier"];
+        };
+        /** @description A service of a project's file. */
+        ProjectServiceInfo: {
+            image: string;
+            name: string;
+            ports: components["schemas"]["ContainerPort"][];
+        };
+        /** @description A folder of a shared folder that a project mounts. */
+        ProjectShareMount: {
+            /** @description The folder in it, without a leading slash; empty for the whole shared folder. */
+            path: string;
+            /** @description The container only reads. */
+            readOnly: boolean;
+            /** @description The service. */
+            service: string;
+            /** @description Its name. */
+            share: string;
+            /**
+             * Format: int64
+             * @description The shared folder.
+             */
+            shareId: number;
+            /** @description Where the container sees it. */
+            target: string;
+        };
+        /**
+         * @description How a project stands, from its containers and what the administrator wants.
+         * @enum {unknown}
+         */
+        ProjectState: "running" | "partial" | "failed" | "stopped" | "working";
+        /** @description A project in the list. */
+        ProjectSummary: {
+            /** @description Whether its containers may reach the box's own services. */
+            boxAccess: boolean;
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: string;
+            /**
+             * Format: int64
+             * @description Its number, never given out again.
+             */
+            id: number;
+            /** @description Its name. */
+            name: string;
+            /** @description Why a project does not run as wanted: an error code with its parameters. */
+            problem: null | components["schemas"]["ProjectProblem"];
+            /** @description The granted rights. */
+            rights: components["schemas"]["GrantedRight"][];
+            /** @description How it stands. */
+            state: components["schemas"]["ProjectState"];
+            /**
+             * Format: date-time
+             * @description When its file or settings changed last.
+             */
+            updatedAt: string;
+            /** @description Whether it should run. */
+            wanted: boolean;
         };
         /** @description A user of the host's Basic Auth. */
         ProxyBasicAuthUser: {
@@ -10003,6 +10396,7 @@ export type components = {
             apps: components["schemas"]["AppList"];
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
+            containers: components["schemas"]["ContainerOverview"];
             "files/+/+": components["schemas"]["FolderChanges"];
             "files/recent": components["schemas"]["RecentFilesRevision"];
             jobs: components["schemas"]["Job"];
@@ -10029,6 +10423,7 @@ export type components = {
             apps: components["schemas"]["AppList"];
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
+            containers: components["schemas"]["ContainerOverview"];
             "files/+/+": components["schemas"]["FolderWatchState"];
             "files/recent": components["schemas"]["RecentFilesRevision"];
             jobs: components["schemas"]["JobList"];
@@ -10181,6 +10576,20 @@ export type components = {
         UpdateProblem: {
             code: string;
             params: Record<string, never>;
+        };
+        /** @description The same as CreateProjectRequest for an existing project; a running one starts again with the change. */
+        UpdateProjectRequest: {
+            /** @default false */
+            boxAccess: boolean;
+            compose: string;
+            confirmCritical?: null | string;
+            environment?: null | string;
+            groups?: null | {
+                [key: string]: number;
+            };
+            password?: null | string;
+            rights?: null | string[];
+            totpCode?: null | string;
         };
         UpdateSettingsRequest: {
             /** @description `stable` or `beta`. */
@@ -13687,6 +14096,386 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupHostKeyScan"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ListContainers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerOverview"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RestartContainer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    StartContainer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    StopContainer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CreateContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    GetContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetails"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    UpdateContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RemoveContainerProject: {
+        parameters: {
+            query: {
+                data: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    RestartContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    StartContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    StopContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    CheckContainerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCheck"];
                 };
             };
             /** @description Problem details with a stable error code. */

@@ -6,6 +6,7 @@ using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Backup;
 using Pithyx.Daemon.Backups;
 using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Containers;
 using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Files;
@@ -111,6 +112,9 @@ builder.Services.AddPithyxFileServices(new FileServiceOptions(
     TlsDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "tls"),
     FtpPort: int.TryParse(builder.Configuration["PITHYX_FTP_PORT"], System.Globalization.CultureInfo.InvariantCulture, out var ftpPort) ? ftpPort : mode == DaemonMode.Real ? 21 : 0));
 builder.Services.AddPithyxFiles();
+string RunFolder(string name) => mode == DaemonMode.Real ? "/run/pithyx/" + name : Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", name);
+// Before the apps: the projects mount their shared folders before anything starts Docker.
+builder.Services.AddPithyxContainers(new ProjectRuntimeOptions(RunFolder("projects")), new ComposeConfigOptions(RunFolder("compose")));
 builder.Services.AddPithyxApps(
     mode == DaemonMode.Real
         ? new AppStorageOptions(UseZfs: true, FolderRoot: "/")
@@ -134,7 +138,6 @@ builder.Services.AddPithyxInstaller(installer);
 builder.Services.AddPithyxBackup(mode == DaemonMode.Real
     ? new BackupOptions(Apply: true, TlsDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "tls"), SshDirectory: "/etc/ssh", ShadowPath: "/etc/shadow", WorkDirectory: "/run/pithyx/backup")
     : new BackupOptions(Apply: false, TlsDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "tls"), SshDirectory: null, ShadowPath: null, WorkDirectory: Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", "backup-work")));
-string RunFolder(string name) => mode == DaemonMode.Real ? "/run/pithyx/" + name : Path.Combine(Path.GetDirectoryName(paths.DatabasePath) ?? ".", name);
 builder.Services.AddPithyxBackups(new BackupBrowserOptions(RunFolder("backup-browse")), new BackupSmbOptions(RunFolder(BackupSmb.RootName)));
 builder.Services.AddPithyxSupport(new SupportBundleOptions(Path.Combine(paths.CacheDirectory, "support"), MemoryDumps: mode == DaemonMode.Real));
 builder.Services.AddSingleton<DiskInventory>();
@@ -327,6 +330,7 @@ if (!installer.Active)
     api.MapBackupJobEndpoints();
     api.MapSupportEndpoints();
     api.MapAppEndpoints();
+    api.MapContainerEndpoints();
     Pithyx.Daemon.Apps.Catalog.StoreEndpoints.MapStoreEndpoints(api);
     api.MapAppTokenEndpoint();
     api.MapAppApi();

@@ -4,7 +4,7 @@ description: 'Building, running in simulation, tests and the integration suites 
 status: ready
 audience: developer
 sidebar:
-  order: 4
+  order: 5
 ---
 
 You can build and run the daemon on any Linux machine without ZFS or root: simulation mode answers system commands from recorded fixtures, and the unit tests run against an in-memory daemon with a fake clock. Only the storage, Docker and network integration suites need a dedicated virtual machine.

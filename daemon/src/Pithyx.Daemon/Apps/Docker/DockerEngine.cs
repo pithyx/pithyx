@@ -180,6 +180,66 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
         }
     }
 
+    /// <summary>Follows the events of every container until the Engine stops or the token is cancelled.</summary>
+    public async IAsyncEnumerable<Containers.ContainerEvent> ContainerEventsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var filters = Uri.EscapeDataString(JsonSerializer.Serialize(new Dictionary<string, string[]>
+        {
+            ["type"] = ["container"],
+            ["event"] = ["create", "start", "die", "oom", "stop", "pause", "unpause", "rename", "destroy", "health_status"],
+        }));
+        using var response = await _client.GetAsync($"events?filters={filters}", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken));
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (DockerResponses.ContainerEvent(line) is { } item)
+            {
+                yield return item;
+            }
+        }
+    }
+
+    /// <summary>Starts, stops or restarts a container; one that is in the wanted state already is no error.</summary>
+    public async Task ControlAsync(string id, string action, CancellationToken cancellationToken)
+    {
+        using var response = await _client.PostAsync($"containers/{Uri.EscapeDataString(id)}/{action}", null, cancellationToken);
+        if (response.StatusCode != HttpStatusCode.NotModified)
+        {
+            await RequireSuccessAsync(response, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Pulls an image by the name a project's file has, for one architecture or the Engine's own, and reports the layers'
+    /// bytes as they arrive.
+    /// </summary>
+    public async Task PullAsync(string image, string? platform, Action<long, long> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(progress);
+        // Without a tag or digest the Engine would pull every tag.
+        var name = image.Contains('@', StringComparison.Ordinal) || image[(image.LastIndexOf('/') + 1)..].Contains(':', StringComparison.Ordinal) ? image : image + ":latest";
+        var query = $"images/create?fromImage={Uri.EscapeDataString(name)}" + (platform is null ? "" : $"&platform={Uri.EscapeDataString(platform)}");
+        using var request = new HttpRequestMessage(HttpMethod.Post, query);
+        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken));
+        var layers = new Dictionary<string, (long Done, long Total)>(StringComparer.Ordinal);
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (DockerResponses.StreamError(line) is { } error)
+            {
+                throw new DockerEngineException(error);
+            }
+            if (DockerResponses.LayerProgress(line) is { } layer)
+            {
+                layers[layer.Id] = (layer.Done, layer.Total);
+                progress(layers.Values.Sum(value => value.Done), layers.Values.Sum(value => value.Total));
+            }
+        }
+    }
+
     /// <summary>The Engine's JSON for a path such as <c>containers/&lt;id&gt;/json</c>, or null when it does not know the object.</summary>
     public async Task<JsonDocument?> InspectAsync(string path, CancellationToken cancellationToken)
     {

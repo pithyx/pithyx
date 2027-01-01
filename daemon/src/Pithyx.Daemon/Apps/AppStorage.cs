@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Dapper;
 using Pithyx.Daemon.Commands;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Storage;
@@ -26,6 +28,46 @@ public sealed class AppStorage(ICommandRunner commands, PoolInventory pools, Sys
     public const string CurrentLink = "current";
     public const string VolumesFolder = "volumes";
     public const string RunFolder = "run";
+
+    /// <summary>
+    /// The pool for the data of a new app or project: the app pool, or the requested one while the box has none or nothing
+    /// lives on it.
+    /// </summary>
+    /// <param name="current">The app pool.</param>
+    /// <param name="inUse">Whether an app or a project lives on it.</param>
+    /// <param name="requested">The pool the administrator chose.</param>
+    public static string ChoosePool(string? current, bool inUse, string? requested)
+    {
+        if (current is not null && (requested is null || requested == current))
+        {
+            return current;
+        }
+        if (requested is null)
+        {
+            throw new PithyxException(ErrorCodes.AppPoolRequired);
+        }
+        if (current is not null && inUse)
+        {
+            throw new PithyxException(ErrorCodes.AppPoolFixed, new Dictionary<string, object?> { ["pool"] = current });
+        }
+        return requested;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="pool"/> the app pool in the transaction that adds an app or a project: two first ones may have
+    /// chosen different pools, and the one that commits first fixes it.
+    /// </summary>
+    public static async Task FixPoolAsync(DbConnection connection, DbTransaction transaction, string pool)
+    {
+        var fixedPool = await connection.ExecuteScalarAsync<string?>(
+            "SELECT value FROM settings WHERE key = @key AND (EXISTS (SELECT 1 FROM apps) OR EXISTS (SELECT 1 FROM container_projects))", new { key = AppRegistry.PoolSetting }, transaction);
+        if (fixedPool is not null && fixedPool != pool)
+        {
+            throw new PithyxException(ErrorCodes.AppPoolFixed, new Dictionary<string, object?> { ["pool"] = fixedPool });
+        }
+        await connection.ExecuteAsync(
+            "INSERT INTO settings (key, value) VALUES (@key, @pool) ON CONFLICT (key) DO UPDATE SET value = excluded.value", new { key = AppRegistry.PoolSetting, pool }, transaction);
+    }
 
     /// <summary>Throws <see cref="ErrorCodes.AppPoolUnavailable"/> unless <paramref name="pool"/> can take app data now.</summary>
     public void RequirePool(string pool)

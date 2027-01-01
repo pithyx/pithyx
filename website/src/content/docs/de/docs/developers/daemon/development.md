@@ -4,7 +4,7 @@ description: 'Bauen, in der Simulation starten, Tests und die Integrationssuiten
 status: ready
 audience: developer
 sidebar:
-  order: 4
+  order: 5
 ---
 
 Du kannst den Daemon auf jeder Linux-Maschine ohne ZFS oder root bauen und starten: Der Simulationsmodus beantwortet Systembefehle aus aufgezeichneten Fixtures, und die Unit-Tests laufen gegen einen In-Memory-Daemon mit einer Fake-Uhr. Nur die Integrationssuiten für Speicher, Docker und Netzwerk brauchen eine eigene virtuelle Maschine.

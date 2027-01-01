@@ -16,8 +16,9 @@ Rules for `daemon/`; the root `CLAUDE.md` applies as well.
 - No external services. The daemon is one binary plus one SQLite database (WAL) on the system disk. No Postgres, no Redis, no S3 for daemon state.
 - Caching, job queues and event fan-out are in-process (`SystemStateService`, `Channels`, `BackgroundService`). Job state is persisted in SQLite.
 - User files live on the pool filesystem so SMB, SFTP, WebDAV, FTP and snapshots see the same data.
-- Docker is controlled through the Engine API on the Unix socket, not by parsing CLI output. Engine `/events` feed `AppBackendSupervisor` (D324); only `docker compose up --wait` (and down) runs as a job through `ICommandRunner`. Docker (Debian's `docker.io`, `docker-cli`, `docker-compose`) runs only while a backend app is installed and the app pool is mounted.
+- Docker is controlled through the Engine API on the Unix socket, not by parsing CLI output. Engine `/events` feed `AppBackendSupervisor` (D324); only `docker compose up --wait` (and down) runs as a job through `ICommandRunner`. Docker (Debian's `docker.io`, `docker-cli`, `docker-compose`) runs only while a backend app is installed or a container project exists (D447) and the app pool is mounted.
 - The apps module is `Apps/`: `Manifest/` (`AppId`, `ManifestValidator` with JsonSchema.Net, `IconValidator`), `Compose/` (`ComposeValidator` on the shared allowlist, `ComposeRewriter` as a pure function), `Proxy/` (YARP forwarder, routes resolved per request, D323), `Docker/` (`DockerHost`, `DockerEngine`, `AppBackendRuntime`, `AppBackendSupervisor` with the lifecycle `BackendLifecycle` and `CronSchedule`, D324, D327), `Catalog/` (`CatalogValidator` for `catalog.json` and `index.json`, `IndexSignature` with Ed25519 through NSec, `CatalogRules` for pull requests to a catalog, all on the shared corpus, D330; `CatalogGit`, the hardened git, and `StoreService` with the catalogs, their copies, the daily check, updates and the API under `/api/store/`, D334), `AppTokens`, `AppFrontendHosting`, `CoreApps`. Each app gets a uid from 40000 to 49999 (`UidAllocator.AllocateAppAsync`) and its own internal network; container output comes from journald into the source `app/<id>`.
+- The containers module is `Containers/` (D447): Compose projects of the administrators with the whole Compose format. `ComposeConfig` (`docker compose config` as the remapped root), `ProjectFile` (rights, mounts and groups of a file, pure), `ProjectRewriter` (the file the box runs, pure), `ProjectRuntime` (images, id-mapped mounts, `docker compose`), `ProjectStorage` (datasets), `ProjectSupervisor` (start, retries, pools that go and come), `ContainerWatcher` with `ContainerStates` (every container on the box from the Engine's events), `ProjectService` (consent, jobs) and the topic `containers`.
 - SQLite is the source of truth for users and groups. The daemon provisions Linux users and Samba entries from it.
 - No read request ever spawns a process. Actions that need a CLI (for example `docker compose`) run as jobs with progress. `SystemStateService` keeps disks, pools, shares and containers in memory, updated by events (udev, zed, Docker) and polling only where no events exist.
 - Derived, expensive data is cached in memory (no `HybridCache` yet). Anything that must survive a restart goes to SQLite.
@@ -39,12 +40,15 @@ Rules for `daemon/`; the root `CLAUDE.md` applies as well.
 /run/pithyx/sftp/    SFTP views: one chroot per user with bind mounts of its shared folders and homes (home, for administrators homes/<folder>), rebuilt at start
 /run/pithyx/backup/  a checked configuration backup's database until it is restored (tmpfs, never on a disk)
 /run/pithyx/docker-proxy/  <id>.sock: an app's Docker socket of the filtering proxy (D387), while its backend runs
+/run/pithyx/projects/<id>/  shared folders as the containers of a project see them (id-mapped bind mounts, D447); <id>.started while it runs
+/run/pithyx/compose/  a Compose file while the box checks it (tmpfs, it may hold passwords)
 /run/pithyx/backup-stage  a backup run's tmpfs with its snapshots, only inside the run's private mount namespace (D415); empty on the host
 /run/pithyx/backup-smb/  network folders of backup targets, mounted per restic call or file operation (D437), root only
 /run/pithyx/usb-key/  where a USB stick with pool keys is mounted while its key files are read or written (D385), unmounted right after
 /<pool>/homes/<user>  a user's home (dataset <pool>/pithyx/homes/<user> on the home pool, setting homes.pool, D348); a deleted user's kept home is <user>.deleted-<uid>
 /<pool>/.pithyx/     app data, volumes
 /<pool>/.pithyx/apps/<id>/  one app (dataset <pool>/pithyx/apps/<id>): versions/<version>, current, volumes/, run/
+/<pool>/.pithyx/projects/<name>/  one container project (dataset <pool>/pithyx/projects/<name>, D447): files/ (compose.yaml, .env), volumes/, run/ (the rewritten file and its mounts)
 /<pool>/.pithyx/docker/     Docker's data root on the app pool (setting apps.pool, chosen at the first install)
 /<pool>/.pithyx/cache/  the pool's thumbnails and other derived data (<pool>/pithyx/cache, hidden)
 /<pool>/.pithyx/backup-cache/  restic's cache of the backup jobs whose first source is on this pool (dataset <pool>/pithyx/backup-cache, D415)

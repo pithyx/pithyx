@@ -1,0 +1,77 @@
+x-common: &common
+  restart: always
+  environment:
+    TZ: ${TZ:-Europe/Berlin}
+    PGID: "1000"
+services:
+  web:
+    <<: *common
+    image: nginx:${TAG}
+    container_name: demo-web
+    ports:
+      - "8080:80"
+      - "127.0.0.1:8443:443/tcp"
+      - "5353:53/udp"
+      - "7000-7001:7000-7001"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+      - data:/data
+      - /tank/media/films:/films:ro
+      - /tank/media:/media
+      - /etc/localtime:/etc/localtime:ro
+      - type: bind
+        source: /srv/other
+        target: /other
+      - /anonymous
+    depends_on: [db]
+    labels: ["a=b"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+  db:
+    image: postgres:16
+    user: "999:999"
+    environment:
+      - POSTGRES_PASSWORD=pa$$word
+      - EMPTY
+    volumes:
+      - db:/var/lib/postgresql/data
+      - linked:/linked
+    networks: [inside]
+  agent:
+    image: ghcr.io/example/agent
+    network_mode: host
+    pid: host
+    privileged: true
+    cap_add: [SYS_PTRACE, CAP_NET_ADMIN]
+    devices: [/dev/kmsg, "/dev/dri:/dev/dri", "/dev/sdb:/dev/sdb:r"]
+    device_cgroup_rules: ["c 188:* rmw"]
+    security_opt: ["apparmor:unconfined", "no-new-privileges:true"]
+    logging: { driver: local }
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /etc:/host/etc:ro
+    secrets: [token]
+    configs:
+      - source: conf
+        target: /conf
+  sidecar:
+    image: alpine
+    network_mode: "service:agent"
+    volumes:
+      - /root:/r
+  probe:
+    image: alpine
+    network_mode: bridge
+networks:
+  inside: { internal: true }
+  outer: { external: true, name: proxy }
+  lan: { driver: macvlan, driver_opts: { parent: eth0 } }
+volumes:
+  data:
+  db: {}
+  linked:
+    driver_opts: { type: none, o: bind, device: /srv/linked }
+secrets:
+  token: { file: ./token.txt }
+configs:
+  conf: { file: /opt/conf }

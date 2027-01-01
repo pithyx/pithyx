@@ -8,6 +8,7 @@ using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Audit;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Commands;
+using Pithyx.Daemon.Containers;
 using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Jobs;
@@ -35,6 +36,7 @@ public sealed partial class BackupJobService(
     ShareService shares,
     LostShares lost,
     BackupApps apps,
+    ProjectSupervisor projects,
     PoolInventory pools,
     ICommandRunner commands,
     JobService jobs,

@@ -1,0 +1,114 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Pithyx.Daemon.Auth;
+using Pithyx.Daemon.Errors;
+using Pithyx.Daemon.Hosting;
+using Pithyx.Daemon.Jobs;
+
+namespace Pithyx.Daemon.Containers;
+
+/// <summary>Compose projects and containers (#522, D447), for administrators.</summary>
+public static class ContainerEndpoints
+{
+    /// <param name="services">The daemon's services; the store apps, which bring Docker, are added next to them.</param>
+    /// <param name="runtime">Where the shared folders of running projects are mounted.</param>
+    /// <param name="compose">Where a Compose file lies while it is checked.</param>
+    public static IServiceCollection AddPithyxContainers(this IServiceCollection services, ProjectRuntimeOptions runtime, ComposeConfigOptions compose)
+    {
+        services.AddSingleton(runtime);
+        services.AddSingleton(compose);
+        services.AddSingleton<ComposeConfig>();
+        services.AddSingleton<ContainerStates>();
+        services.AddSingleton<ProjectRegistry>();
+        services.AddSingleton<ProjectStorage>();
+        services.AddSingleton<ProjectRuntime>();
+        services.AddSingleton<ContainerWatcher>();
+        services.AddSingleton<ProjectSupervisor>();
+        services.AddSingleton<ContainerOverviews>();
+        services.AddSingleton(provider => provider.GetRequiredService<ContainerOverviews>().Definition());
+        services.AddSingleton<ProjectService>();
+        if (!BuildTimeDocument.IsGenerating)
+        {
+            services.AddHostedService(provider => provider.GetRequiredService<ContainerWatcher>());
+            services.AddHostedService(provider => provider.GetRequiredService<ProjectSupervisor>());
+            services.AddHostedService<ContainerChangePublisher>();
+        }
+        return services;
+    }
+
+    public static void MapContainerEndpoints(this RouteGroupBuilder api)
+    {
+        var containers = api.MapGroup("/containers").WithTags("Containers").RequireAuthorization(Policies.Admin);
+        containers.MapGet("", (ContainerOverviews overviews) => TypedResults.Ok(overviews.Current()))
+            .WithName("ListContainers")
+            .WithDescription("Administrators only. Every Compose project with its state and every container on the box, also those of store apps (appId). The topic containers carries the same and its changes.");
+        containers.MapPost("/projects/check", async Task<Ok<ProjectCheck>> (ProjectCheckRequest request, ProjectService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.CheckAsync(request, cancellationToken)))
+            .WithName("CheckContainerProject")
+            .WithDescription("Administrators only. Reads a Compose file with its .env without saving anything: its services, the rights it asks for beyond the isolation with their risk tier, the shared folders it mounts and the variables without a value.");
+        containers.MapPost("/projects", async Task<Accepted<Job>> (CreateProjectRequest request, ProjectService service, StepUps stepUps, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                ArgumentNullException.ThrowIfNull(request);
+                await StepUpAsync(stepUps, context, request.Password, request.TotpCode, cancellationToken);
+                return Started(await service.CreateAsync(context.User, request, cancellationToken));
+            })
+            .WithName("CreateContainerProject")
+            .WithDescription("Administrators only. Creates a project from a Compose file as a job, whose result names its id, and starts it unless start is false. The first app or project needs pool. Every right the file asks for must be in rights (containers.project.rights_required otherwise); high and critical ones need a step-up (password, or one of this session made in the last five minutes), a critical one also the project's name in confirmCritical.");
+        containers.MapGet("/projects/{id:long}", async Task<Ok<ProjectDetails>> (long id, ProjectService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.DetailsAsync(id, cancellationToken)))
+            .WithName("GetContainerProject")
+            .WithDescription("Administrators only. A project with its Compose file, its .env and its folder on the box.");
+        containers.MapPut("/projects/{id:long}", async Task<Accepted<Job>> (long id, UpdateProjectRequest request, ProjectService service, StepUps stepUps, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                ArgumentNullException.ThrowIfNull(request);
+                await StepUpAsync(stepUps, context, request.Password, request.TotpCode, cancellationToken);
+                return Started(await service.UpdateAsync(context.User, id, request, cancellationToken));
+            })
+            .WithName("UpdateContainerProject")
+            .WithDescription("Administrators only. Replaces a project's Compose file, .env and settings as a job; a project that should run applies them at once, and only containers that changed are made again. Rights the project does not hold yet ask for the same consent as at its creation.");
+        containers.MapPost("/projects/{id:long}/start", async Task<Accepted<Job>> (long id, ProjectService service, HttpContext context, CancellationToken cancellationToken) =>
+                Started(await service.StartProjectAsync(context.User, id, cancellationToken)))
+            .WithName("StartContainerProject")
+            .WithDescription("Administrators only. Starts a project as a job: downloads missing images, then makes and starts its containers. It starts again with the box from then on.");
+        containers.MapPost("/projects/{id:long}/stop", async Task<Accepted<Job>> (long id, ProjectService service, HttpContext context, CancellationToken cancellationToken) =>
+                Started(await service.StopProjectAsync(context.User, id, cancellationToken)))
+            .WithName("StopContainerProject")
+            .WithDescription("Administrators only. Stops a project's containers as a job; they stay with their output, and the project stays stopped when the box restarts.");
+        containers.MapPost("/projects/{id:long}/restart", async Task<Accepted<Job>> (long id, ProjectService service, HttpContext context, CancellationToken cancellationToken) =>
+                Started(await service.RestartProjectAsync(context.User, id, cancellationToken)))
+            .WithName("RestartContainerProject")
+            .WithDescription("Administrators only. Stops a project and starts it again as a job.");
+        containers.MapDelete("/projects/{id:long}", async Task<Accepted<Job>> (long id, [FromQuery] string data, ProjectService service, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                if (!(data is "keep" or "delete" && Enum.TryParse<ProjectDataChoice>(data, ignoreCase: true, out var choice)))
+                {
+                    throw new PithyxException(ErrorCodes.RequestBodyInvalid);
+                }
+                return Started(await service.RemoveAsync(context.User, id, choice, cancellationToken));
+            })
+            .WithName("RemoveContainerProject")
+            .WithDescription("Administrators only. Removes a project with its containers and networks as a job: data=keep leaves its files and volumes on the app pool for a later project with the same name, data=delete destroys them with every snapshot. Shared folders are never touched.");
+        foreach (var (action, name, description) in new[]
+        {
+            ("start", "StartContainer", "Starts a container as a job."),
+            ("stop", "StopContainer", "Stops a container as a job; it gets 30 seconds to end by itself. Its project keeps whether it should run, so its next start brings the container back."),
+            ("restart", "RestartContainer", "Stops a container and starts it again as a job."),
+        })
+        {
+            containers.MapPost("/{containerId}/" + action, async Task<Accepted<Job>> (string containerId, ProjectService service, HttpContext context, CancellationToken cancellationToken) =>
+                    Started(await service.ControlAsync(context.User, containerId, action, cancellationToken)))
+                .WithName(name)
+                .WithDescription("Administrators only. " + description);
+        }
+    }
+
+    private static Accepted<Job> Started(Job job) => TypedResults.Accepted($"/api/jobs/{job.Id}", job);
+
+    private static async Task StepUpAsync(StepUps stepUps, HttpContext context, string? password, string? totpCode, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrEmpty(password))
+        {
+            await stepUps.EnsureAsync(context, password, totpCode, cancellationToken);
+        }
+    }
+}

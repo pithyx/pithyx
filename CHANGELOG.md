@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Container projects in the daemon and its API, the base of the planned containers app: a Docker Compose file with its `.env` runs next to the store apps, isolated from the box by default. What a file asks for beyond that is shown with its risk and granted by an administrator, shared folders work without changing their rights, and named volumes live in the project's own dataset on the app pool (D447, #522).
+
+### Fixed
+
+- Apps with access to Docker (`docker.socket`) no longer lose an answer now and then on a busy box (#537).
+
 ## [1.4.1] - 2026-12-31
 
 Still codename Phoenix (D374). Mostly fixes for the **Backup** app, found by tests on a box with a real disk and rented storage whose files, connection, power and stored data were broken on purpose: a backup with lost data can be restored and cleaned up again, and restored files keep their owner and rights. Also new: a pool of a single disk becomes a mirror, failed storage commands say why, SAS disks warn before they fail, and the image brings the guest agent for virtual machines. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.1. Like the releases before it is marked beta on the stable channel. A box on 1.0.0 or newer updates to it with one file.

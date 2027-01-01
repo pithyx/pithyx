@@ -222,6 +222,9 @@ public sealed partial class BackupJobService
                 await commands.RunAsync(SnapshotPlans.Release(dataset, snapshot.Name), cancellationToken);
             }
         }
+        // A container project that mounts the shared folder around it would keep it busy.
+        var mounted = pools.Current.Datasets.Where(entry => entry.Name == dataset).Select(entry => entry.MountPoint).OfType<string>().ToList();
+        await using var hold = await projects.HoldBelowAsync(mounted, cancellationToken);
         var result = await commands.RunAsync(ZfsPlans.DestroyPullDataset(dataset), cancellationToken);
         if (result.ExitCode != 0)
         {

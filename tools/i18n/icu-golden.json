@@ -315,7 +315,7 @@
       "params": {
         "pool": "tank"
       },
-      "expected": "Apps live on the pool tank. They cannot move to another pool while an app is installed."
+      "expected": "Apps and containers live on the pool tank. They cannot move to another pool while an app is installed or a project exists."
     },
     "app.pool.required": {
       "params": {},
@@ -526,6 +526,102 @@
         "reason": "refused"
       },
       "expected": "The box could not reach the server (the port is closed)."
+    },
+    "containers.compose.invalid": {
+      "params": {
+        "reason": "yaml: line 2: did not find expected node content"
+      },
+      "expected": "The Compose file cannot be used: yaml: line 2: did not find expected node content"
+    },
+    "containers.container.command_failed": {
+      "params": {
+        "name": "media-web-1",
+        "reason": "port is already allocated"
+      },
+      "expected": "Docker refused this for the container media-web-1: port is already allocated"
+    },
+    "containers.container.not_found": {
+      "params": {},
+      "expected": "This container is gone. A project that starts again may have new ones."
+    },
+    "containers.image.pull_failed": {
+      "params": {
+        "image": "nginx:1",
+        "reason": "manifest unknown"
+      },
+      "expected": "The image nginx:1 could not be downloaded: manifest unknown"
+    },
+    "containers.project.build_unsupported": {
+      "params": {
+        "service": "web"
+      },
+      "expected": "The service web builds its image itself (build), which the box cannot do yet. Name a finished image instead."
+    },
+    "containers.project.busy": {
+      "params": {
+        "name": "media"
+      },
+      "expected": "The project media is being started, stopped, changed or removed right now. Wait until that is done."
+    },
+    "containers.project.command_failed": {
+      "params": {
+        "exitCode": 1,
+        "reason": "port is already allocated"
+      },
+      "expected": "Docker Compose ended with an error (exit code 1): port is already allocated"
+    },
+    "containers.project.confirmation_required": {
+      "params": {
+        "right": "host.full"
+      },
+      "expected": "The right host.full gives the project full control of the box. Type the project's name to grant it."
+    },
+    "containers.project.files_missing": {
+      "params": {},
+      "expected": "The project's Compose file is not on the app pool any more."
+    },
+    "containers.project.folder_missing": {
+      "params": {
+        "path": "/tank/media/films"
+      },
+      "expected": "The folder /tank/media/films does not exist. Create it or change the project."
+    },
+    "containers.project.folder_outside": {
+      "params": {
+        "path": "/tank/.pithyx/projects/media/files/data"
+      },
+      "expected": "A link leads /tank/.pithyx/projects/media/files/data out of its folder, so the box does not mount it."
+    },
+    "containers.project.name_invalid": {
+      "params": {
+        "name": "Media"
+      },
+      "expected": "A project's name has small letters, digits, - and _, starts with a letter or digit and has at most 50 characters. It cannot start with pithyx-."
+    },
+    "containers.project.name_taken": {
+      "params": {
+        "name": "media"
+      },
+      "expected": "There is a project named media already."
+    },
+    "containers.project.not_found": {
+      "params": {
+        "id": 7
+      },
+      "expected": "This project does not exist any more."
+    },
+    "containers.project.rights_required": {
+      "params": {
+        "rights": "host.network, device:/dev/dri"
+      },
+      "expected": "The project asks for rights nobody granted yet: host.network, device:/dev/dri"
+    },
+    "containers.project.share_unavailable": {
+      "params": {
+        "share": "Media",
+        "reason": "locked"
+      },
+      "expected": "The project needs the shared folder Media, which cannot be reached (its pool is locked)."
     },
     "desktop.device.not_found": {
       "params": {},
