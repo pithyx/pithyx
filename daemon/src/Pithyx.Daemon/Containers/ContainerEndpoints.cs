@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Hosting;
@@ -26,12 +27,16 @@ public static class ContainerEndpoints
         services.AddSingleton<ProjectSupervisor>();
         services.AddSingleton<ContainerOverviews>();
         services.AddSingleton(provider => provider.GetRequiredService<ContainerOverviews>().Definition());
+        services.AddSingleton(provider => ContainerUsageMonitor.Definition(provider.GetRequiredService<ContainerUsageSampler>()));
+        services.AddSingleton<ContainerUsageSampler>();
+        services.AddSingleton<ProjectIcons>();
         services.AddSingleton<ProjectService>();
         if (!BuildTimeDocument.IsGenerating)
         {
             services.AddHostedService(provider => provider.GetRequiredService<ContainerWatcher>());
             services.AddHostedService(provider => provider.GetRequiredService<ProjectSupervisor>());
             services.AddHostedService<ContainerChangePublisher>();
+            services.AddHostedService<ContainerUsageMonitor>();
         }
         return services;
     }
@@ -42,6 +47,14 @@ public static class ContainerEndpoints
         containers.MapGet("", (ContainerOverviews overviews) => TypedResults.Ok(overviews.Current()))
             .WithName("ListContainers")
             .WithDescription("Administrators only. Every Compose project with its state and every container on the box, also those of store apps (appId). The topic containers carries the same and its changes.");
+        containers.MapPut("/settings", async Task<NoContent> (ContainerSettings request, ProjectRegistry projects, CancellationToken cancellationToken) =>
+            {
+                ArgumentNullException.ThrowIfNull(request);
+                await projects.SetShowSystemAsync(request.ShowSystem, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("SetContainerSettings")
+            .WithDescription("Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way.");
         containers.MapPost("/projects/check", async Task<Ok<ProjectCheck>> (ProjectCheckRequest request, ProjectService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.CheckAsync(request, cancellationToken)))
             .WithName("CheckContainerProject")
@@ -88,6 +101,31 @@ public static class ContainerEndpoints
             })
             .WithName("RemoveContainerProject")
             .WithDescription("Administrators only. Removes a project with its containers and networks as a job: data=keep leaves its files and volumes on the app pool for a later project with the same name, data=delete destroys them with every snapshot. Shared folders are never touched.");
+        containers.MapGet("/projects/{id:long}/icon", IconAsync)
+            .WithName("GetContainerProjectIcon")
+            .WithDescription("Administrators only. The picture of a project (the address in its icon), served so that nothing in it can run or load anything.");
+        containers.MapPut("/projects/{id:long}/icon", async Task<NoContent> (long id, ProjectIcons icons, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                await icons.SetPictureAsync(id, context.Request.Body, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("UploadContainerProjectIcon")
+            .WithDescription("Administrators only. Shows a project with a picture, the raw body: PNG, JPEG, WebP, GIF, ICO or SVG, at most 512 KB.");
+        containers.MapPut("/projects/{id:long}/icon/symbol", async Task<NoContent> (long id, ProjectSymbolRequest request, ProjectIcons icons, CancellationToken cancellationToken) =>
+            {
+                ArgumentNullException.ThrowIfNull(request);
+                await icons.SetSymbolAsync(id, request.Symbol, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("SetContainerProjectSymbol")
+            .WithDescription("Administrators only. Shows a project with one of the desktop's symbols, or with null the default; its picture goes.");
+        containers.MapPost("/projects/{id:long}/icon/fetch", async Task<NoContent> (long id, ProjectIcons icons, CancellationToken cancellationToken) =>
+            {
+                await icons.FetchAsync(id, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("FetchContainerProjectIcon")
+            .WithDescription("Administrators only. Takes the icon the project's web interface names, asked on the published ports of its running containers and nowhere else.");
         foreach (var (action, name, description) in new[]
         {
             ("start", "StartContainer", "Starts a container as a job."),
@@ -100,6 +138,17 @@ public static class ContainerEndpoints
                 .WithName(name)
                 .WithDescription("Administrators only. " + description);
         }
+    }
+
+    private static async Task<FileContentHttpResult> IconAsync(long id, ProjectIcons icons, HttpContext context, CancellationToken cancellationToken)
+    {
+        var picture = await icons.PictureAsync(id, cancellationToken);
+        var headers = context.Response.Headers;
+        headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        // The address carries the picture's version.
+        headers[HeaderNames.CacheControl] = "private, max-age=86400";
+        return TypedResults.File(picture.Data, picture.ContentType);
     }
 
     private static Accepted<Job> Started(Job job) => TypedResults.Accepted($"/api/jobs/{job.Id}", job);

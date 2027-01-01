@@ -1311,6 +1311,7 @@ export function sampleApp(
       locale: i18next.language,
       timeZone: 'Europe/Berlin',
       session: options.session ?? null,
+      user: { id: 1, name: 'ada', displayName: 'Ada Admin', isAdmin: true, twoFactor: false },
     },
     format,
     call: (method: string, params: unknown) => Promise.resolve(answer(method, params, extra)),

@@ -17,7 +17,7 @@ Welche Apps zu Pithyx gehören und wofür jede da ist, steht unter [Die Apps im 
 
 - **Dateien** und **Betrachter** stehen neuen Benutzern standardmäßig zur Verfügung.
 - **Persönliche Einstellungen** und **Über Pithyx** stehen allen offen.
-- **Einstellungen**, **Backup**, **Store**, **Protokoll-Center** und **Ressourcenmonitor** sind für Administratoren.
+- **Einstellungen**, **Backup**, **Store**, **Container**, **Protokoll-Center** und **Ressourcenmonitor** sind für Administratoren.
 - Apps, die ein Administrator installiert hat, erscheinen bei den Benutzern, die der Administrator gewählt hat. Frag einen Administrator, wenn dir eine App fehlt.
 
 Liegen die Daten einer App auf einem Pool, der offline oder gesperrt ist, lässt sich die App erst öffnen, wenn der Pool wieder da ist.
@@ -26,7 +26,7 @@ Liegen die Daten einer App auf einem Pool, der offline oder gesperrt ist, lässt
 
 Eine App entscheidet, wie viele Fenster sie haben darf:
 
-- **Ein Fenster:** Öffnest du die App erneut, kommt ihr Fenster nach vorn, statt ein zweites zu öffnen. Das gilt pro Gerät, ein anderer Browser hat also sein eigenes Fenster. Einstellungen, Persönliche Einstellungen, Ressourcenmonitor, Protokoll-Center, Über Pithyx, der Store und Backup funktionieren so.
+- **Ein Fenster:** Öffnest du die App erneut, kommt ihr Fenster nach vorn, statt ein zweites zu öffnen. Das gilt pro Gerät, ein anderer Browser hat also sein eigenes Fenster. Einstellungen, Persönliche Einstellungen, Ressourcenmonitor, Protokoll-Center, Über Pithyx, der Store, Backup und Container funktionieren so.
 - **Mehrere Fenster:** Jeder Klick öffnet ein neues Fenster. Dateien und Betrachter funktionieren so.
 
 Fenster kommen zurück, nachdem du die Seite neu geladen oder dich erneut angemeldet hast. Siehe [Layout pro Gerät](/de/docs/user/desktop/#layout-pro-gerät). Insgesamt kannst du 50 Fenster offen haben.

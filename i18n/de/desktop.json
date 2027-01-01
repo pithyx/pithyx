@@ -238,7 +238,8 @@
         "about": "Über Pithyx",
         "store": "Store",
         "preferences": "Persönliche Einstellungen",
-        "backup": "Backup"
+        "backup": "Backup",
+        "containers": "Container"
       }
     },
     "users": "Benutzer"

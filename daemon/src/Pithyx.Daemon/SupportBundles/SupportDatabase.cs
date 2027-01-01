@@ -83,6 +83,7 @@ public static partial class SupportDatabase
     public static readonly IReadOnlyList<string> IncludedSettings =
     [
         "apps.pool",
+        "containers.show_system",
         "homes.pool",
         "homes.quota",
         "logs.settings",

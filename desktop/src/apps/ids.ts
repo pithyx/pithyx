@@ -14,14 +14,20 @@ export const coreAppIds = {
   preferences: 'org.pithyx.preferences',
   store: 'org.pithyx.store',
   backup: 'org.pithyx.backup',
+  containers: 'org.pithyx.containers',
 } as const;
 
 const PREFIX = 'org.pithyx.';
 
 // The short ids the core apps had before migration 0022 (files, viewer, ...); later core apps never had one.
+const laterIds: ReadonlySet<string> = new Set([
+  coreAppIds.preferences,
+  coreAppIds.backup,
+  coreAppIds.containers,
+]);
 const legacyIds: ReadonlySet<string> = new Set(
   Object.values(coreAppIds)
-    .filter((id) => id !== coreAppIds.preferences && id !== coreAppIds.backup)
+    .filter((id) => !laterIds.has(id))
     .map((id) => id.slice(PREFIX.length)),
 );
 

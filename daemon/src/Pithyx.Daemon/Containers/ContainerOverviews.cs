@@ -21,6 +21,7 @@ public sealed class ContainerOverviews(ContainerStates states, ProjectRegistry p
     public ContainerOverview Current() => new(
         states.EngineRunning,
         apps.Pool,
+        new ContainerSettings(projects.ShowSystem),
         [.. projects.Projects.Values.OrderBy(project => project.Name, StringComparer.Ordinal).Select(Summary)],
         states.All);
 
@@ -35,9 +36,15 @@ public sealed class ContainerOverviews(ContainerStates states, ProjectRegistry p
             projects.FailureOf(project.Id),
             project.BoxAccess,
             project.Rights,
+            IconOf(project),
             project.CreatedAt,
             project.UpdatedAt);
     }
+
+    private static ProjectIcon? IconOf(ContainerProject project) =>
+        project.IconVersion is { } version ? new ProjectIcon(null, $"/api/containers/projects/{project.Id}/icon?v={version}")
+        : project.IconSymbol is { } symbol ? new ProjectIcon(symbol, null)
+        : null;
 }
 
 /// <summary>Publishes <c>containers</c> when a container, a project or the app pool changes.</summary>

@@ -19,6 +19,7 @@ import { sampleApp, type ExtraAnswers, type SampleAppOptions } from './storageSa
 export type ScriptStep = (
   | { press: string; inside?: string }
   | { open: string }
+  | { tab: string }
   | { check: string }
   | { fill: string; value: string; inside?: string }
   | { select: string; value: string }
@@ -64,12 +65,11 @@ function byText(root: ParentNode, selector: string, wanted: string): HTMLElement
     .reduce((best, match) => (match.length < best.length ? match : best)).element;
 }
 
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
 // The control a visible label names, for React Aria fields (label for=) and native ones (label around the input), in
 // the first of `roots` that has the label.
-function control(
-  label: string,
-  roots: ParentNode[] = [document],
-): HTMLInputElement | HTMLSelectElement | undefined {
+function control(label: string, roots: ParentNode[] = [document]): Field | undefined {
   const element = roots
     .map((root) => byText(root, 'label', label) as HTMLLabelElement | undefined)
     .find((found) => found !== undefined);
@@ -77,13 +77,17 @@ function control(
     return undefined;
   }
   const target = element.htmlFor === '' ? null : document.getElementById(element.htmlFor);
-  return (target ?? element.querySelector('input, select') ?? undefined) as
-    HTMLInputElement | HTMLSelectElement | undefined;
+  return (target ?? element.querySelector('input, select, textarea') ?? undefined) as
+    Field | undefined;
 }
 
-function setValue(element: HTMLInputElement | HTMLSelectElement, value: string) {
+function setValue(element: Field, value: string) {
   const prototype =
-    element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    element instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : element instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);
   element.dispatchEvent(
     new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
@@ -119,6 +123,12 @@ function attempt(step: ScriptStep): boolean {
       new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, detail: 2 }),
     );
     return true;
+  }
+  if ('tab' in step) {
+    // A tab whose name the navigation has too.
+    const tab = byText(document, '[role="tab"]', text(step.tab, step.params));
+    tab?.click();
+    return tab !== undefined;
   }
   if ('press' in step) {
     const wanted = text(step.press, step.params);

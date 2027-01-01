@@ -710,6 +710,14 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.NotFound)]
     public const string ContainersContainerNotFound = "containers.container.not_found";
 
+    /// <summary>The picture is none the box takes (PNG, JPEG, WebP, GIF, ICO or SVG) or larger than <c>params.maxKb</c> KB.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersIconInvalid = "containers.icon.invalid";
+
+    /// <summary>The project's web interface does not answer on a published port, or offers no icon.</summary>
+    [ErrorStatus(HttpStatusCode.NotFound)]
+    public const string ContainersIconNotFound = "containers.icon.not_found";
+
     /// <summary>The image <c>params.image</c> could not be downloaded; <c>params.reason</c> is what Docker said.</summary>
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string ContainersImagePullFailed = "containers.image.pull_failed";

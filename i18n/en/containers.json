@@ -1,0 +1,353 @@
+{
+  "nav": {
+    "label": "Containers",
+    "mine": "My containers",
+    "projects": "Projects",
+    "containers": "Containers",
+    "app": "App",
+    "settings": "Settings"
+  },
+  "status": {
+    "engineOn": "Docker runs on the pool {pool}",
+    "engineOff": "Docker is stopped. It starts with the first project or app that needs it.",
+    "projects": "{count, plural, one {# project} other {# projects}}",
+    "containers": "{count, plural, =0 {No containers} one {# container} other {# containers}}"
+  },
+  "projects": {
+    "title": "Projects",
+    "toolbar": "Projects",
+    "list": "Projects",
+    "add": "Add project",
+    "loading": "Loading the projects",
+    "emptyTitle": "No projects yet",
+    "empty": "A project is a Compose file with one or more containers. Paste one or pick the file, and the box checks it before anything starts.",
+    "name": "Name",
+    "state": "Status",
+    "address": "Address",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "noAddress": "No web interface",
+    "moreAddresses": "{count, plural, one {# more} other {# more}}",
+    "open": "Open project",
+    "openWeb": "Open port {port}",
+    "cards": "Cards",
+    "table": "List",
+    "details": "Details of the project",
+    "containers": "Containers",
+    "noContainers": "The project has no containers right now.",
+    "access": "Access",
+    "isolated": "Isolated",
+    "rights": "{count, plural, one {# special right} other {# special rights}}",
+    "boxAccess": "Reaches the box's own services"
+  },
+  "power": {
+    "start": "Start",
+    "stop": "Stop",
+    "restart": "Restart",
+    "remove": "Remove",
+    "edit": "Edit"
+  },
+  "state": {
+    "running": "Running",
+    "partial": "Partly running",
+    "failed": "Not running",
+    "stopped": "Stopped",
+    "working": "Working",
+    "restarting": "Keeps restarting"
+  },
+  "containerState": {
+    "running": "Running",
+    "starting": "Starting",
+    "unhealthy": "Unhealthy",
+    "restarting": "Keeps restarting",
+    "ended": "Ended",
+    "failed": "Ended with code {code}",
+    "created": "Not started",
+    "paused": "Paused",
+    "removing": "Being removed",
+    "dead": "Broken"
+  },
+  "project": {
+    "breadcrumb": "Path",
+    "toolbar": "Project",
+    "tabs": "Parts of the project",
+    "tab": {
+      "containers": "Containers",
+      "files": "Compose file",
+      "settings": "Settings"
+    },
+    "compose": "Compose file",
+    "environment": "Variables (.env)",
+    "noEnvironment": "The project has no .env file.",
+    "folder": "Folder on the box",
+    "folderHint": "Paths in the file that start with ./ begin here.",
+    "loading": "Loading the project",
+    "general": "General",
+    "icon": "Icon",
+    "iconHint": "Shown in the list and on the project's page.",
+    "changeIcon": "Change icon",
+    "created": "Created",
+    "changed": "Last changed",
+    "access": "Access",
+    "boxAccess": "Reach the box's own services",
+    "boxAccessHint": "For containers that use shared folders over SMB or the box's web interface. Without it they only reach other devices and the internet. A running project starts again.",
+    "rights": "Special rights",
+    "noRights": "None. The project runs isolated from the box.",
+    "rightsHint": "To take a right away, remove its line from the Compose file.",
+    "shares": "Shared folders",
+    "noShares": "The Compose file uses no shared folder.",
+    "usedBy": "Used by {services}"
+  },
+  "containers": {
+    "title": "Containers",
+    "toolbar": "Containers",
+    "list": "Containers",
+    "empty": "There are no containers. They appear as soon as a project starts.",
+    "name": "Name",
+    "project": "Project",
+    "noProject": "Without a project",
+    "system": "System",
+    "systemOf": "Belongs to the app {app}",
+    "state": "Status",
+    "image": "Image",
+    "ports": "Ports",
+    "port": "{host} to {port}/{protocol}",
+    "portInside": "{port}/{protocol}, only inside",
+    "network": "Network",
+    "networkValue": "{received} received, {sent} sent",
+    "started": "Started",
+    "finished": "Ended",
+    "restarts": "Restarts by Docker",
+    "details": "Details of the container",
+    "showProject": "Open project",
+    "none": "None"
+  },
+  "system": {
+    "title": {
+      "start": "Start a container of the system?",
+      "stop": "Stop a container of the system?",
+      "restart": "Restart a container of the system?"
+    },
+    "text": "{name} belongs to the app {app}, which the box runs by itself. The app may stop working until the box brings it back. Usually you control it in the Store.",
+    "cancel": "Cancel"
+  },
+  "settings": {
+    "title": "Settings",
+    "view": "View",
+    "showSystem": "Show containers of the system",
+    "showSystemHint": "Also lists the containers of your Store apps. The box runs them by itself: whoever stops one stops its app.",
+    "docker": "Docker",
+    "engine": "Status",
+    "engineOn": "Running",
+    "engineOff": "Stopped",
+    "engineHint": "The box starts Docker by itself while a project or an app needs it.",
+    "pool": "Pool",
+    "poolHint": "Images, volumes and projects are on this pool.",
+    "noPool": "Chosen with the first project or app"
+  },
+  "form": {
+    "addTitle": "Add a project",
+    "editTitle": "Change {name}",
+    "steps": "Steps",
+    "stepFile": "Compose file",
+    "stepReview": "Check and start",
+    "name": "Name",
+    "nameHint": "Small letters, digits, - and _. It stays as it is.",
+    "nameInvalid": "Use small letters, digits, - and _, starting with a letter or digit, at most 50 characters. The name cannot start with pithyx-.",
+    "compose": "Compose file",
+    "composeHint": "Use shared folders by their path, for example /tank/shares/documents. The box shows you what the file wants before anything starts.",
+    "environment": "Variables (.env, optional)",
+    "environmentHint": "One NAME=value per line, used where the file says $NAME.",
+    "openFile": "Open a file",
+    "openEnvironment": "Open an .env file",
+    "fileTooLarge": "This file is larger than 1 MB. Choose a Compose file.",
+    "cancel": "Cancel",
+    "next": "Check",
+    "checking": "Checking the file",
+    "back": "Back",
+    "create": "Create and start",
+    "createOnly": "Create",
+    "save": "Save",
+    "saveRestart": "Save and restart",
+    "services": "{count, plural, one {# container} other {# containers}}",
+    "publishes": "Ports {ports}",
+    "noPorts": "No ports",
+    "shares": "Shared folders",
+    "shareMount": "{share} as {target}",
+    "readOnly": "read only",
+    "noShares": "The project uses no shared folder.",
+    "missing": "{count, plural, one {This variable has} other {These variables have}} no value and {count, plural, one {is} other {are}} taken as empty: {names}",
+    "isolated": "The project runs isolated from the box. It needs no special rights.",
+    "start": "Start right away",
+    "boxAccess": "Let it reach the box's own services",
+    "boxAccessHint": "Only needed when a container uses the box itself, for example its shared folders over SMB.",
+    "pool": "Pool",
+    "poolHint": "Docker, every project and every app with a background service live on this pool. It cannot change while one of them exists.",
+    "loadingPools": "Loading the pools",
+    "noPools": "There is no pool to use. Create one in Settings > Storage first."
+  },
+  "rights": {
+    "title": "This project wants more than the isolation",
+    "held": "{count, plural, one {It already has # right of this file.} other {It already has # rights of this file.}}",
+    "services": "For {services}",
+    "tier": {
+      "elevated": "Elevated",
+      "high": "High risk",
+      "critical": "Root access"
+    },
+    "understand": "I trust these images and know what the rights allow",
+    "criticalTitle": "{name} gets root access to the box",
+    "criticalText": "With these rights the project can read and change every file of every user, every app and every setting, the same as root. A hijacked image could take over the box. Grant them only to images whose source you know.",
+    "typeName": "Type the project's name to confirm: {name}",
+    "stepUp": "Confirm with your password{twoFactor, select, true { and a code from your authenticator app} other {}}. The confirmation holds for five minutes.",
+    "stepUpHeld": "You confirmed with your password a moment ago.",
+    "password": "Your password",
+    "code": "Code from your authenticator app",
+    "kinds": {
+      "hostNetwork": {
+        "title": "The box's network",
+        "risk": "It uses the box's own network: it sees every connection and can offer services on any port."
+      },
+      "hostPid": {
+        "title": "The box's processes",
+        "risk": "It sees every process on the box with its command line, which can contain passwords."
+      },
+      "hostIpc": {
+        "title": "The box's shared memory",
+        "risk": "It reaches memory that programs of the box share with each other."
+      },
+      "hostUts": {
+        "title": "The box's name",
+        "risk": "It can change the name of the box in the network."
+      },
+      "hostCgroup": {
+        "title": "The box's resource groups",
+        "risk": "It sees how the box divides memory and CPU between all programs."
+      },
+      "hostUsers": {
+        "title": "The box's users",
+        "risk": "Root in the container is root on the box for every file it mounts."
+      },
+      "hostFull": {
+        "title": "Everything (privileged)",
+        "risk": "The container has every right and every device. That is the same as root on the box."
+      },
+      "hostInterface": {
+        "title": "A network card of the box",
+        "risk": "It gets its own address in your network, past the box's firewall."
+      },
+      "hostDevices": {
+        "title": "Devices by number",
+        "risk": "It can use devices that the file does not name, disks included."
+      },
+      "projectFiles": {
+        "title": "Its own Compose file",
+        "risk": "The container can change what the project runs and mounts at its next start."
+      },
+      "dockerSocket": {
+        "title": "The whole of Docker",
+        "risk": "It controls Docker without a filter. That is the same as root on the box."
+      },
+      "device": {
+        "title": "Device {value}",
+        "risk": "It reads and writes this device directly, for example a graphics card or a radio stick."
+      },
+      "capability": {
+        "title": "Linux capability {value}",
+        "risk": "Root in the container may do things a container normally cannot."
+      },
+      "path": {
+        "title": "Folder {value} of the box",
+        "risk": "It sees this folder outside your shared folders, with everything in it."
+      },
+      "mount": {
+        "title": "File system {value}",
+        "risk": "Docker mounts this file system of the box itself, for example a whole disk."
+      },
+      "container": {
+        "title": "Part of the container {value}",
+        "risk": "It shares the network, processes or volumes of a container outside the project."
+      },
+      "appNetwork": {
+        "title": "Network of the app {value}",
+        "risk": "It reaches the app's background service, which trusts everyone on this network."
+      },
+      "security": {
+        "title": "Security option {value}",
+        "risk": "It switches off a part of the protection around the container."
+      },
+      "unknown": {
+        "title": "{value}",
+        "risk": "A right this version of Pithyx does not explain."
+      }
+    }
+  },
+  "remove": {
+    "title": "Remove {name}?",
+    "intro": "Its containers and networks are removed. Shared folders are never touched.",
+    "data": "Files and volumes of the project",
+    "keep": "Keep",
+    "keepHint": "The Compose file and the volumes stay on the pool. A new project with the same name takes them over.",
+    "delete": "Delete",
+    "deleteHint": "The Compose file, every volume and their snapshots are deleted for good, databases included.",
+    "typeName": "Type the project's name to confirm: {name}",
+    "cancel": "Cancel",
+    "confirm": "Remove",
+    "confirmDelete": "Remove and delete"
+  },
+  "icon": {
+    "title": "Icon of {name}",
+    "symbols": "Symbols",
+    "own": "Your own picture",
+    "upload": "Choose a picture",
+    "fetch": "Take it from the web interface",
+    "fetchHint": "The project has to run and publish a port.",
+    "default": "Default",
+    "close": "Close",
+    "names": {
+      "photo": "Photo",
+      "movie": "Film",
+      "music": "Music",
+      "tv": "TV",
+      "camera": "Camera",
+      "headphones": "Headphones",
+      "book": "Book",
+      "books": "Books",
+      "document": "Document",
+      "folder": "Folder",
+      "checklist": "Checklist",
+      "calendar": "Calendar",
+      "mail": "Mail",
+      "message": "Message",
+      "rss": "News feed",
+      "world": "Globe",
+      "cloud": "Cloud",
+      "download": "Download",
+      "server": "Server",
+      "database": "Database",
+      "cpu": "Chip",
+      "terminal": "Terminal",
+      "code": "Code",
+      "robot": "Robot",
+      "key": "Key",
+      "shield": "Shield",
+      "route": "Route",
+      "network": "Network",
+      "home": "House",
+      "bulb": "Light bulb",
+      "tools": "Tools",
+      "printer": "Printer",
+      "chart": "Chart",
+      "calculator": "Calculator",
+      "coins": "Coins",
+      "cart": "Shopping cart",
+      "game": "Game controller",
+      "food": "Chef's hat",
+      "plant": "Plant",
+      "heart": "Heart",
+      "school": "Graduation cap",
+      "map": "Map",
+      "car": "Car"
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
   IconListDetails,
   IconSearch,
   IconSettings,
+  IconStack2,
   IconUserCog,
 } from '../ui/icons';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
@@ -170,6 +171,22 @@ export const coreApps: readonly AppEntry[] = [
     Component: lazy(() =>
       Promise.all([import('./backup/BackupWindow'), loadTranslations('backup', 'viewer')]).then(
         ([{ BackupWindow }]) => ({ default: BackupWindow }),
+      ),
+    ),
+  },
+  {
+    id: coreAppIds.containers,
+    icon: IconStack2,
+    tone: 'ocean',
+    adminOnly: true,
+    window: {
+      instances: 'single',
+      defaultSize: { width: 1000, height: 660 },
+      minSize: { width: 320, height: 360 },
+    },
+    Component: lazy(() =>
+      Promise.all([import('./containers/ContainersWindow'), loadTranslations('containers')]).then(
+        ([{ ContainersWindow }]) => ({ default: ContainersWindow }),
       ),
     ),
   },

@@ -4,7 +4,7 @@ description: 'The Store app step by step: find and install an app, decide who ma
 status: ready
 audience: admin
 sidebar:
-  order: 22
+  order: 21
 ---
 
 The **Store** is where an administrator finds, installs, updates and removes apps. An app that is installed appears in the Pithyx menu of everybody who may use it. This page shows the usual steps; how catalogs, special rights and the containers behind apps work is on [Apps and the Store](/docs/admin/apps-and-store/).
@@ -18,7 +18,7 @@ _Discover shows what is new in the catalogs that are switched on._
 1. Open **Store** from the Pithyx menu. Look through **Discover**, **All apps** or a category, or search by name.
 2. Click the app to read about it: what it does, what it sends out of the box, which languages it speaks and what its developer says.
 3. Choose **Install**. The dialog shows what the app wants to do on your box, and **Who may use it** decides who sees it.
-4. At the first app the Store also asks for the **Pool for app data**. Every app keeps its data there, and it cannot change while an app is installed.
+4. At the first app the Store also asks for the **Pool for app data**. Every app keeps its data there, and it cannot change while an app is installed or a container project exists.
 5. Some apps ask for folders, for example a photo app for your pictures. You pick them in the last step.
 6. Choose **Open app**, or find it in the Pithyx menu.
 

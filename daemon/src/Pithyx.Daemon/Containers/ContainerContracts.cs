@@ -102,6 +102,20 @@ public sealed record UpdateProjectRequest(
     string? Password = null,
     string? TotpCode = null);
 
+/// <summary>How a project is shown: with one of the desktop's symbols or with a picture of its own.</summary>
+/// <param name="Symbol">The name of the symbol; the desktop shows its default for one it does not know.</param>
+/// <param name="Url">Where the picture is.</param>
+public sealed record ProjectIcon(string? Symbol, string? Url);
+
+/// <param name="Symbol">The name of the symbol: small letters, digits and <c>-</c>, at most 40; null for the default.</param>
+public sealed record ProjectSymbolRequest(string? Symbol);
+
+/// <summary>A shared folder a project uses.</summary>
+public sealed record ProjectShareInfo(long Id, string Name);
+
+/// <param name="ShowSystem">Whether the app also shows the containers the box runs by itself, those of the store apps.</param>
+public sealed record ContainerSettings(bool ShowSystem);
+
 /// <summary>A project in the list.</summary>
 /// <param name="Id">Its number, never given out again.</param>
 /// <param name="Name">Its name.</param>
@@ -110,6 +124,7 @@ public sealed record UpdateProjectRequest(
 /// <param name="Problem">Why it does not run as wanted, when the box knows.</param>
 /// <param name="BoxAccess">Whether its containers may reach the box's own services.</param>
 /// <param name="Rights">The granted rights.</param>
+/// <param name="Icon">Its icon; null for the default.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When its file or settings changed last.</param>
 public sealed record ProjectSummary(
@@ -120,6 +135,7 @@ public sealed record ProjectSummary(
     ProjectProblem? Problem,
     bool BoxAccess,
     IReadOnlyList<GrantedRight> Rights,
+    ProjectIcon? Icon,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
@@ -129,7 +145,9 @@ public sealed record ProjectSummary(
 /// <param name="Environment">Its <c>.env</c> file.</param>
 /// <param name="Groups">The groups an administrator set for its services.</param>
 /// <param name="Folder">The project's folder on the box, which relative paths of the file start from.</param>
-public sealed record ProjectDetails(ProjectSummary Project, string Compose, string Environment, IReadOnlyDictionary<string, int> Groups, string Folder);
+/// <param name="Shares">The shared folders it used at its last save or start.</param>
+public sealed record ProjectDetails(
+    ProjectSummary Project, string Compose, string Environment, IReadOnlyDictionary<string, int> Groups, string Folder, IReadOnlyList<ProjectShareInfo> Shares);
 
 /// <summary>A container on the box.</summary>
 /// <param name="Id">The Engine's id.</param>
@@ -165,9 +183,10 @@ public sealed record ContainerInfo(
 /// <summary>Everything the topic <c>containers</c> shows.</summary>
 /// <param name="EngineRunning">Whether Docker runs; it does only while an app or a project needs it.</param>
 /// <param name="Pool">The app pool; null before the first app or project.</param>
+/// <param name="Settings">The settings of the app.</param>
 /// <param name="Projects">The projects by name.</param>
 /// <param name="Containers">Every container by name.</param>
-public sealed record ContainerOverview(bool EngineRunning, string? Pool, IReadOnlyList<ProjectSummary> Projects, IReadOnlyList<ContainerInfo> Containers);
+public sealed record ContainerOverview(bool EngineRunning, string? Pool, ContainerSettings Settings, IReadOnlyList<ProjectSummary> Projects, IReadOnlyList<ContainerInfo> Containers);
 
 /// <summary>What happens with the data of a removed project.</summary>
 public enum ProjectDataChoice
@@ -178,3 +197,16 @@ public enum ProjectDataChoice
     /// <summary>Its dataset goes with its snapshots. Shared folders are never touched.</summary>
     Delete,
 }
+
+/// <summary>What a running container uses.</summary>
+/// <param name="Id">The Engine's id.</param>
+/// <param name="CpuPercent">Its share of all cores of the box since the sample before; null in its first sample.</param>
+/// <param name="MemoryBytes">Its memory without the file cache the box can take back at any time.</param>
+/// <param name="ReceivedBytes">What it received since its start; null for a container on the box's own network.</param>
+/// <param name="SentBytes">What it sent since its start; null for a container on the box's own network.</param>
+public sealed record ContainerUsage(string Id, double? CpuPercent, long MemoryBytes, long? ReceivedBytes, long? SentBytes);
+
+/// <summary>One sample of the topic <c>containers/usage</c>.</summary>
+/// <param name="At">When it was taken; null before the first one.</param>
+/// <param name="Containers">The running containers.</param>
+public sealed record ContainerUsageSample(DateTimeOffset? At, IReadOnlyList<ContainerUsage> Containers);

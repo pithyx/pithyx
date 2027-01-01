@@ -25,7 +25,7 @@ Limits of an upload: the file at most 256 MB, unpacked at most 512 MB and 10 000
 
 ## The app pool
 
-At the first install you pick **Pool for app data**: "Every app keeps its data on this pool. It cannot change while an app is installed." Without a pool the Store says to create one in Settings > Storage first. The pool must be imported, online (or degraded), writable, unlocked and set up by Pithyx.
+At the first install you pick **Pool for app data**: "Every app keeps its data on this pool. It cannot change while an app is installed or a container project exists." Without a pool the Store says to create one in Settings > Storage first. The pool must be imported, online (or degraded), writable, unlocked and set up by Pithyx.
 
 Each app gets a dataset `<pool>/pithyx/apps/<id>`, mounted at `/<pool>/.pithyx/apps/<id>`. Docker's data root is `/<pool>/.pithyx/docker`. If the pool is missing or locked, apps on it show "Pool not available" and nobody can open them until it is back. App containers run with user ids from 40000 to 49999.
 
@@ -93,6 +93,6 @@ Pithyx never grants some rights: a privileged container, all capabilities at onc
 
 ## Backends and Docker
 
-A backend is a Compose subset with images pinned by digest, checked against a fixed allowlist. The box runs it in Docker (Debian's `docker.io`), which the daemon starts only while a backend app is installed or a [project](/docs/developers/daemon/containers/) exists, and the app pool is available. Containers run in a user namespace, on an own internal network without internet unless the app has the permission "Internet", and cannot reach host services. Other devices in your network (router, printer, other servers) are reachable only with the permission "Local network"; "Internet" alone does not include them. Containers that do not run as root have no Linux capabilities. A container as root is only allowed when the app declares it, and the install dialog warns. Rights beyond this sandbox are [special rights](#special-rights).
+A backend is a Compose subset with images pinned by digest, checked against a fixed allowlist. The box runs it in Docker (Debian's `docker.io`), which the daemon starts only while a backend app is installed or a [project](/docs/apps/containers/) exists, and the app pool is available. Containers run in a user namespace, on an own internal network without internet unless the app has the permission "Internet", and cannot reach host services. Other devices in your network (router, printer, other servers) are reachable only with the permission "Local network"; "Internet" alone does not include them. Containers that do not run as root have no Linux capabilities. A container as root is only allowed when the app declares it, and the install dialog warns. Rights beyond this sandbox are [special rights](#special-rights).
 
 A backend with lifecycle `always` runs whenever it can; `onDemand` starts when a user opens the app (a request waits up to 30 seconds) and stops 10 minutes after the last window closed. A failed start is retried after 1 minute. Container output goes to the Log Center as source `app/<id>`.

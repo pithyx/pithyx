@@ -2,6 +2,7 @@ import type { components } from '@pithyx/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queries';
 import { BackupApp } from '../apps/backup/BackupApp';
+import { ContainersApp } from '../apps/containers/ContainersApp';
 import { FilesApp } from '../apps/files/FilesApp';
 import { LogsApp } from '../apps/logs/LogsApp';
 import { MonitorApp } from '../apps/monitor/MonitorApp';
@@ -28,6 +29,7 @@ import {
   backupNoJobsAnswers,
   seedRunningBackup,
 } from './backupSample';
+import { containersAnswers, seedContainers } from './containerSample';
 import { CoreAppScene, type ScriptStep } from './CoreAppScene';
 import { sampleNetwork, type ExtraAnswers } from './storageSample';
 import type { ScreenDefinition } from './screens';
@@ -346,6 +348,198 @@ export const appScreens: ScreenDefinition[] = [
         Component={SettingsApp}
         launch={{ page: 'homes' }}
         answers={homesAnswers}
+      />
+    ),
+  },
+  {
+    id: 'containers-projects',
+    group: 'apps',
+    title: 'Containers: projects',
+    description:
+      'Six projects with their state, address, CPU and memory: one keeps restarting, one is stopped; the selected one shows its containers and its access in the details.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ press: 'paperless' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-cards',
+    group: 'apps',
+    title: 'Containers: projects as cards',
+    description: 'The same projects as cards, one of them expanded.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ press: 'containers:projects.cards' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-empty',
+    group: 'apps',
+    title: 'Containers: no project yet',
+    description: 'The first start: what a project is and the one action that leads to it.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers({ projects: [], containers: [], engineRunning: false, pool: null })}
+      />
+    ),
+  },
+  {
+    id: 'containers-project',
+    group: 'apps',
+    title: 'Containers: a project',
+    description: 'The page of one project with its containers, the selected one with its details.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ open: 'paperless' }, { press: 'webserver' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-project-file',
+    group: 'apps',
+    title: 'Containers: the Compose file of a project',
+    description: 'The Compose file tab: the folder on the box, the file and its variables.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ open: 'paperless' }, { tab: 'containers:project.tab.files' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-project-settings',
+    group: 'apps',
+    title: 'Containers: the settings of a project',
+    description: 'Icon, access to the box and the rights the project holds.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ open: 'tailscale' }, { tab: 'containers:project.tab.settings' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-icon',
+    group: 'apps',
+    title: 'Containers: the icon of a project',
+    description:
+      'The symbols in the colour of the project, an own picture or the one of its web interface.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[
+          { open: 'paperless' },
+          { tab: 'containers:project.tab.settings' },
+          { press: 'containers:project.changeIcon' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'containers-all',
+    group: 'apps',
+    title: 'Containers: every container',
+    description: 'Every container with its project, image, CPU and memory.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ press: 'containers:nav.containers' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-add',
+    group: 'apps',
+    title: 'Containers: add a project',
+    description: 'The first step: the name, the Compose file and the variables.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ press: 'containers:projects.add' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-rights',
+    group: 'apps',
+    title: 'Containers: what a project wants',
+    description:
+      'The second step for a file that asks for rights of every tier: what it starts, the shared folder it uses, a variable without a value, and the consent with the typed name and the password.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[
+          { press: 'containers:projects.add' },
+          { fill: 'containers:form.name', value: 'home' },
+          { fill: 'containers:form.compose', value: 'services: {}' },
+          { press: 'containers:form.next' },
+          { show: 'containers:rights.title' },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'containers-remove',
+    group: 'apps',
+    title: 'Containers: remove a project',
+    description: 'The question before a project goes, with its data kept or deleted.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[
+          { press: 'kavita' },
+          { press: 'containers:power.remove' },
+          { press: 'containers:remove.delete' },
+        ]}
       />
     ),
   },

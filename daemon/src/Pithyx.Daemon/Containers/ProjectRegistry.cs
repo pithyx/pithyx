@@ -26,7 +26,14 @@ public sealed record ContainerProject(
     IReadOnlyDictionary<string, int> Groups,
     IReadOnlyList<long> Shares,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>The desktop symbol it is shown with, or null.</summary>
+    public string? IconSymbol { get; init; }
+
+    /// <summary>The version of its picture, or null when it has none.</summary>
+    public string? IconVersion { get; init; }
+}
 
 /// <summary>
 /// The projects of <c>container_projects</c> in memory, which of them have a job running and why one could not run last.
@@ -34,6 +41,8 @@ public sealed record ContainerProject(
 /// </summary>
 public sealed class ProjectRegistry(SqliteConnectionFactory connections)
 {
+    public const string ShowSystemSetting = "containers.show_system";
+
     /// <summary>How rights are written into <c>container_projects.rights</c>.</summary>
     public static JsonSerializerOptions StoredJson { get; } = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
@@ -41,6 +50,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
     private readonly ConcurrentDictionary<long, bool> _busy = new();
     private readonly ConcurrentDictionary<long, ProjectProblem> _failures = new();
     private IReadOnlyDictionary<long, ContainerProject>? _projects;
+    private bool? _showSystem;
 
     /// <summary>Raised after a project changed, became busy or idle, or failed.</summary>
     public event Action? Changed;
@@ -63,6 +73,43 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
                 return _projects ??= projects;
             }
         }
+    }
+
+    /// <summary>Whether the app shows the containers the box runs by itself, those of the store apps.</summary>
+    public bool ShowSystem
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_showSystem is { } known)
+                {
+                    return known;
+                }
+            }
+            using var connection = connections.Open();
+            var show = connection.ExecuteScalar<string?>("SELECT value FROM settings WHERE key = @key", new { key = ShowSystemSetting }) == "true";
+            lock (_lock)
+            {
+                return _showSystem ??= show;
+            }
+        }
+    }
+
+    public async Task SetShowSystemAsync(bool show, CancellationToken cancellationToken)
+    {
+        await using (var connection = await connections.OpenAsync(cancellationToken))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "INSERT INTO settings (key, value) VALUES (@key, @value) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                new { key = ShowSystemSetting, value = show ? "true" : "false" },
+                cancellationToken: cancellationToken));
+        }
+        lock (_lock)
+        {
+            _showSystem = show;
+        }
+        Changed?.Invoke();
     }
 
     /// <summary>Whether Docker has to run for the projects: also for stopped ones, whose containers and output it keeps.</summary>
@@ -125,7 +172,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
     private const string Select =
         """
         SELECT id AS Id, name AS Name, wanted AS Wanted, box_access AS BoxAccess, rights AS Rights, groups AS Groups, shares AS Shares,
-            created_at AS CreatedAt, updated_at AS UpdatedAt
+            created_at AS CreatedAt, updated_at AS UpdatedAt, icon_symbol AS IconSymbol, icon_version AS IconVersion
         FROM container_projects ORDER BY name
         """;
 
@@ -140,7 +187,11 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
             JsonSerializer.Deserialize<Dictionary<string, int>>(row.Groups)!,
             JsonSerializer.Deserialize<List<long>>(row.Shares)!,
             DateTimeOffset.Parse(row.CreatedAt, CultureInfo.InvariantCulture),
-            DateTimeOffset.Parse(row.UpdatedAt, CultureInfo.InvariantCulture)));
+            DateTimeOffset.Parse(row.UpdatedAt, CultureInfo.InvariantCulture))
+        {
+            IconSymbol = row.IconSymbol,
+            IconVersion = row.IconVersion,
+        });
 
     private sealed class Row
     {
@@ -153,5 +204,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
         public string Shares { get; init; } = "[]";
         public string CreatedAt { get; init; } = "";
         public string UpdatedAt { get; init; } = "";
+        public string? IconSymbol { get; init; }
+        public string? IconVersion { get; init; }
     }
 }

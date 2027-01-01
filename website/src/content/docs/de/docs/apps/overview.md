@@ -27,6 +27,7 @@ Neue Benutzer haben **Dateien** und **Betrachter**; ein Administrator kann sie w
 | [**Einstellungen**](/de/docs/apps/settings/)             | Richtet die Box ein: Platten und Pools, Benutzer, freigegebene Ordner, Netzwerk, Updates und mehr       |
 | [**Backup**](/de/docs/apps/backup/)                      | Kopiert deine Dateien und Apps auf ein anderes Gerät, holt sie zurück und holt Linux-Server auf die Box |
 | [**Store**](/de/docs/apps/store/)                        | Findet, installiert, aktualisiert und entfernt Apps und legt fest, wer sie nutzen darf                  |
+| [**Container**](/de/docs/apps/containers/)               | Betreibt eigene Docker-Compose-Projekte neben den Apps aus dem Store                                    |
 | [**Protokoll-Center**](/de/docs/apps/log-center/)        | Zeigt, was die Box und ihre Apps melden, und erstellt ein Support-Paket, wenn dir jemand hilft          |
 | [**Ressourcenmonitor**](/de/docs/apps/resource-monitor/) | Zeigt live, was Prozessor, Arbeitsspeicher, Netzwerk und Platten tun                                    |
 

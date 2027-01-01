@@ -12,6 +12,7 @@ import {
   IconFolders,
   IconListDetails,
   IconSettings,
+  IconStack2,
   IconUserCog,
 } from '../ui/icons';
 import type { components } from '@pithyx/api-client';
@@ -32,6 +33,7 @@ export const appDefinitions = {
   store: { id: coreAppIds.store, icon: IconBuildingStore, tone: 'indigo' },
   preferences: { id: coreAppIds.preferences, icon: IconUserCog, tone: 'ocean' },
   backup: { id: coreAppIds.backup, icon: IconCloudUpload, tone: 'rose' },
+  containers: { id: coreAppIds.containers, icon: IconStack2, tone: 'ocean' },
   // The one app of the official catalog (pithyx/apps-official), with its own icon; no invented apps (#367).
   editor: { id: 'org.pithyx.editor', icon: editorIcon, tone: 'petrol', name: 'Editor' },
 } satisfies Record<string, Omit<AppInfo, 'name'> & { name?: string }>;
