@@ -23,7 +23,7 @@ What the rewritten file changes:
 - Named volumes become folders in the project's dataset. Volumes with another driver, with options or marked `external` stay as they are.
 - Networks get bridges named `pp-<project>-<number>`, which the firewall rules know. `network_mode: bridge` means the project's default network, since the box has no `docker0`.
 - `restart: always` becomes `unless-stopped`, so a stopped project stays stopped when Docker starts.
-- Containers that say nothing about logging keep three files of 10 MB.
+- Containers that say nothing about logging keep as much output as the project or the box allows (50 MB by default), in five files of Docker's driver `json-file`. A changed size makes the containers again at the next start.
 
 ## Isolation
 
@@ -82,6 +82,21 @@ The table `container_projects` holds only what the box has to know without the p
 - A start that failed for a reason that may pass, such as a registry out of reach, is tried again after 1, 5 and 15 minutes. Later ends of a container are up to the `restart` of its service.
 - Docker runs while a backend app is installed or any project exists, also a stopped one, whose containers keep their output.
 
+## Output
+
+Docker keeps the output of the containers; the box stores none of it. `ContainerOutputs` reads it through the Engine's log API, `ContainerOutput` turns it into lines with a time and a level. The level is the one a line names (`level` of a JSON object, `level=`, or a level word near its start); stdout or stderr says nothing about it, since many programs write everything to stderr.
+
+- `GET /api/containers/{id}/output` is a page of the newest lines before a time, filtered by level and text. `GET .../output/file` is everything as text.
+- The topic `containers/output/<id>` brings new lines in batches of at most 500; `skipped` counts those left out when a container writes faster. Its snapshot has no lines, so a client subscribes first, then reads a page, and drops live lines up to the newest time it has. The box follows a container only while someone is subscribed.
+- `DELETE .../output` sets a mark in `container_output_marks`; lines before it are no longer shown or downloaded. Docker has no way to delete output, so they leave the disk only when newer ones need the space or the container is made again.
+- With `outputToLogs` the box follows the project's containers all the time and writes their lines into the Log Center as source `project/<name>`, at most 100 per batch.
+
+## Terminals
+
+`POST /api/containers/{id}/terminals` checks the right, asks for a step-up where the container belongs to a store app or a project with a high or critical right, and answers with a ticket. The ticket opens one WebSocket at `/ws/containers/terminal?pithyx-ticket=<ticket>`, once, within 30 seconds and from the same session. Binary messages are keys and output. Text messages are JSON: the client sends `{"type":"resize","columns":120,"rows":40}`; the box sends `{"type":"exit","exitCode":0}` or `{"type":"error","message":"..."}` before it closes.
+
+The terminal ends with the socket, the session or the administrator's right. Docker would leave its shell running, so the box then hangs up on it and kills it two seconds later. At most 32 terminals are open at once, and the audit log has each of them (`containers.terminal.opened`).
+
 ## Use and icons
 
 `ContainerUsageMonitor` publishes CPU, memory, network and the number of processes of every running container on the topic `containers/usage`, every 2 seconds and only while someone is subscribed. It reads the control groups and the network counters of the kernel, so no process starts and Docker is not asked.
@@ -96,7 +111,7 @@ All endpoints are for administrators; see [Containers](/docs/reference/api/conta
 - `POST /api/containers/projects` and `PUT /api/containers/projects/{id}` create and change a project, `DELETE` with `data=keep` or `data=delete` removes it.
 - `start`, `stop` and `restart` exist for a project and for a single container.
 - Every change runs as a [job](/docs/developers/daemon/api/). A project takes one job at a time ([`containers.project.busy`](/docs/reference/errors/#containers.project.busy)).
-- `PUT /api/containers/settings` switches whether the app lists the containers of store apps; the setting holds for the whole box.
+- `PUT /api/containers/settings` sets whether the app lists the containers of store apps and how much output a container keeps; both hold for the whole box.
 - `GET` and `PUT /api/containers/projects/{id}/icon` read and replace the picture, `PUT .../icon/symbol` sets a symbol or the default.
 - The topic `containers` and `GET /api/containers` carry every project with its state and every container, also those of store apps (`appId`).
 

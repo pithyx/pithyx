@@ -52,6 +52,8 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
 {
     public const string ApiVersion = "v1.45";
 
+    private static readonly string[] _terminalEnvironment = ["TERM=xterm-256color"];
+
     private readonly HttpClient _client = new(new SocketsHttpHandler
     {
         ConnectCallback = async (_, cancellationToken) =>
@@ -238,6 +240,105 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
                 progress(layers.Values.Sum(value => value.Done), layers.Values.Sum(value => value.Total));
             }
         }
+    }
+
+    /// <summary>
+    /// Opens the output of a container, oldest first, every line with its time; the caller disposes the response. The
+    /// Engine answers with frames, or with plain text for a container with a terminal (see <see cref="Containers.ContainerOutput"/>).
+    /// </summary>
+    /// <param name="id">The container.</param>
+    /// <param name="since">Only lines from this time on, or null.</param>
+    /// <param name="until">Only lines up to this time, or null.</param>
+    /// <param name="tail">Only the last lines, or null for all.</param>
+    /// <param name="follow">Whether the answer goes on with new lines until the container ends.</param>
+    /// <param name="cancellationToken">Ends the wait for the answer.</param>
+    public async Task<HttpResponseMessage> OutputAsync(string id, DateTimeOffset? since, DateTimeOffset? until, int? tail, bool follow, CancellationToken cancellationToken)
+    {
+        var query = new System.Text.StringBuilder($"containers/{Uri.EscapeDataString(id)}/logs?stdout=1&stderr=1&timestamps=1");
+        if (follow)
+        {
+            query.Append("&follow=1");
+        }
+        if (since is { } from)
+        {
+            query.Append("&since=").Append(Seconds(from));
+        }
+        if (until is { } to)
+        {
+            query.Append("&until=").Append(Seconds(to));
+        }
+        if (tail is { } lines)
+        {
+            query.Append(System.Globalization.CultureInfo.InvariantCulture, $"&tail={lines}");
+        }
+        var response = await _client.GetAsync(query.ToString(), HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        try
+        {
+            await RequireSuccessAsync(response, cancellationToken);
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Prepares a command with a terminal of its own in a running container and returns its id.</summary>
+    public async Task<string> CreateTerminalAsync(string containerId, IReadOnlyList<string> command, string? user, CancellationToken cancellationToken)
+    {
+        using var response = await _client.PostAsync($"containers/{Uri.EscapeDataString(containerId)}/exec", Json(new
+        {
+            AttachStdin = true,
+            AttachStdout = true,
+            AttachStderr = true,
+            Tty = true,
+            User = user ?? "",
+            Env = _terminalEnvironment,
+            Cmd = command,
+        }), cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.GetProperty("Id").GetString()!;
+    }
+
+    /// <summary>
+    /// Starts a prepared command. The Engine hands the connection over, so the answer's stream takes the keys and gives
+    /// the output; closing it does not end the command.
+    /// </summary>
+    public async Task<HttpResponseMessage> StartTerminalAsync(string execId, int columns, int rows, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"exec/{Uri.EscapeDataString(execId)}/start")
+        {
+            Content = Json(new { Detach = false, Tty = true, ConsoleSize = new[] { rows, columns } }),
+        };
+        request.Headers.Connection.Add("Upgrade");
+        request.Headers.Upgrade.Add(new("tcp"));
+        var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.SwitchingProtocols)
+        {
+            return response;
+        }
+        using (response)
+        {
+            await RequireSuccessAsync(response, cancellationToken);
+            throw new InvalidDataException("Docker did not hand over the connection of a terminal.");
+        }
+    }
+
+    public async Task ResizeTerminalAsync(string execId, int columns, int rows, CancellationToken cancellationToken)
+    {
+        using var response = await _client.PostAsync(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"exec/{Uri.EscapeDataString(execId)}/resize?h={rows}&w={columns}"), null, cancellationToken);
+        await RequireSuccessAsync(response, cancellationToken);
+    }
+
+    private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+
+    /// <summary>A time as the Engine takes it: seconds since 1970 with nine decimals.</summary>
+    private static string Seconds(DateTimeOffset time)
+    {
+        var ticks = (time - DateTimeOffset.UnixEpoch).Ticks;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ticks / TimeSpan.TicksPerSecond}.{ticks % TimeSpan.TicksPerSecond * 100:D9}");
     }
 
     /// <summary>The Engine's JSON for a path such as <c>containers/&lt;id&gt;/json</c>, or null when it does not know the object.</summary>

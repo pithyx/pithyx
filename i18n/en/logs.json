@@ -130,7 +130,8 @@
   },
   "groups": {
     "system": "System",
-    "apps": "Apps"
+    "apps": "Apps",
+    "projects": "Projects"
   },
   "counts": {
     "problems": "{count, plural, one {# warning or error} other {# warnings and errors}}"

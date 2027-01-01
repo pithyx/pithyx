@@ -59,6 +59,12 @@ const translationFiles = import.meta.glob<object>(
     import: 'default',
   },
 );
+// The areas of errors.json the sign-in screen does not need (i18nNamespaces.ts).
+const laterErrors = import.meta.glob<object>('../../i18n/*/errors.json', {
+  query: '?compiled&later',
+  import: 'default',
+});
+let laterErrorsRequested = false;
 // Namespaces asked for so far; a language switch loads the same ones in the new language.
 const requested = new Set<Namespace>();
 let markReady: () => void = () => undefined;
@@ -84,8 +90,20 @@ function fetchNamespaces(
 
 async function loadNamespaces(language: Language, namespaces: readonly Namespace[]): Promise<void> {
   for (const [namespace, bundle] of await fetchNamespaces(language, namespaces)) {
-    i18next.addResourceBundle(language, namespace, bundle, true, true);
+    i18next.addResourceBundle(language, namespace, bundle, true, true, { silent: true });
   }
+}
+
+async function loadLaterErrors(language: Language, silent: boolean): Promise<void> {
+  const bundle = await laterErrors[`../../i18n/${language}/errors.json`]?.();
+  i18next.addResourceBundle(language, 'errors', bundle ?? {}, true, true, { silent });
+}
+
+/** Loads the texts of the errors the sign-in screen cannot show; an error already on screen renders again with its text. */
+export async function loadRemainingErrors(): Promise<void> {
+  laterErrorsRequested = true;
+  await ready;
+  await loadLaterErrors(languages.find((code) => code === i18next.language) ?? 'en', false);
 }
 
 /** Loads namespaces in the active language, for a chunk that needs them. May run before initI18n. */
@@ -96,11 +114,11 @@ export async function loadTranslations(...namespaces: Namespace[]): Promise<void
 }
 
 /** Loads every namespace, for the design gallery, which shows every app at once. */
-export function loadAllTranslations(): Promise<void> {
+export async function loadAllTranslations(): Promise<void> {
   const namespaces = Object.keys(translationFiles)
     .filter((path) => path.startsWith('../../i18n/en/'))
     .map((path) => path.replace('../../i18n/en/', '').replace('.json', '') as Namespace);
-  return loadTranslations(...namespaces);
+  await Promise.all([loadTranslations(...namespaces), loadRemainingErrors()]);
 }
 
 /** Loads the texts of the desktop shell; the desktop chunk waits for them. */
@@ -212,7 +230,10 @@ export async function setLanguage(language: Language | null): Promise<void> {
     // Storage can be unavailable (private mode); the choice then lasts for this page only.
   }
   const effective = language ?? detectLanguage(navigator.languages);
-  await loadNamespaces(effective, [...requested]);
+  await Promise.all([
+    loadNamespaces(effective, [...requested]),
+    ...(laterErrorsRequested ? [loadLaterErrors(effective, true)] : []),
+  ]);
   document.documentElement.lang = effective;
   await i18next.changeLanguage(effective);
 }
@@ -234,6 +255,8 @@ export async function initI18n(language?: Language): Promise<void> {
       ns: [...signInNamespaces],
       defaultNS: 'desktop',
       interpolation: { escapeValue: false },
+      // Only loadRemainingErrors announces its texts; everything else is loaded before it is rendered.
+      react: { bindI18nStore: 'added' },
     });
   markReady();
 }

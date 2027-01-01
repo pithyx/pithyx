@@ -71,6 +71,7 @@ public sealed partial class ProjectService(
     {
         ArgumentNullException.ThrowIfNull(request);
         RequireName(request.Name);
+        ProjectRegistry.RequireOutput(request.OutputMb);
         var pool = AppStorage.ChoosePool(apps.Pool, InUse, request.Pool);
         storage.RequirePool(pool);
         if (projects.Projects.Values.Any(project => project.Name == request.Name))
@@ -122,6 +123,7 @@ public sealed partial class ProjectService(
     public async Task<Job> UpdateAsync(ClaimsPrincipal caller, long id, UpdateProjectRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ProjectRegistry.RequireOutput(request.OutputMb);
         var project = RequireIdle(id);
         var pool = RequirePool();
         var reading = await ReadAsync(pool, project.Name, request.Compose, request.Environment, cancellationToken);
@@ -134,8 +136,8 @@ public sealed partial class ProjectService(
             await using (var connection = await connections.OpenAsync(CancellationToken.None))
             {
                 await connection.ExecuteAsync(
-                    "UPDATE container_projects SET rights = @rights, groups = @groups, shares = @shares, box_access = @boxAccess, updated_at = @now WHERE id = @id",
-                    new { id, rights = Json(reading.Rights), groups = JsonSerializer.Serialize(groups), shares = Shares(reading), boxAccess = request.BoxAccess ? 1 : 0, now = Now() });
+                    "UPDATE container_projects SET rights = @rights, groups = @groups, shares = @shares, box_access = @boxAccess, output_mb = @outputMb, output_to_logs = @outputToLogs, updated_at = @now WHERE id = @id",
+                    new { id, rights = Json(reading.Rights), groups = JsonSerializer.Serialize(groups), shares = Shares(reading), boxAccess = request.BoxAccess ? 1 : 0, outputMb = request.OutputMb, outputToLogs = request.OutputToLogs ? 1 : 0, now = Now() });
             }
             await projects.ReloadAsync(CancellationToken.None);
             LogChanged(project.Name);
@@ -310,10 +312,10 @@ public sealed partial class ProjectService(
         {
             var id = await connection.ExecuteScalarAsync<long>(
                 """
-                INSERT INTO container_projects (name, wanted, box_access, rights, groups, shares, created_at, updated_at)
-                VALUES (@name, 0, @boxAccess, @rights, @groups, @shares, @now, @now) RETURNING id
+                INSERT INTO container_projects (name, wanted, box_access, rights, groups, shares, output_mb, output_to_logs, created_at, updated_at)
+                VALUES (@name, 0, @boxAccess, @rights, @groups, @shares, @outputMb, @outputToLogs, @now, @now) RETURNING id
                 """,
-                new { name = request.Name, boxAccess = request.BoxAccess ? 1 : 0, rights = Json(reading.Rights), groups = JsonSerializer.Serialize(groups), shares = Shares(reading), now = Now() },
+                new { name = request.Name, boxAccess = request.BoxAccess ? 1 : 0, rights = Json(reading.Rights), groups = JsonSerializer.Serialize(groups), shares = Shares(reading), outputMb = request.OutputMb, outputToLogs = request.OutputToLogs ? 1 : 0, now = Now() },
                 transaction);
             await transaction.CommitAsync(cancellationToken);
             return id;

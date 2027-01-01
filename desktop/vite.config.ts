@@ -8,7 +8,7 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { defaultClientConditions, defaultServerConditions, defineConfig, type Plugin } from 'vite';
 import { compileMessages } from './scripts/compile-messages.ts';
 import { generateAll, writeDeclaration } from '../tools/css-module-types.ts';
-import { desktopNamespaces, signInNamespaces } from './src/i18nNamespaces.ts';
+import { desktopNamespaces, signInErrorAreas, signInNamespaces } from './src/i18nNamespaces.ts';
 
 const daemonUrl = process.env.PITHYX_DAEMON_URL ?? 'http://localhost:7484';
 
@@ -115,11 +115,12 @@ function devCompression(): Plugin {
   };
 }
 
-const COMPILED_TRANSLATION = /[\\/]i18n[\\/]([a-z]+)[\\/][a-z]+\.json\?compiled$/;
+const COMPILED_TRANSLATION = /[\\/]i18n[\\/]([a-z]+)[\\/]([a-z]+)\.json\?compiled(&later)?$/;
 
 /**
  * Compiles the ICU messages of translation files imported with `?compiled` (src/i18n.ts). The production build then
  * leaves the ICU parser out: intl-messageformat gets the parser's no-parser entry, which only formats syntax trees.
+ * The errors come in two parts: the areas the sign-in screen needs, and with `&later` the others.
  */
 function compiledTranslations(): Plugin {
   let build = false;
@@ -140,7 +141,17 @@ function compiledTranslations(): Plugin {
       if (match === null) {
         return null;
       }
-      const compiled = compileMessages(JSON.parse(code), match[1] ?? 'en');
+      const [, language = 'en', namespace, later] = match;
+      const texts = JSON.parse(code) as Record<string, unknown>;
+      const wanted =
+        namespace === 'errors'
+          ? Object.fromEntries(
+              Object.entries(texts).filter(
+                ([area]) => signInErrorAreas.includes(area) === (later === undefined),
+              ),
+            )
+          : texts;
+      const compiled = compileMessages(wanted, language);
       return { code: `export default ${JSON.stringify(compiled)};`, moduleType: 'js', map: null };
     },
   };
@@ -253,16 +264,16 @@ const desktopShell: readonly string[] = desktopNamespaces;
 
 /** The chunk for a translation file, by when its namespace is needed (src/i18nNamespaces.ts). */
 function translationChunk(id: string): string | null {
-  const match = /[\\/]i18n[\\/]([a-z]+)[\\/]([a-z]+)\.json(?:\?compiled)?$/.exec(id);
+  const match = /[\\/]i18n[\\/]([a-z]+)[\\/]([a-z]+)\.json(?:\?compiled(&later)?)?$/.exec(id);
   if (match === null) {
     return null;
   }
-  const [, language = '', namespace = ''] = match;
+  const [, language = '', namespace = '', later] = match;
   // @pithyx/ui bundles its few texts in every language with its components.
   if (namespace === 'ui') {
     return null;
   }
-  if (signIn.includes(namespace)) {
+  if (later === undefined && signIn.includes(namespace)) {
     return `i18n-${language}`;
   }
   return `i18n-${language}-${desktopShell.includes(namespace) ? 'desktop' : namespace}`;
@@ -298,7 +309,7 @@ export default defineConfig({
             // Each language's texts in chunks by when they are needed; only the active language is ever loaded.
             {
               name: translationChunk,
-              test: /[\\/]i18n[\\/][a-z]+[\\/][a-z]+\.json(?:\?compiled)?$/,
+              test: /[\\/]i18n[\\/][a-z]+[\\/][a-z]+\.json(?:\?compiled(?:&later)?)?$/,
               priority: 3,
             },
             { name: 'index', tags: ['$initial'], priority: 2 },

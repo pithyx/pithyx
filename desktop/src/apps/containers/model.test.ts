@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContainerInfo, ContainerUsage, ProjectSummary } from '../sdk/containers';
 import {
   composeName,
+  imageLabel,
   containerState,
   isProjectName,
   missingRights,
@@ -37,6 +38,8 @@ const project = (state: ProjectSummary['state']): ProjectSummary => ({
   wanted: true,
   problem: null,
   boxAccess: false,
+  outputMb: null,
+  outputToLogs: false,
   rights: [],
   icon: null,
   createdAt: '2027-01-01T00:00:00Z',
@@ -152,6 +155,13 @@ describe('project names', () => {
     expect(isProjectName('my-photos-2')).toBe(true);
     expect(isProjectName('-x')).toBe(false);
     expect(isProjectName('pithyx-x')).toBe(false);
+  });
+
+  it('cuts the digest of an image', () => {
+    const digest = `sha256:${'0123456789abcdef'.repeat(4)}`;
+    expect(imageLabel(digest)).toBe('sha256:0123456789ab');
+    expect(imageLabel(`nginx@${digest}`)).toBe('nginx@sha256:0123456789ab');
+    expect(imageLabel('ghcr.io/a/b:1.2')).toBe('ghcr.io/a/b:1.2');
   });
 
   it('reads the name of a Compose file at its top level only', () => {

@@ -1432,6 +1432,41 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/containers/{containerId}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. What a container wrote, oldest first: the newest lines before the time before (or the newest of all) that match level (repeat for several: debug, info, warn, error) and search (text in the line). limit is 1 to 2000 (default 500); more says whether older lines match too. New lines arrive on the topic containers/output/<id>. */
+        get: operations["GetContainerOutput"];
+        put?: never;
+        post?: never;
+        /** @description Administrators only. Hides everything a container wrote up to now, for every administrator. Docker drops the lines by itself when newer ones need the space; the Log Center keeps what it took. */
+        delete: operations["ClearContainerOutput"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/output/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrators only. Everything Docker still holds of a container's output as a text file, a line with its time each. */
+        get: operations["DownloadContainerOutput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers/{containerId}/restart": {
         parameters: {
             query?: never;
@@ -1477,6 +1512,23 @@ export type paths = {
         put?: never;
         /** @description Administrators only. Stops a container as a job; it gets 30 seconds to end by itself. Its project keeps whether it should run, so its next start brings the container back. */
         post: operations["StopContainer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/terminals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Administrators only. Prepares a terminal in a running container and answers with a ticket for one WebSocket to /ws/containers/terminal?pithyx-ticket=<ticket> within 30 seconds, from the same session. Binary messages are keys and output, text messages are JSON: the client sends {type: resize, columns, rows}, the box sends {type: exit, exitCode} before it closes. Containers of store apps and of projects with a high or critical right need a step-up (password, or one of this session made in the last five minutes). Every opened terminal is in the audit log. */
+        post: operations["OpenContainerTerminal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1647,7 +1699,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** @description Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way. */
+        /** @description Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way. outputMb is how much output a container keeps whose project says nothing about it. */
         put: operations["SetContainerSettings"];
         post?: never;
         delete?: never;
@@ -6278,6 +6330,49 @@ export type components = {
             /** @description `running`, `exited`, `created`, `restarting`, `paused`, `removing` or `dead`. */
             state: string;
         };
+        /** @description A line a container wrote. */
+        ContainerLine: {
+            /**
+             * Format: date-time
+             * @description When Docker received it.
+             */
+            at: string;
+            /** @description Its level, as far as the line names one; an unnamed one is `info`. */
+            level: components["schemas"]["LogLevelName"];
+            /** @description The line without terminal colors, at most 8 KB. */
+            text: string;
+        };
+        /**
+         * @description An event of `containers/output/&lt;id&gt;`: what the container wrote since the event before. The snapshot has no
+         *     lines; the ones before it are read over the API. The first event may repeat lines of the last seconds, so a client
+         *     leaves out those up to the newest time it has.
+         */
+        ContainerOutputAdded: {
+            /** @description The new lines, oldest first, at most 500. */
+            lines: {
+                /**
+                 * Format: date-time
+                 * @description When Docker received it.
+                 */
+                at: string;
+                /** @enum {unknown} */
+                level: "debug" | "info" | "warn" | "error";
+                /** @description The line without terminal colors, at most 8 KB. */
+                text: string;
+            }[];
+            /**
+             * Format: int32
+             * @description How many older lines were left out because the container wrote too many at once.
+             */
+            skipped: number;
+        };
+        /** @description A page of a container's output. */
+        ContainerOutputPage: {
+            /** @description The newest lines that match, oldest first. */
+            lines: components["schemas"]["ContainerLine"][];
+            /** @description Whether older lines match too; ask with the time of the first line as `before`. */
+            more: boolean;
+        };
         /** @description Everything the topic `containers` shows. */
         ContainerOverview: {
             /** @description Every container by name. */
@@ -6309,6 +6404,12 @@ export type components = {
             protocol: string;
         };
         ContainerSettings: {
+            /**
+             * Format: int32
+             * @description How many megabytes of output a container keeps whose project says nothing about it (1 to 10240); a running project takes a change at its next start.
+             * @default 50
+             */
+            outputMb: number;
             /** @description Whether the app also shows the containers the box runs by itself, those of the store apps. */
             showSystem: boolean;
         };
@@ -6377,6 +6478,16 @@ export type components = {
             };
             /** @description The project's name; it stays. */
             name: string;
+            /**
+             * Format: int32
+             * @description How many megabytes of output each container keeps (1 to 10240); null for the box's default. A service with a `logging` of its own keeps that.
+             */
+            outputMb?: null | number;
+            /**
+             * @description Whether the Log Center takes the output as well, as source `project/&lt;name&gt;`.
+             * @default false
+             */
+            outputToLogs: boolean;
             /** @description The administrator's password for the step-up that rights with a high or critical tier need, unless the session holds one. */
             password?: null | string;
             /** @description The app pool, asked for only when the box has none yet. */
@@ -6756,7 +6867,7 @@ export type components = {
             }[];
         };
         /** @enum {string} */
-        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "backup.app.not_installed" | "backup.app.partial" | "backup.browse.closed" | "backup.check.failed" | "backup.destination.invalid" | "backup.destination.unavailable" | "backup.host_key.scan_failed" | "backup.job.busy" | "backup.job.invalid" | "backup.job.name_taken" | "backup.job.not_found" | "backup.job.unsupported" | "backup.mirror.repaired" | "backup.repair.incomplete" | "backup.repository.damaged" | "backup.repository.exists" | "backup.repository.locked" | "backup.repository.not_found" | "backup.repository.wrong_key" | "backup.restore.failed" | "backup.run.failed" | "backup.server.refused" | "backup.server.rsync_missing" | "backup.source.unavailable" | "backup.source.unsupported" | "backup.target.auth_failed" | "backup.target.host_key_changed" | "backup.target.in_use" | "backup.target.invalid" | "backup.target.name_taken" | "backup.target.not_found" | "backup.target.not_writable" | "backup.target.password_refused" | "backup.target.rsync_missing" | "backup.target.share_not_found" | "backup.target.unreachable" | "backup.test.failed" | "backup.version.not_found" | "containers.compose.invalid" | "containers.container.command_failed" | "containers.container.not_found" | "containers.icon.invalid" | "containers.icon.not_found" | "containers.image.pull_failed" | "containers.project.build_unsupported" | "containers.project.busy" | "containers.project.command_failed" | "containers.project.confirmation_required" | "containers.project.files_missing" | "containers.project.folder_missing" | "containers.project.folder_outside" | "containers.project.name_invalid" | "containers.project.name_taken" | "containers.project.not_found" | "containers.project.rights_required" | "containers.project.share_unavailable" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.apps.confirmation_required" | "fs.apps.root_fixed" | "fs.apps.trash_unsupported" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.quota.exceeded" | "fs.quota.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.in_use" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.system" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.disabled" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.disk.too_small" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_mirror" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.support.busy" | "system.support.no_space" | "system.support.not_found" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
+        ErrorCode: "app.app.busy" | "app.app.no_previous" | "app.app.not_found" | "app.arch.unsupported" | "app.backend.endpoint_unknown" | "app.backend.missing" | "app.backend.start_failed" | "app.backend.storage_unavailable" | "app.backend.unavailable" | "app.backend.unsupported" | "app.compose.key_unsupported" | "app.compose.reference_unknown" | "app.compose.right_missing" | "app.compose.right_unused" | "app.compose.storage_mismatch" | "app.compose.value_invalid" | "app.compose.yaml_invalid" | "app.device.missing" | "app.device.unavailable" | "app.docker.unavailable" | "app.elevated.backend_missing" | "app.elevated.confirmation_required" | "app.elevated.root_conflict" | "app.elevated.root_required" | "app.elevated.unsupported" | "app.icon.invalid" | "app.image.mismatch" | "app.image.unavailable" | "app.manifest.cron_invalid" | "app.manifest.duplicate" | "app.manifest.id_invalid" | "app.manifest.id_reserved" | "app.manifest.invalid_json" | "app.manifest.permission_missing" | "app.manifest.pithyx_invalid" | "app.manifest.reference_unknown" | "app.manifest.schema_violation" | "app.manifest.sdk_invalid" | "app.manifest.version_unsupported" | "app.manifest.window_size_invalid" | "app.mapping.invalid" | "app.package.box_too_old" | "app.package.downgrade_unsupported" | "app.package.invalid" | "app.package.layout_invalid" | "app.package.lock_invalid" | "app.package.not_found" | "app.package.too_large" | "app.permission.denied" | "app.permission.not_requested" | "app.pool.fixed" | "app.pool.required" | "app.pool.unavailable" | "app.storage.key_invalid" | "app.storage.not_found" | "app.storage.too_large" | "app.token.invalid" | "auth.account.disabled" | "auth.challenge.expired" | "auth.credentials.invalid" | "auth.csrf.header_missing" | "auth.desktop.not_allowed" | "auth.display_name.invalid" | "auth.passkey.invalid" | "auth.passkey.limit" | "auth.passkey.name_invalid" | "auth.passkey.not_found" | "auth.passkey.unavailable" | "auth.password.too_common" | "auth.password.too_long" | "auth.password.too_short" | "auth.permission.denied" | "auth.rate.limited" | "auth.recovery.invalid" | "auth.session.expired" | "auth.setup.already_done" | "auth.step_up.required" | "auth.totp.already_enabled" | "auth.totp.invalid" | "auth.totp.not_enrolled" | "auth.username.invalid" | "auth.username.reserved" | "backup.app.not_installed" | "backup.app.partial" | "backup.browse.closed" | "backup.check.failed" | "backup.destination.invalid" | "backup.destination.unavailable" | "backup.host_key.scan_failed" | "backup.job.busy" | "backup.job.invalid" | "backup.job.name_taken" | "backup.job.not_found" | "backup.job.unsupported" | "backup.mirror.repaired" | "backup.repair.incomplete" | "backup.repository.damaged" | "backup.repository.exists" | "backup.repository.locked" | "backup.repository.not_found" | "backup.repository.wrong_key" | "backup.restore.failed" | "backup.run.failed" | "backup.server.refused" | "backup.server.rsync_missing" | "backup.source.unavailable" | "backup.source.unsupported" | "backup.target.auth_failed" | "backup.target.host_key_changed" | "backup.target.in_use" | "backup.target.invalid" | "backup.target.name_taken" | "backup.target.not_found" | "backup.target.not_writable" | "backup.target.password_refused" | "backup.target.rsync_missing" | "backup.target.share_not_found" | "backup.target.unreachable" | "backup.test.failed" | "backup.version.not_found" | "containers.compose.invalid" | "containers.container.command_failed" | "containers.container.not_found" | "containers.container.not_running" | "containers.icon.invalid" | "containers.icon.not_found" | "containers.image.pull_failed" | "containers.output.size_invalid" | "containers.output.unreadable" | "containers.project.build_unsupported" | "containers.project.busy" | "containers.project.command_failed" | "containers.project.confirmation_required" | "containers.project.files_missing" | "containers.project.folder_missing" | "containers.project.folder_outside" | "containers.project.name_invalid" | "containers.project.name_taken" | "containers.project.not_found" | "containers.project.rights_required" | "containers.project.share_unavailable" | "containers.terminal.invalid" | "containers.terminal.too_many" | "desktop.device.not_found" | "desktop.file_default.invalid" | "desktop.file_default.limit_reached" | "desktop.item.conflict" | "desktop.item.invalid" | "desktop.item.limit_reached" | "desktop.item.not_found" | "desktop.layout.conflict" | "desktop.layout.invalid" | "desktop.layout.too_large" | "desktop.note.too_long" | "desktop.startup_apps.invalid" | "fileservices.service.unavailable" | "fileservices.workgroup.invalid" | "fs.apps.confirmation_required" | "fs.apps.root_fixed" | "fs.apps.trash_unsupported" | "fs.cursor.invalid" | "fs.entry.access_denied" | "fs.entry.exists" | "fs.entry.is_folder" | "fs.entry.not_folder" | "fs.entry.not_found" | "fs.folder.not_empty" | "fs.io.failed" | "fs.name.invalid" | "fs.operation.into_itself" | "fs.operation.invalid" | "fs.path.invalid" | "fs.quota.exceeded" | "fs.quota.invalid" | "fs.range.not_satisfiable" | "fs.share.data_choice_required" | "fs.share.dataset_name_invalid" | "fs.share.description_invalid" | "fs.share.exists" | "fs.share.folder_dev_only" | "fs.share.in_use" | "fs.share.invalid" | "fs.share.name_mismatch" | "fs.share.name_reserved" | "fs.share.no_dataset" | "fs.share.not_found" | "fs.share.path_taken" | "fs.share.pool_not_prepared" | "fs.share.read_only" | "fs.share.system" | "fs.share.unavailable" | "fs.thumbnail.not_found" | "fs.thumbnail.too_many" | "fs.trash.retention_invalid" | "fs.upload.incomplete" | "fs.version.disabled" | "fs.version.not_found" | "fs.volume.full" | "fs.volume.read_only" | "homes.choice.invalid" | "homes.home.in_use" | "homes.home.name_mismatch" | "homes.home.not_found" | "homes.move.running" | "homes.pool.no_space" | "homes.pool.taken" | "homes.pool.unavailable" | "homes.pool.unchanged" | "homes.quota.invalid" | "installer.check.failed" | "installer.claim.required" | "installer.claim.taken" | "installer.disk.count" | "installer.disk.unsuitable" | "installer.erase.not_confirmed" | "installer.hostname.invalid" | "installer.install.failed" | "installer.install.running" | "installer.keyboard.invalid" | "installer.reboot.not_ready" | "jobs.job.not_found" | "logs.app.invalid" | "logs.archive.pool_unavailable" | "logs.batch.too_large" | "logs.query.invalid" | "logs.settings.invalid" | "network.address.invalid" | "network.apply.failed" | "network.bond.member_invalid" | "network.bond.members_missing" | "network.bond.primary_invalid" | "network.change.empty" | "network.change.not_found" | "network.change.pending" | "network.config.unreachable" | "network.default_interface.invalid" | "network.dns.invalid" | "network.dns.too_many" | "network.firewall.failed" | "network.gateway.invalid" | "network.global.not_changeable" | "network.host_name.invalid" | "network.interface.duplicate" | "network.interface.kind_invalid" | "network.interface.name_invalid" | "network.interface.not_changeable" | "network.interface.unknown" | "network.mtu.invalid" | "network.search_domain.invalid" | "network.search_domain.too_many" | "network.vlan.duplicate" | "network.vlan.id_invalid" | "network.vlan.parent_invalid" | "notifications.category.not_found" | "notifications.channel.failed" | "notifications.channel.invalid" | "notifications.channel.limit_reached" | "notifications.channel.not_found" | "notifications.event.unknown" | "notifications.language.unsupported" | "notifications.message.invalid" | "notifications.notification.not_found" | "notifications.smtp.invalid" | "notifications.smtp.missing" | "permissions.grant.invalid" | "proxy.access.denied" | "proxy.acme.caa" | "proxy.acme.connection" | "proxy.acme.directory_invalid" | "proxy.acme.dns" | "proxy.acme.email_invalid" | "proxy.acme.failed" | "proxy.acme.name_not_public" | "proxy.acme.name_rejected" | "proxy.acme.not_acme" | "proxy.acme.port_unavailable" | "proxy.acme.rate_limited" | "proxy.acme.running" | "proxy.acme.terms_required" | "proxy.acme.unauthorized" | "proxy.acme.unreachable" | "proxy.acme.wildcard" | "proxy.address.denied" | "proxy.address.invalid" | "proxy.auth.required" | "proxy.basic_auth.invalid" | "proxy.basic_auth.password_missing" | "proxy.certificate.missing" | "proxy.certificate.name_mismatch" | "proxy.domain.invalid" | "proxy.domain.taken" | "proxy.domains.missing" | "proxy.domains.too_many" | "proxy.header.invalid" | "proxy.headers.too_many" | "proxy.host.not_found" | "proxy.host.unknown" | "proxy.limit.out_of_range" | "proxy.loop.detected" | "proxy.redirect.not_found" | "proxy.redirect.status_invalid" | "proxy.redirect.target_invalid" | "proxy.sign_in.address_invalid" | "proxy.sign_in.group_not_found" | "proxy.sign_in.user_not_found" | "proxy.stream.name_invalid" | "proxy.stream.not_found" | "proxy.stream.port_in_use" | "proxy.stream.port_privileged" | "proxy.stream.port_reserved" | "proxy.stream.port_taken" | "proxy.stream.protocol_missing" | "proxy.target.invalid" | "proxy.target.loop" | "proxy.target.on_box" | "proxy.target.timeout" | "proxy.target.unavailable" | "proxy.ticket.target_invalid" | "proxy.websockets.disabled" | "realtime.message.invalid" | "realtime.topic.invalid" | "realtime.topic.unknown" | "realtime.upgrade.required" | "request.body.invalid" | "request.media_type.unsupported" | "request.method.not_allowed" | "request.route.not_found" | "storage.alert.not_found" | "storage.command.failed" | "storage.command.timed_out" | "storage.dataset.compression_invalid" | "storage.dataset.exists" | "storage.dataset.in_use_by_share" | "storage.dataset.limit_invalid" | "storage.dataset.managed" | "storage.dataset.name_invalid" | "storage.dataset.name_mismatch" | "storage.dataset.not_found" | "storage.dataset.property_unsupported" | "storage.dataset.protected" | "storage.dataset.quota_below_used" | "storage.dataset.record_size_invalid" | "storage.dataset.reservation_too_large" | "storage.dataset.unchanged" | "storage.disk.not_found" | "storage.disk.refused" | "storage.disk.too_small" | "storage.encryption.key_invalid" | "storage.encryption.key_required" | "storage.encryption.key_wrong" | "storage.encryption.not_in_vault" | "storage.encryption.unavailable" | "storage.encryption.vault_failed" | "storage.import.device_unknown" | "storage.import.force_required" | "storage.import.not_found" | "storage.import.not_importable" | "storage.import.preview_required" | "storage.plan.action_invalid" | "storage.plan.expired" | "storage.plan.not_found" | "storage.plan.stale" | "storage.pool.disk_count" | "storage.pool.disks_missing" | "storage.pool.encryption_required" | "storage.pool.expanding" | "storage.pool.layout_invalid" | "storage.pool.locked" | "storage.pool.name_invalid" | "storage.pool.name_mismatch" | "storage.pool.name_taken" | "storage.pool.not_encrypted" | "storage.pool.not_found" | "storage.pool.not_locked" | "storage.pool.not_prepared" | "storage.pool.read_only" | "storage.pool.suspended" | "storage.schedule.invalid" | "storage.scrub.not_running" | "storage.scrub.running" | "storage.snapshot.confirmation_mismatch" | "storage.snapshot.dataset_not_found" | "storage.snapshot.exists" | "storage.snapshot.held" | "storage.snapshot.newer_exist" | "storage.snapshot.not_found" | "storage.snapshot.not_pithyx" | "storage.snapshot.schedule_invalid" | "storage.usb.not_found" | "storage.usb.read_only" | "storage.usb.unreadable" | "storage.usb.write_failed" | "storage.vdev.not_found" | "storage.vdev.not_mirror" | "storage.vdev.not_raidz" | "storage.volume.size_invalid" | "storage.volume.too_large" | "storage.zfs.unavailable" | "store.app.not_found" | "store.catalog.architecture_missing" | "store.catalog.built_in" | "store.catalog.busy" | "store.catalog.data_version_decreased" | "store.catalog.exists" | "store.catalog.id_reserved" | "store.catalog.invalid_json" | "store.catalog.mismatch" | "store.catalog.not_found" | "store.catalog.rule_violation" | "store.catalog.schema_violation" | "store.catalog.sequence_old" | "store.catalog.signature_invalid" | "store.catalog.unreachable" | "store.catalog.url_invalid" | "store.catalog.version_unsupported" | "store.package.hash_mismatch" | "system.backup.category_missing" | "system.backup.invalid" | "system.backup.password_wrong" | "system.backup.restore_expired" | "system.backup.restore_failed" | "system.backup.restore_running" | "system.backup.too_large" | "system.backup.too_new" | "system.internal.unexpected" | "system.origin.forbidden" | "system.support.busy" | "system.support.no_space" | "system.support.not_found" | "system.time.apply_failed" | "system.time.server_invalid" | "system.time.servers_too_many" | "system.time.zone_invalid" | "system.ups.invalid" | "system.ups.unavailable" | "tls.custom.expired" | "tls.custom.invalid" | "tls.custom.key_mismatch" | "tls.issued.not_found" | "tls.name.invalid" | "tls.name.not_permitted" | "tls.names.missing" | "tls.names.too_many" | "tls.validity.out_of_range" | "update.apply.failed" | "update.apply.running" | "update.channel.invalid" | "update.channel.mismatch" | "update.channel.sequence_old" | "update.channel.signature_invalid" | "update.download.mismatch" | "update.file.architecture" | "update.file.channel" | "update.file.hash_mismatch" | "update.file.invalid" | "update.file.minimum" | "update.file.missing_entry" | "update.file.not_found" | "update.file.older" | "update.file.signature_invalid" | "update.file.too_large" | "update.file.unexpected_entry" | "update.none.available" | "update.rollback.unconfirmed" | "update.snapshot.not_found" | "update.source.invalid" | "update.source.unreachable" | "update.space.insufficient" | "update.system.unsupported" | "users.account.refused" | "users.gid.exhausted" | "users.group.builtin" | "users.group.description_invalid" | "users.group.exists" | "users.group.name_invalid" | "users.group.name_reserved" | "users.group.not_found" | "users.group.refused" | "users.uid.exhausted" | "users.user.exists" | "users.user.last_admin" | "users.user.not_found" | "users.user.self";
         /** @description A failed client message. `id` is empty when the message could not be parsed. */
         ErrorMessage: {
             code: components["schemas"]["ErrorCode"];
@@ -8146,6 +8257,29 @@ export type components = {
          * @enum {unknown}
          */
         NotificationTone: "info" | "success" | "warning" | "critical";
+        /** @description A terminal in a container. */
+        OpenTerminalRequest: {
+            /**
+             * Format: int32
+             * @description The width in characters.
+             * @default 80
+             */
+            columns: number;
+            /** @description The administrator's password for the step-up, where one is needed and none was made lately. */
+            password?: null | string;
+            /**
+             * Format: int32
+             * @description The height in lines.
+             * @default 24
+             */
+            rows: number;
+            /** @description The program to run, for example `/bin/ash`; null for bash where the container has it, else sh. */
+            shell?: null | string;
+            /** @description The current authenticator code with two-factor sign-in. */
+            totpCode?: null | string;
+            /** @description A user (or `user:group`) of the container by name or number; null for the one the container runs with. */
+            user?: null | string;
+        };
         Partition: {
             /** @description File system or content type, for example `ext4` or `zfs_member`. */
             fileSystem: null | string;
@@ -8584,6 +8718,13 @@ export type components = {
             id: number;
             /** @description Its name. */
             name: string;
+            /**
+             * Format: int32
+             * @description How many megabytes of output each container keeps; null for the box's default.
+             */
+            outputMb: null | number;
+            /** @description Whether the Log Center takes the output as well. */
+            outputToLogs: boolean;
             /** @description Why a project does not run as wanted: an error code with its parameters. */
             problem: null | components["schemas"]["ProjectProblem"];
             /** @description The granted rights. */
@@ -10420,6 +10561,12 @@ export type components = {
              */
             region: null | string;
         };
+        /** @description Opens one WebSocket to a terminal, once, within 30 seconds. */
+        TerminalTicket: {
+            /** Format: date-time */
+            expiresAt: string;
+            ticket: string;
+        };
         /** @description Body of `POST /api/files/{shareId}/thumbnails`. */
         ThumbnailRequest: {
             /** @description The folder shown, relative to the share. */
@@ -10526,6 +10673,7 @@ export type components = {
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
             containers: components["schemas"]["ContainerOverview"];
+            "containers/output/+": components["schemas"]["ContainerOutputAdded"];
             "containers/usage": components["schemas"]["ContainerUsageSample"];
             "files/+/+": components["schemas"]["FolderChanges"];
             "files/recent": components["schemas"]["RecentFilesRevision"];
@@ -10554,6 +10702,7 @@ export type components = {
             "apps/+/context": components["schemas"]["AppContextState"];
             "apps/admin": components["schemas"]["AdminAppList"];
             containers: components["schemas"]["ContainerOverview"];
+            "containers/output/+": components["schemas"]["ContainerOutputAdded"];
             "containers/usage": components["schemas"]["ContainerUsageSample"];
             "files/+/+": components["schemas"]["FolderWatchState"];
             "files/recent": components["schemas"]["RecentFilesRevision"];
@@ -10718,6 +10867,10 @@ export type components = {
             groups?: null | {
                 [key: string]: number;
             };
+            /** Format: int32 */
+            outputMb?: null | number;
+            /** @default false */
+            outputToLogs: boolean;
             password?: null | string;
             rights?: null | string[];
             totpCode?: null | string;
@@ -14269,6 +14422,100 @@ export interface operations {
             };
         };
     };
+    GetContainerOutput: {
+        parameters: {
+            query?: {
+                before?: string;
+                level?: string[];
+                limit?: number;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerOutputPage"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    ClearContainerOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    DownloadContainerOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     RestartContainer: {
         parameters: {
             query?: never;
@@ -14349,6 +14596,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Problem details with a stable error code. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    OpenContainerTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenTerminalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalTicket"];
                 };
             };
             /** @description Problem details with a stable error code. */

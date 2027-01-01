@@ -10,7 +10,7 @@ public sealed class ProjectRewriterTests
     private const long Remap = 1_000_000_000;
 
     private static ProjectRun Run(JsonObject config, IReadOnlyDictionary<string, int>? groups = null) =>
-        ProjectRewriter.Rewrite(config, ProjectFile.Binds(config, Folder, AllShares), new ProjectHost(7, "demo", "/pool/.pithyx/projects/demo", "/run/pithyx/projects/7", groups ?? new Dictionary<string, int>()));
+        ProjectRewriter.Rewrite(config, ProjectFile.Binds(config, Folder, AllShares), new ProjectHost(7, "demo", "/pool/.pithyx/projects/demo", "/run/pithyx/projects/7", groups ?? new Dictionary<string, int>(), 50));
 
     private static JsonObject Service(ProjectRun run, string name = "app") => (JsonObject)run.Config["services"]![name]!;
 
@@ -32,7 +32,7 @@ public sealed class ProjectRewriterTests
         Assert.Equal("""{"a":"b","com.pithyx.project":"7","com.pithyx.service":"web"}""", web["labels"]!.ToJsonString());
         Assert.Equal("unless-stopped", web["restart"]!.GetValue<string>());
         Assert.Equal("""["no-new-privileges:false"]""", web["security_opt"]!.ToJsonString());
-        Assert.Equal("""{"driver":"json-file","options":{"max-size":"10m","max-file":"3"}}""", web["logging"]!.ToJsonString());
+        Assert.Equal("""{"driver":"json-file","options":{"max-size":"10240k","max-file":"5"}}""", web["logging"]!.ToJsonString());
         Assert.Null(web["userns_mode"]);
         var agent = Service(run, "agent");
         Assert.Equal("host", agent["userns_mode"]!.GetValue<string>());

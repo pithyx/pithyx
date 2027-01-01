@@ -73,6 +73,8 @@
     "tabs": "Parts of the project",
     "tab": {
       "containers": "Containers",
+      "logs": "Logs",
+      "terminal": "Terminal",
       "files": "Compose file",
       "settings": "Settings"
     },
@@ -122,6 +124,78 @@
     "showProject": "Open project",
     "none": "None"
   },
+  "output": {
+    "title": "Logs",
+    "windowTitle": "Logs of {name}",
+    "toolbar": "Logs",
+    "list": "Lines of the logs",
+    "container": "Container",
+    "all": "All containers",
+    "level": "Level",
+    "levels": {
+      "all": "All levels",
+      "warnings": "Warnings and errors",
+      "errors": "Errors only"
+    },
+    "lineLevel": {
+      "warn": "Warning:",
+      "error": "Error:"
+    },
+    "search": "Search the logs",
+    "pause": "Pause",
+    "resume": "Live",
+    "download": "Download",
+    "clear": "Clear",
+    "window": "Own window",
+    "loading": "Loading the logs",
+    "empty": "Nothing was written yet.",
+    "noMatch": "No line matches.",
+    "noContainers": "The project has no containers right now, so there are no logs. They appear with its next start.",
+    "live": "Live",
+    "paused": "Paused",
+    "lines": "{count, plural, one {# line} other {# lines}} loaded",
+    "older": "Load older lines",
+    "skipped": "{count, plural, one {# line came} other {# lines came}} too fast to show. Pause and go back to live to read them.",
+    "limit": "At most {size} per container.",
+    "stays": "These logs are not in the Log Center.",
+    "inLogCenter": "The Log Center has them too.",
+    "clearTitle": "Clear these logs?",
+    "clearText": "What these containers wrote so far is no longer shown: {names}. This cannot be undone. Copies in the Log Center stay.",
+    "cancel": "Cancel",
+    "limitLabel": "Size per container",
+    "limitHint": "The oldest lines go first. A running project starts again with the new size.",
+    "boxLimit": "As in the app settings ({size})",
+    "toLogs": "Also write into the Log Center",
+    "toLogsHint": "For searching the logs together with the rest of the box."
+  },
+  "terminal": {
+    "title": "Terminal",
+    "windowTitle": "Terminal in {name}",
+    "toolbar": "Terminal",
+    "screen": "Terminal. Press Ctrl+F6 to leave it.",
+    "none": "No container",
+    "user": "User",
+    "users": {
+      "root": "As root",
+      "image": "As the image's user"
+    },
+    "shell": "Shell",
+    "autoShell": "Shell: automatic",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "notCopied": "The browser did not allow copying.",
+    "noContainers": "No container of the project is running. Start the project first.",
+    "stopped": "{name} is not running. Start it first.",
+    "connecting": "Connecting",
+    "connected": "Connected to {name}. You are in the container, not on the box.",
+    "notConnected": "Not connected",
+    "lost": "The connection was lost.",
+    "ended": "The shell ended with code {code}.",
+    "again": "Connect again",
+    "keys": "Ctrl+F6 leaves the terminal, Ctrl+Shift+C copies, Ctrl+Shift+V pastes.",
+    "stepUp": "Whoever is in this container could reach the box itself. Confirm with your password; it holds for five minutes.",
+    "connect": "Connect"
+  },
   "system": {
     "title": {
       "start": "Start a container of the system?",
@@ -143,7 +217,8 @@
     "engineHint": "The box starts Docker by itself while a project or an app needs it.",
     "pool": "Pool",
     "poolHint": "Images, volumes and projects are on this pool.",
-    "noPool": "Chosen with the first project or app"
+    "noPool": "Chosen with the first project or app",
+    "limitHint": "For every project that sets no size of its own. Running projects take it at their next start."
   },
   "form": {
     "addTitle": "Add a project",

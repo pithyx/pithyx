@@ -81,7 +81,7 @@ public static partial class WebSocketEndpoint
         }
     }
 
-    private static async Task RejectAsync(WebSocket socket, WebSocketCloseCode code, CancellationToken aborted)
+    internal static async Task RejectAsync(WebSocket socket, WebSocketCloseCode code, CancellationToken aborted)
     {
         await socket.CloseOutputAsync((WebSocketCloseStatus)code, null, aborted);
         // Wait briefly for the client's close frame so the close handshake completes.
@@ -99,7 +99,7 @@ public static partial class WebSocketEndpoint
 
     // An open desktop keeps its session alive (sliding expiry), but the absolute lifetime still ends it; logout and
     // password reset close the connection right away through the hub.
-    private static async Task WatchSessionAsync(TopicHub.Connection connection, SessionService sessions, TimeProvider time, CancellationToken closing)
+    internal static async Task WatchSessionAsync(TopicHub.Connection connection, SessionService sessions, TimeProvider time, CancellationToken closing)
     {
         try
         {

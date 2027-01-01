@@ -78,6 +78,8 @@ public sealed record ProjectCheckRequest(string Name, string Compose, string? En
 /// <param name="Pool">The app pool, asked for only when the box has none yet.</param>
 /// <param name="Password">The administrator's password for the step-up that rights with a high or critical tier need, unless the session holds one.</param>
 /// <param name="TotpCode">The code of the second factor, when it is on.</param>
+/// <param name="OutputMb">How many megabytes of output each container keeps (1 to 10240); null for the box's default. A service with a <c>logging</c> of its own keeps that.</param>
+/// <param name="OutputToLogs">Whether the Log Center takes the output as well, as source <c>project/&lt;name&gt;</c>.</param>
 public sealed record CreateProjectRequest(
     string Name,
     string Compose,
@@ -89,7 +91,9 @@ public sealed record CreateProjectRequest(
     bool Start = true,
     string? Pool = null,
     string? Password = null,
-    string? TotpCode = null);
+    string? TotpCode = null,
+    int? OutputMb = null,
+    bool OutputToLogs = false);
 
 /// <summary>The same as <see cref="CreateProjectRequest"/> for an existing project; a running one starts again with the change.</summary>
 public sealed record UpdateProjectRequest(
@@ -100,7 +104,9 @@ public sealed record UpdateProjectRequest(
     bool BoxAccess = false,
     IReadOnlyDictionary<string, int>? Groups = null,
     string? Password = null,
-    string? TotpCode = null);
+    string? TotpCode = null,
+    int? OutputMb = null,
+    bool OutputToLogs = false);
 
 /// <summary>How a project is shown: with one of the desktop's symbols or with a picture of its own.</summary>
 /// <param name="Symbol">The name of the symbol; the desktop shows its default for one it does not know.</param>
@@ -114,7 +120,8 @@ public sealed record ProjectSymbolRequest(string? Symbol);
 public sealed record ProjectShareInfo(long Id, string Name);
 
 /// <param name="ShowSystem">Whether the app also shows the containers the box runs by itself, those of the store apps.</param>
-public sealed record ContainerSettings(bool ShowSystem);
+/// <param name="OutputMb">How many megabytes of output a container keeps whose project says nothing about it (1 to 10240); a running project takes a change at its next start.</param>
+public sealed record ContainerSettings(bool ShowSystem, int OutputMb = ProjectRegistry.DefaultOutputMb);
 
 /// <summary>A project in the list.</summary>
 /// <param name="Id">Its number, never given out again.</param>
@@ -127,6 +134,8 @@ public sealed record ContainerSettings(bool ShowSystem);
 /// <param name="Icon">Its icon; null for the default.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When its file or settings changed last.</param>
+/// <param name="OutputMb">How many megabytes of output each container keeps; null for the box's default.</param>
+/// <param name="OutputToLogs">Whether the Log Center takes the output as well.</param>
 public sealed record ProjectSummary(
     long Id,
     string Name,
@@ -137,7 +146,9 @@ public sealed record ProjectSummary(
     IReadOnlyList<GrantedRight> Rights,
     ProjectIcon? Icon,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int? OutputMb,
+    bool OutputToLogs);
 
 /// <summary>A project with its files.</summary>
 /// <param name="Project">The project.</param>

@@ -207,6 +207,27 @@ public sealed class ContainerApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheOutputToKeepIsSetForTheBoxAndForAProject()
+    {
+        static (int?, bool) Of(JsonElement project) =>
+            (project.GetProperty("outputMb") is { ValueKind: JsonValueKind.Number } size ? size.GetInt32() : null, project.GetProperty("outputToLogs").GetBoolean());
+        await SucceedAsync(await CreateAsync(new { name = "demo", compose = Web, environment = "", pool = Pool, outputMb = 5, outputToLogs = true }));
+        var project = await ProjectAsync();
+        Assert.Equal((5, true), Of(project));
+        var id = project.GetProperty("id").GetInt64();
+        await SucceedAsync(await _admin.PutAsJsonAsync($"/api/containers/projects/{id}", new { compose = Web }, Token));
+        Assert.Equal((null, false), Of(await ProjectAsync()));
+
+        await RefusedAsync(await _admin.PutAsJsonAsync($"/api/containers/projects/{id}", new { compose = Web, outputMb = 0 }, Token), ErrorCodes.ContainersOutputSizeInvalid);
+        await RefusedAsync(await _admin.PutAsJsonAsync("/api/containers/settings", new { showSystem = false, outputMb = 20000 }, Token), ErrorCodes.ContainersOutputSizeInvalid);
+        using (var saved = await _admin.PutAsJsonAsync("/api/containers/settings", new { showSystem = false, outputMb = 200 }, Token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        }
+        Assert.Equal(200, (await OverviewAsync()).GetProperty("settings").GetProperty("outputMb").GetInt32());
+    }
+
+    [Fact]
     public async Task ABusyProjectTakesNoSecondJob()
     {
         var id = await DemoAsync();

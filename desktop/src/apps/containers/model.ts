@@ -218,3 +218,8 @@ export function composeName(compose: string): string | null {
   const match = /^name:[ \t]*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s#"'$]+))/m.exec(compose);
   return match === null ? null : (match[1] ?? match[2] ?? match[3] ?? null);
 }
+
+/** An image as the lists show it; a digest is cut to the twelve digits Docker shows too. */
+export function imageLabel(image: string): string {
+  return image.replace(/sha256:([0-9a-f]{12})[0-9a-f]+$/, 'sha256:$1');
+}

@@ -13,7 +13,7 @@ The daemon exposes a REST API under `/api` and one WebSocket at `/ws`. Both belo
 
 The OpenAPI document is `packages/api-client/openapi.json` ("Pithyx API", version `v1`). A running daemon serves it anonymously at `GET /api/openapi.json`. There is no `/api/v1` prefix. The endpoints are grouped by tag: App API, Apps, Auth, Desktop, FileServices, Files, Installer, Jobs, Logs, Notifications, Permissions, Setup, Shares, Storage, Store, System and Users. See the [API reference](/docs/reference/api/).
 
-Not part of the OpenAPI document: the WebSocket at `/ws`, WebDAV at `/webdav/`, the app frontends and backend proxy under `/apps/<id>/` and the desktop's static files.
+Not part of the OpenAPI document: the WebSocket at `/ws`, the one of a [terminal in a container](/docs/developers/daemon/containers/#terminals) at `/ws/containers/terminal`, WebDAV at `/webdav/`, the app frontends and backend proxy under `/apps/<id>/` and the desktop's static files.
 
 Conventions:
 
@@ -55,7 +55,7 @@ Client messages are `sub` and `unsub` with an id and a topic. The server answers
 | 4401       | Session ended    | show the sign-in     |
 | 4403       | Forbidden        | stop                 |
 
-Topic patterns may use `+` for one level and `#` for the rest. Permissions are checked for every snapshot and event. Topics today: `system/info`, `system/resources`, `system/processes`, `system/network`, `system/updates`, `system/ups`, `storage/disks`, `storage/pools`, `storage/alerts`, `storage/snapshots`, `shares/list`, `jobs`, `jobs/+`, `notifications`, `session/permissions`, `files/+/+`, `files/recent` (only a revision of the user's recent files), `thumbnails/+/+`, `apps`, `apps/admin`, `containers`, `apps/+/context`, `store/admin` and `system/logs` (administrators, only an exact subscription: every write of the logs with its entries, at most 200; the snapshot has none).
+Topic patterns may use `+` for one level and `#` for the rest. Permissions are checked for every snapshot and event. Topics today: `system/info`, `system/resources`, `system/processes`, `system/network`, `system/updates`, `system/ups`, `storage/disks`, `storage/pools`, `storage/alerts`, `storage/snapshots`, `shares/list`, `jobs`, `jobs/+`, `notifications`, `session/permissions`, `files/+/+`, `files/recent` (only a revision of the user's recent files), `thumbnails/+/+`, `apps`, `apps/admin`, `containers`, `containers/usage`, `containers/output/+`, `apps/+/context`, `store/admin` and `system/logs` (administrators, only an exact subscription: every write of the logs with its entries, at most 200; the snapshot has none).
 
 ## Generated client
 

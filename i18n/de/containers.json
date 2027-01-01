@@ -73,6 +73,8 @@
     "tabs": "Teile des Projekts",
     "tab": {
       "containers": "Container",
+      "logs": "Logs",
+      "terminal": "Terminal",
       "files": "Compose-Datei",
       "settings": "Einstellungen"
     },
@@ -122,6 +124,78 @@
     "showProject": "Projekt öffnen",
     "none": "Keine"
   },
+  "output": {
+    "title": "Logs",
+    "windowTitle": "Logs von {name}",
+    "toolbar": "Logs",
+    "list": "Zeilen der Logs",
+    "container": "Container",
+    "all": "Alle Container",
+    "level": "Stufe",
+    "levels": {
+      "all": "Alle Stufen",
+      "warnings": "Warnungen und Fehler",
+      "errors": "Nur Fehler"
+    },
+    "lineLevel": {
+      "warn": "Warnung:",
+      "error": "Fehler:"
+    },
+    "search": "Logs durchsuchen",
+    "pause": "Anhalten",
+    "resume": "Live",
+    "download": "Herunterladen",
+    "clear": "Leeren",
+    "window": "Eigenes Fenster",
+    "loading": "Logs werden geladen",
+    "empty": "Bisher wurde nichts geschrieben.",
+    "noMatch": "Keine Zeile passt.",
+    "noContainers": "Das Projekt hat gerade keine Container, also gibt es keine Logs. Sie erscheinen mit dem nächsten Start.",
+    "live": "Live",
+    "paused": "Angehalten",
+    "lines": "{count, plural, one {# Zeile} other {# Zeilen}} geladen",
+    "older": "Ältere Zeilen laden",
+    "skipped": "{count, plural, one {# Zeile kam} other {# Zeilen kamen}} zu schnell zum Anzeigen. Halte an und geh zurück zu Live, um sie zu lesen.",
+    "limit": "Höchstens {size} je Container.",
+    "stays": "Diese Logs stehen nicht im Protokoll-Center.",
+    "inLogCenter": "Sie stehen auch im Protokoll-Center.",
+    "clearTitle": "Diese Logs leeren?",
+    "clearText": "Was diese Container bisher geschrieben haben, wird nicht mehr angezeigt: {names}. Das lässt sich nicht rückgängig machen. Kopien im Protokoll-Center bleiben.",
+    "cancel": "Abbrechen",
+    "limitLabel": "Größe je Container",
+    "limitHint": "Die ältesten Zeilen fallen zuerst weg. Ein laufendes Projekt startet mit der neuen Größe neu.",
+    "boxLimit": "Wie in den App-Einstellungen ({size})",
+    "toLogs": "Auch ins Protokoll-Center schreiben",
+    "toLogsHint": "Damit du die Logs zusammen mit dem Rest der Box durchsuchen kannst."
+  },
+  "terminal": {
+    "title": "Terminal",
+    "windowTitle": "Terminal in {name}",
+    "toolbar": "Terminal",
+    "screen": "Terminal. Mit Strg+F6 verlässt du es.",
+    "none": "Kein Container",
+    "user": "Benutzer",
+    "users": {
+      "root": "Als root",
+      "image": "Als Benutzer des Images"
+    },
+    "shell": "Shell",
+    "autoShell": "Shell: automatisch",
+    "copy": "Kopieren",
+    "copied": "Kopiert.",
+    "notCopied": "Der Browser hat das Kopieren nicht erlaubt.",
+    "noContainers": "Kein Container des Projekts läuft. Starte zuerst das Projekt.",
+    "stopped": "{name} läuft nicht. Starte ihn zuerst.",
+    "connecting": "Verbinde",
+    "connected": "Verbunden mit {name}. Du bist im Container, nicht auf der Box.",
+    "notConnected": "Nicht verbunden",
+    "lost": "Die Verbindung ist abgebrochen.",
+    "ended": "Die Shell endete mit Code {code}.",
+    "again": "Neu verbinden",
+    "keys": "Strg+F6 verlässt das Terminal, Strg+Umschalt+C kopiert, Strg+Umschalt+V fügt ein.",
+    "stepUp": "Wer in diesem Container ist, könnte an die Box selbst kommen. Bestätige mit deinem Passwort, das gilt fünf Minuten.",
+    "connect": "Verbinden"
+  },
   "system": {
     "title": {
       "start": "Container des Systems starten?",
@@ -143,7 +217,8 @@
     "engineHint": "Die Box startet Docker von selbst, solange ein Projekt oder eine App es braucht.",
     "pool": "Pool",
     "poolHint": "Images, Volumes und Projekte liegen auf diesem Pool.",
-    "noPool": "Wird mit dem ersten Projekt oder der ersten App gewählt"
+    "noPool": "Wird mit dem ersten Projekt oder der ersten App gewählt",
+    "limitHint": "Für jedes Projekt, das keine eigene Größe hat. Laufende Projekte übernehmen sie beim nächsten Start."
   },
   "form": {
     "addTitle": "Projekt hinzufügen",

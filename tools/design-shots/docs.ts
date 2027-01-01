@@ -70,6 +70,7 @@ export const shots: Shot[] = [
   { name: 'store-update-settings', screen: 'store-updates' },
   { name: 'containers', screen: 'containers-projects' },
   { name: 'containers-rights', screen: 'containers-rights' },
+  { name: 'containers-logs', screen: 'containers-project-logs' },
 ];
 
 const { values: options } = parseArgs({

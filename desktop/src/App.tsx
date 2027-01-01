@@ -10,7 +10,7 @@ import { SetupScreen } from './auth/SetupScreen';
 import { Unreachable } from './auth/Unreachable';
 import { isSessionExpired } from './errors/describe';
 import { useErrorStore } from './errors/errorStore';
-import { loadDesktopTranslations, loadTranslations } from './i18n';
+import { loadDesktopTranslations, loadRemainingErrors, loadTranslations } from './i18n';
 import { realtime, useRealtime } from './realtime/connection';
 import { AuthLayout } from './shell/AuthLayout';
 import { markSignedIn } from './wm/signIn';
@@ -33,6 +33,8 @@ function loadDesktop(): Promise<void> {
       for (const listener of desktopListeners) {
         listener();
       }
+      // Not waited for: until they are there, an error shows its English `detail`.
+      void loadRemainingErrors();
     },
   );
   return desktopLoading;
@@ -63,6 +65,7 @@ const InstallerScreen = lazy(() =>
   Promise.all([
     import('./installer/InstallerScreen'),
     loadTranslations('installer', 'network'),
+    loadRemainingErrors(),
   ]).then(([{ InstallerScreen }]) => ({ default: InstallerScreen })),
 );
 

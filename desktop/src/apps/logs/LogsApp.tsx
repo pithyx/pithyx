@@ -34,6 +34,7 @@ import {
   IconPlayerPlay,
   IconServer2,
   IconSettings,
+  IconStack2,
 } from '../../ui/icons';
 import { useAppName } from '../names';
 import type { SdkAppProps } from '../sdk/CoreSdkApp';
@@ -213,6 +214,8 @@ export function LogsApp({ app }: SdkAppProps) {
       icon:
         describeSource(source).group === 'app' ? (
           <IconApps size={18} stroke={1.75} aria-hidden />
+        ) : describeSource(source).group === 'project' ? (
+          <IconStack2 size={18} stroke={1.75} aria-hidden />
         ) : (
           <IconServer2 size={18} stroke={1.75} aria-hidden />
         ),
@@ -239,6 +242,9 @@ export function LogsApp({ app }: SdkAppProps) {
     ...(groups.app.length === 0
       ? []
       : [{ id: 'apps', label: t('groups.apps'), items: groups.app.map(item) }]),
+    ...(groups.project.length === 0
+      ? []
+      : [{ id: 'projects', label: t('groups.projects'), items: groups.project.map(item) }]),
   ];
   const levelCount = (choice: (typeof LEVEL_CHOICES)[number]) =>
     choice === 'warnings' ? shown.warnings : choice === 'errors' ? shown.errors : 0;
@@ -458,7 +464,7 @@ function useSourceName(): (source: string) => string {
     if (group === 'daemon') {
       return source === 'daemon' ? t('sources.daemon') : source;
     }
-    if (group === 'system') {
+    if (group === 'system' || group === 'project') {
       return name;
     }
     const translated = appName(name);

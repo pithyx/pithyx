@@ -88,6 +88,11 @@ public sealed class AppLeasesTests : IAsyncLifetime
         Assert.Equal(new Dictionary<long, int> { [_admin] = 1 }, Holders);
         _factory.Time.Advance(TimeSpan.FromMinutes(1));
         Assert.Empty(Holders);
+        // While another thread arms a timer, the fake clock leaves the callbacks that are due to that thread.
+        for (var attempt = 0; Volatile.Read(ref _changes) == before && attempt < 200; attempt++)
+        {
+            await Task.Delay(25, Token);
+        }
         Assert.True(_changes > before, "the end of the grace raises Changed");
     }
 

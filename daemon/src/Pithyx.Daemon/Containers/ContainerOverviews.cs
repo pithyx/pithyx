@@ -21,7 +21,7 @@ public sealed class ContainerOverviews(ContainerStates states, ProjectRegistry p
     public ContainerOverview Current() => new(
         states.EngineRunning,
         apps.Pool,
-        new ContainerSettings(projects.ShowSystem),
+        new ContainerSettings(projects.ShowSystem, projects.OutputMb),
         [.. projects.Projects.Values.OrderBy(project => project.Name, StringComparer.Ordinal).Select(Summary)],
         states.All);
 
@@ -38,7 +38,9 @@ public sealed class ContainerOverviews(ContainerStates states, ProjectRegistry p
             project.Rights,
             IconOf(project),
             project.CreatedAt,
-            project.UpdatedAt);
+            project.UpdatedAt,
+            project.OutputMb,
+            project.OutputToLogs);
     }
 
     private static ProjectIcon? IconOf(ContainerProject project) =>

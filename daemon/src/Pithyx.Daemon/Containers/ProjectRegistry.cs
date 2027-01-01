@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
 using Pithyx.Daemon.Database;
+using Pithyx.Daemon.Errors;
 
 namespace Pithyx.Daemon.Containers;
 
@@ -33,6 +34,12 @@ public sealed record ContainerProject(
 
     /// <summary>The version of its picture, or null when it has none.</summary>
     public string? IconVersion { get; init; }
+
+    /// <summary>How many megabytes of output each of its containers keeps, or null for the box's default.</summary>
+    public int? OutputMb { get; init; }
+
+    /// <summary>Whether the Log Center takes its output as well.</summary>
+    public bool OutputToLogs { get; init; }
 }
 
 /// <summary>
@@ -42,6 +49,10 @@ public sealed record ContainerProject(
 public sealed class ProjectRegistry(SqliteConnectionFactory connections)
 {
     public const string ShowSystemSetting = "containers.show_system";
+    public const string OutputSetting = "containers.output_mb";
+
+    public const int DefaultOutputMb = 50;
+    public const int MaxOutputMb = 10240;
 
     /// <summary>How rights are written into <c>container_projects.rights</c>.</summary>
     public static JsonSerializerOptions StoredJson { get; } = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
@@ -51,6 +62,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
     private readonly ConcurrentDictionary<long, ProjectProblem> _failures = new();
     private IReadOnlyDictionary<long, ContainerProject>? _projects;
     private bool? _showSystem;
+    private int? _outputMb;
 
     /// <summary>Raised after a project changed, became busy or idle, or failed.</summary>
     public event Action? Changed;
@@ -96,20 +108,59 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
         }
     }
 
-    public async Task SetShowSystemAsync(bool show, CancellationToken cancellationToken)
+    /// <summary>How many megabytes of output a container keeps whose project says nothing about it.</summary>
+    public int OutputMb
     {
+        get
+        {
+            lock (_lock)
+            {
+                if (_outputMb is { } known)
+                {
+                    return known;
+                }
+            }
+            using var connection = connections.Open();
+            var stored = connection.ExecuteScalar<string?>("SELECT value FROM settings WHERE key = @key", new { key = OutputSetting });
+            lock (_lock)
+            {
+                return _outputMb ??= int.TryParse(stored, NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : DefaultOutputMb;
+            }
+        }
+    }
+
+    /// <summary>Saves the settings of the app; running projects take a new default for their output at their next start.</summary>
+    public async Task SetSettingsAsync(ContainerSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        RequireOutput(settings.OutputMb);
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                "INSERT INTO settings (key, value) VALUES (@key, @value) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                new { key = ShowSystemSetting, value = show ? "true" : "false" },
+                "INSERT INTO settings (key, value) VALUES (@showKey, @show), (@outputKey, @output) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                new
+                {
+                    showKey = ShowSystemSetting,
+                    show = settings.ShowSystem ? "true" : "false",
+                    outputKey = OutputSetting,
+                    output = settings.OutputMb.ToString(CultureInfo.InvariantCulture),
+                },
                 cancellationToken: cancellationToken));
         }
         lock (_lock)
         {
-            _showSystem = show;
+            (_showSystem, _outputMb) = (settings.ShowSystem, settings.OutputMb);
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>Refuses an amount of output Docker could not keep or that would fill the app pool.</summary>
+    public static void RequireOutput(int? megabytes)
+    {
+        if (megabytes is < 1 or > MaxOutputMb)
+        {
+            throw new PithyxException(ErrorCodes.ContainersOutputSizeInvalid, new Dictionary<string, object?> { ["min"] = 1, ["max"] = MaxOutputMb });
+        }
     }
 
     /// <summary>Whether Docker has to run for the projects: also for stopped ones, whose containers and output it keeps.</summary>
@@ -172,7 +223,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
     private const string Select =
         """
         SELECT id AS Id, name AS Name, wanted AS Wanted, box_access AS BoxAccess, rights AS Rights, groups AS Groups, shares AS Shares,
-            created_at AS CreatedAt, updated_at AS UpdatedAt, icon_symbol AS IconSymbol, icon_version AS IconVersion
+            created_at AS CreatedAt, updated_at AS UpdatedAt, icon_symbol AS IconSymbol, icon_version AS IconVersion, output_mb AS OutputMb, output_to_logs AS OutputToLogs
         FROM container_projects ORDER BY name
         """;
 
@@ -191,6 +242,8 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
         {
             IconSymbol = row.IconSymbol,
             IconVersion = row.IconVersion,
+            OutputMb = (int?)row.OutputMb,
+            OutputToLogs = row.OutputToLogs == 1,
         });
 
     private sealed class Row
@@ -206,5 +259,7 @@ public sealed class ProjectRegistry(SqliteConnectionFactory connections)
         public string UpdatedAt { get; init; } = "";
         public string? IconSymbol { get; init; }
         public string? IconVersion { get; init; }
+        public long? OutputMb { get; init; }
+        public long OutputToLogs { get; init; }
     }
 }

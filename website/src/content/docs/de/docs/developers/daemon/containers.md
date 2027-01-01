@@ -23,7 +23,7 @@ Was die umgeschriebene Datei ändert:
 - Benannte Volumes werden zu Ordnern im Dataset des Projekts. Volumes mit anderem Treiber, mit Optionen oder mit `external` bleiben, wie sie sind.
 - Netzwerke bekommen Bridges mit dem Namen `pp-<Projekt>-<Nummer>`, die die Firewall-Regeln kennen. `network_mode: bridge` bedeutet das Standardnetzwerk des Projekts, denn die Box hat kein `docker0`.
 - Aus `restart: always` wird `unless-stopped`, damit ein angehaltenes Projekt angehalten bleibt, wenn Docker startet.
-- Container ohne eigene Angabe zum Logging behalten drei Dateien zu 10 MB.
+- Container ohne eigene Angabe zum Logging behalten so viel Ausgabe, wie das Projekt oder die Box erlaubt (standardmäßig 50 MB), in fünf Dateien von Dockers Treiber `json-file`. Eine andere Größe erstellt die Container beim nächsten Start neu.
 
 ## Isolation
 
@@ -82,6 +82,21 @@ Die Tabelle `container_projects` enthält nur, was die Box ohne den Pool wissen 
 - Ein Start, der aus einem vorübergehenden Grund fehlschlug, etwa weil eine Registry nicht erreichbar war, wird nach 1, 5 und 15 Minuten wiederholt. Endet ein Container später, entscheidet das `restart` seines Dienstes.
 - Docker läuft, solange eine App mit Backend installiert ist oder es ein Projekt gibt, auch ein angehaltenes, denn dessen Container behalten ihre Ausgabe.
 
+## Ausgabe
+
+Docker bewahrt die Ausgabe der Container auf, die Box speichert nichts davon. `ContainerOutputs` liest sie über die Log-API der Engine, `ContainerOutput` macht daraus Zeilen mit Zeit und Stufe. Die Stufe ist die, die eine Zeile nennt (`level` eines JSON-Objekts, `level=` oder ein Stufenwort nahe am Anfang). Ob sie auf stdout oder stderr kam, sagt nichts, denn viele Programme schreiben alles nach stderr.
+
+- `GET /api/containers/{id}/output` ist eine Seite mit den neuesten Zeilen vor einer Zeit, gefiltert nach Stufe und Text. `GET .../output/file` ist alles als Text.
+- Das Topic `containers/output/<id>` bringt neue Zeilen in Stapeln von höchstens 500; `skipped` zählt, was wegfiel, weil ein Container schneller schreibt. Sein Snapshot hat keine Zeilen. Ein Client abonniert also zuerst, liest dann eine Seite und verwirft Live-Zeilen bis zur neuesten Zeit, die er hat. Die Box folgt einem Container nur, solange jemand das Topic abonniert hat.
+- `DELETE .../output` setzt eine Marke in `container_output_marks`; Zeilen davor werden weder angezeigt noch heruntergeladen. Docker kann Ausgabe nicht löschen, sie verlässt die Platte also erst, wenn neuere Zeilen den Platz brauchen oder der Container neu erstellt wird.
+- Mit `outputToLogs` folgt die Box den Containern des Projekts dauerhaft und schreibt ihre Zeilen als Quelle `project/<name>` ins Protokoll-Center, höchstens 100 pro Stapel.
+
+## Terminals
+
+`POST /api/containers/{id}/terminals` prüft das Recht, verlangt eine erneute Bestätigung, wenn der Container zu einer Store-App oder zu einem Projekt mit einem Recht der Stufe `high` oder `critical` gehört, und antwortet mit einem Ticket. Das Ticket öffnet einen WebSocket unter `/ws/containers/terminal?pithyx-ticket=<Ticket>`, einmal, innerhalb von 30 Sekunden und aus derselben Sitzung. Binäre Nachrichten sind Tasten und Ausgabe. Textnachrichten sind JSON: Der Client schickt `{"type":"resize","columns":120,"rows":40}`, die Box schickt `{"type":"exit","exitCode":0}` oder `{"type":"error","message":"..."}`, bevor sie schließt.
+
+Das Terminal endet mit dem Socket, der Sitzung oder dem Recht des Administrators. Docker ließe seine Shell weiterlaufen, deshalb legt die Box dann auf und beendet sie zwei Sekunden später hart. Höchstens 32 Terminals sind gleichzeitig offen, und jedes steht im Audit-Protokoll (`containers.terminal.opened`).
+
 ## Auslastung und Symbole
 
 `ContainerUsageMonitor` veröffentlicht CPU, Arbeitsspeicher, Netzwerk und die Zahl der Prozesse jedes laufenden Containers auf dem Topic `containers/usage`, alle 2 Sekunden und nur, solange jemand es abonniert hat. Er liest die Control Groups und die Netzwerkzähler des Kernels, es startet also kein Prozess und Docker wird nicht gefragt.
@@ -96,7 +111,7 @@ Alle Endpunkte sind für Administratoren; Einzelheiten stehen unter [Containers]
 - `POST /api/containers/projects` und `PUT /api/containers/projects/{id}` legen ein Projekt an und ändern es, `DELETE` mit `data=keep` oder `data=delete` entfernt es.
 - `start`, `stop` und `restart` gibt es für ein Projekt und für einen einzelnen Container.
 - Jede Änderung läuft als [Job](/de/docs/developers/daemon/api/). Ein Projekt nimmt nur einen Job auf einmal an ([`containers.project.busy`](/de/docs/reference/errors/#containers.project.busy)).
-- `PUT /api/containers/settings` legt fest, ob die App die Container der Store-Apps auflistet; die Einstellung gilt für die ganze Box.
+- `PUT /api/containers/settings` legt fest, ob die App die Container der Store-Apps auflistet und wie viel Ausgabe ein Container behält; beides gilt für die ganze Box.
 - `GET` und `PUT /api/containers/projects/{id}/icon` lesen und ersetzen das Bild, `PUT .../icon/symbol` setzt ein Symbol oder den Standard.
 - Das Topic `containers` und `GET /api/containers` liefern jedes Projekt mit seinem Zustand und jeden Container, auch die der Store-Apps (`appId`).
 

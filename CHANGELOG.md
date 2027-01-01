@@ -9,7 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **Containers**, a new app for administrators: Docker Compose projects run next to the Store apps. Paste or open a Compose file, see what it wants before anything starts, and watch status, address, CPU, memory and network of every project and container. Projects get an icon: a symbol, your own picture or the one of their web interface (#523).
+- **Containers** shows the logs of a project live, with search, levels, download and a size limit, and opens a terminal in a container. Both also open in a window of their own. A project's logs go into the Log Center only if you switch that on (D448, #524).
 - Container projects in the daemon and its API, which the app uses: a Docker Compose file with its `.env` runs next to the store apps, isolated from the box by default. What a file asks for beyond that is shown with its risk and granted by an administrator, shared folders work without changing their rights, and named volumes live in the project's own dataset on the app pool (D447, #522).
+
+### Changed
+
+- The sign-in page loads faster: error texts it cannot show come with the desktop (#524).
 
 ### Fixed
 

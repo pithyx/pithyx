@@ -25,6 +25,7 @@ public static partial class SupportDatabase
         ["backup_versions"] = None(),
         ["backup_targets"] = Set("ssh_private_key", "password"),
         ["catalogs"] = Set("ssh_private_key", "registry_token"),
+        ["container_output_marks"] = None(),
         ["container_projects"] = None(),
         ["file_services"] = None(),
         ["grants"] = None(),
@@ -83,6 +84,7 @@ public static partial class SupportDatabase
     public static readonly IReadOnlyList<string> IncludedSettings =
     [
         "apps.pool",
+        "containers.output_mb",
         "containers.show_system",
         "homes.pool",
         "homes.quota",

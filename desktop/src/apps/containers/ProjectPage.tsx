@@ -20,6 +20,7 @@ import {
   containersCall,
   type ContainerOverview,
   type ContainerUsage,
+  type ContainerWindow,
   type ProjectDetails,
   type ProjectSummary,
 } from '../sdk/containers';
@@ -27,16 +28,34 @@ import { describeProblem } from '../storage/shared';
 import { ContainersTable } from './ContainersTable';
 import { containersOf, detailsKey, useDateTime, usePower, useProjectJobs } from './data';
 import { webAddresses } from './model';
-import { AddressLink, PowerButtons, ProjectNotice, ProjectTile, projectPower } from './parts';
+import { OutputView } from './OutputView';
+import {
+  AddressLink,
+  OutputLimit,
+  PowerButtons,
+  ProjectNotice,
+  ProjectTile,
+  projectPower,
+} from './parts';
 import { RightList } from './Rights';
+import { TerminalView } from './TerminalView';
 import styles from './Containers.module.css';
 
-/** A project's own page: its containers, its Compose file and its settings. */
+export const PROJECT_TABS = ['containers', 'logs', 'terminal', 'files', 'settings'] as const;
+export type ProjectTab = (typeof PROJECT_TABS)[number];
+
+/** Whether a tab fills the window and scrolls by itself. */
+export const fillsWindow = (tab: ProjectTab) => tab === 'logs' || tab === 'terminal';
+
+/** A project's own page: its containers with their output and a terminal, its Compose file and its settings. */
 export function ProjectPage({
   app,
   project,
   overview,
   usage,
+  tab,
+  onTab,
+  onWindow,
   onBack,
   onEdit,
   onIcon,
@@ -46,6 +65,9 @@ export function ProjectPage({
   project: ProjectSummary;
   overview: ContainerOverview;
   usage: ReadonlyMap<string, ContainerUsage>;
+  tab: ProjectTab;
+  onTab: (tab: ProjectTab) => void;
+  onWindow: (window: ContainerWindow) => void;
   onBack: () => void;
   onEdit: (details: ProjectDetails) => void;
   onIcon: () => void;
@@ -55,6 +77,16 @@ export function ProjectPage({
   const power = usePower(app);
   const job = useProjectJobs().get(project.name);
   const [host] = useState(() => window.location.hostname);
+  const [outputOf, setOutputOf] = useState<string | null>(null);
+  const [terminalIn, setTerminalIn] = useState<string | null>(null);
+  // Once opened, the terminal goes on behind the other tabs, so a look at the output does not end the shell.
+  const [terminalOpened, setTerminalOpened] = useState(tab === 'terminal');
+  const show = (next: ProjectTab) => {
+    if (next === 'terminal') {
+      setTerminalOpened(true);
+    }
+    onTab(next);
+  };
   const containers = containersOf(overview, project.id);
   const addresses = webAddresses(containers, host);
   const details = useQuery({
@@ -79,7 +111,7 @@ export function ProjectPage({
     </Button>
   );
   return (
-    <div className={styles.page}>
+    <div className={fillsWindow(tab) ? `${styles.page} ${styles.fill}` : styles.page}>
       <nav className={styles.breadcrumb} aria-label={t('project.breadcrumb')}>
         <button type="button" className={styles.breadcrumbLink} onClick={onBack}>
           {t('projects.title')}
@@ -94,37 +126,92 @@ export function ProjectPage({
           ))}
         </div>
       )}
-      <Toolbar aria-label={t('project.toolbar')}>
-        <PowerButtons
-          {...projectPower(project)}
-          onPower={(action) => {
-            power.mutate({ id: project.id, action });
-          }}
-        />
-        <ToolbarSeparator />
-        {edit('md')}
-        <Button isDisabled={busy} onPress={onRemove}>
-          <IconTrash size={18} stroke={1.75} aria-hidden />
-          {t('power.remove')}
-        </Button>
-      </Toolbar>
+      <div className={styles.projectActions}>
+        <Toolbar aria-label={t('project.toolbar')}>
+          <PowerButtons
+            {...projectPower(project)}
+            onPower={(action) => {
+              power.mutate({ id: project.id, action });
+            }}
+          />
+          <ToolbarSeparator />
+          {edit('md')}
+          <Button isDisabled={busy} onPress={onRemove}>
+            <IconTrash size={18} stroke={1.75} aria-hidden />
+            {t('power.remove')}
+          </Button>
+        </Toolbar>
+      </div>
       <ProjectNotice project={project} job={job} />
       {power.isError && <ErrorNotice error={describeProblem(power.error)} />}
-      <Tabs defaultSelectedKey="containers">
+      <Tabs
+        className={styles.tabs}
+        selectedKey={tab}
+        onSelectionChange={(key) => {
+          show(PROJECT_TABS.find((entry) => entry === key) ?? 'containers');
+        }}
+      >
         <TabList aria-label={t('project.tabs')}>
-          <Tab id="containers">{t('project.tab.containers')}</Tab>
-          <Tab id="files">{t('project.tab.files')}</Tab>
-          <Tab id="settings">{t('project.tab.settings')}</Tab>
+          {PROJECT_TABS.map((entry) => (
+            <Tab key={entry} id={entry}>
+              {t(`project.tab.${entry}`)}
+            </Tab>
+          ))}
         </TabList>
         <TabPanel id="containers">
-          <ContainersTable app={app} containers={containers} projects={[project]} usage={usage} />
+          <ContainersTable
+            app={app}
+            containers={containers}
+            projects={[project]}
+            usage={usage}
+            onView={({ view, container }) => {
+              if (view === 'logs') {
+                setOutputOf(container);
+              } else {
+                setTerminalIn(container);
+              }
+              show(view);
+            }}
+          />
+        </TabPanel>
+        <TabPanel id="logs" className={styles.panel}>
+          <OutputView
+            app={app}
+            containers={containers}
+            name={outputOf}
+            onName={setOutputOf}
+            limitMb={project.outputMb ?? overview.settings.outputMb}
+            inLogCenter={project.outputToLogs}
+            onWindow={(container) => {
+              onWindow({ view: 'logs', container });
+            }}
+          />
+        </TabPanel>
+        <TabPanel id="terminal" className={styles.panel} shouldForceMount={terminalOpened}>
+          <TerminalView
+            app={app}
+            containers={containers}
+            name={terminalIn}
+            onName={setTerminalIn}
+            onWindow={(container) => {
+              onWindow({ view: 'terminal', container });
+            }}
+          />
         </TabPanel>
         <TabPanel id="files">
           <Loaded details={details}>{(data) => <Files details={data} />}</Loaded>
         </TabPanel>
         <TabPanel id="settings">
           <Loaded details={details}>
-            {(data) => <Settings app={app} project={project} details={data} onIcon={onIcon} />}
+            {(data) => (
+              <Settings
+                app={app}
+                project={project}
+                details={data}
+                boxLimit={overview.settings.outputMb}
+                onIcon={onIcon}
+              />
+            )}
           </Loaded>
         </TabPanel>
       </Tabs>
@@ -186,25 +273,33 @@ function Settings({
   app,
   project,
   details,
+  boxLimit,
   onIcon,
 }: {
   app: PithyxApp;
   project: ProjectSummary;
   details: ProjectDetails;
+  /** What the app's settings say, for a project that says nothing. */
+  boxLimit: number;
   onIcon: () => void;
 }) {
   const { t } = useTranslation('containers');
   const dateTime = useDateTime();
-  const access = useMutation({
-    mutationFn: (boxAccess: boolean) =>
+  const change = useMutation({
+    mutationFn: (next: Partial<Pick<ProjectSummary, 'boxAccess' | 'outputMb' | 'outputToLogs'>>) =>
       containersCall(app, 'internal.admin.containers.update', {
         id: project.id,
         compose: details.compose,
         environment: details.environment,
         groups: details.groups,
-        boxAccess,
+        boxAccess: project.boxAccess,
+        outputMb: project.outputMb,
+        outputToLogs: project.outputToLogs,
+        ...next,
       }),
   });
+  const shown = { ...project, ...(change.isPending ? change.variables : {}) };
+  const busy = change.isPending || project.state === 'working';
   return (
     <div className={styles.page}>
       <FormSection title={t('project.general')}>
@@ -222,10 +317,10 @@ function Settings({
       <FormSection title={t('project.access')}>
         <FormRow label={t('project.boxAccess')} hint={t('project.boxAccessHint')}>
           <Switch
-            isSelected={access.isPending ? access.variables : project.boxAccess}
-            isDisabled={access.isPending || project.state === 'working'}
+            isSelected={shown.boxAccess}
+            isDisabled={busy}
             onChange={(boxAccess) => {
-              access.mutate(boxAccess);
+              change.mutate({ boxAccess });
             }}
           >
             <span className="visually-hidden">{t('project.boxAccess')}</span>
@@ -237,7 +332,30 @@ function Settings({
             : details.shares.map((share) => share.name).join(', ')}
         </FormRow>
       </FormSection>
-      {access.isError && <ErrorNotice error={describeProblem(access.error)} />}
+      <FormSection title={t('output.title')}>
+        <FormRow label={t('output.limitLabel')} hint={t('output.limitHint')}>
+          <OutputLimit
+            value={shown.outputMb}
+            boxLimit={boxLimit}
+            isDisabled={busy}
+            onChange={(outputMb) => {
+              change.mutate({ outputMb });
+            }}
+          />
+        </FormRow>
+        <FormRow label={t('output.toLogs')} hint={t('output.toLogsHint')}>
+          <Switch
+            isSelected={shown.outputToLogs}
+            isDisabled={busy}
+            onChange={(outputToLogs) => {
+              change.mutate({ outputToLogs });
+            }}
+          >
+            <span className="visually-hidden">{t('output.toLogs')}</span>
+          </Switch>
+        </FormRow>
+      </FormSection>
+      {change.isError && <ErrorNotice error={describeProblem(change.error)} />}
       <section className={styles.group} aria-labelledby="containers-held">
         <h2 id="containers-held" className={styles.subTitle}>
           {t('project.rights')}

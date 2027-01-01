@@ -46,7 +46,8 @@ public sealed record ShareMount(string Mount, string Source, long ShareId, long?
 /// <param name="Root">Its dataset: <c>files/</c>, <c>volumes/</c> and <c>run/</c>.</param>
 /// <param name="MountRoot">Where its shared folders are mounted.</param>
 /// <param name="Groups">The group each service's process runs with in its container.</param>
-public sealed record ProjectHost(long Id, string Name, string Root, string MountRoot, IReadOnlyDictionary<string, int> Groups);
+/// <param name="OutputMb">How many megabytes of output each container keeps.</param>
+public sealed record ProjectHost(long Id, string Name, string Root, string MountRoot, IReadOnlyDictionary<string, int> Groups, int OutputMb);
 
 /// <summary>The file the box runs for a project, and what has to be there first.</summary>
 /// <param name="Config">The rewritten file.</param>
@@ -79,10 +80,8 @@ public static class ProjectRewriter
     /// <summary>What the bridges of every project start with; the firewall rules of <see cref="DockerHost"/> name it.</summary>
     public const string BridgePrefix = "pp-";
 
-    /// <summary>The output of a container that says nothing about it: three files of ten megabytes.</summary>
-    public const string LogSize = "10m";
-
-    public const string LogFiles = "3";
+    /// <summary>In how many files Docker keeps the output: the oldest goes when a new one begins, so at most a fifth is lost at once.</summary>
+    public const int LogFiles = 5;
 
     public static ProjectRun Rewrite(JsonObject normalized, IReadOnlyList<ProjectBind> binds, ProjectHost host)
     {
@@ -195,7 +194,7 @@ public static class ProjectRewriter
             service["logging"] = new JsonObject
             {
                 ["driver"] = "json-file",
-                ["options"] = new JsonObject { ["max-size"] = LogSize, ["max-file"] = LogFiles },
+                ["options"] = new JsonObject { ["max-size"] = string.Create(CultureInfo.InvariantCulture, $"{host.OutputMb * 1024 / LogFiles}k"), ["max-file"] = LogFiles.ToString(CultureInfo.InvariantCulture) },
             };
         }
         if (service["oom_score_adj"] is null)

@@ -30,7 +30,7 @@ The window manager is a zustand store (`useDesktop`). Every change goes through 
 - **Size classes** by viewport width: compact below 600 px, medium from 600 to 1023 px, expanded from 1024 px. Workspaces of 2400 px or more offer snapping to thirds and two-thirds.
 - **Placement** of a window is free, maximized or snapped (left, right, thirds, two-thirds).
 - **Limit:** 50 windows. The daemon enforces the same limit.
-- **Instances.** An app declares `single` or `multi`. Opening a `single` app again focuses the user's window on this device and passes launch arguments.
+- **Instances.** An app declares `single` or `multi`. Opening a `single` app again focuses the user's window on this device and passes launch arguments. A core app can open a further window of itself for one thing, such as the logs of a container (`openApp` with `extra`); opening the app again never lands in such a window.
 - **Keyboard.** All window shortcuts use Alt+Shift because browsers and operating systems do not claim it: Space for the window menu, Left and Right to snap, Up to maximize, Down to restore or minimize, Page Up and Page Down to cycle windows.
 - **Layout memory.** The layout (windows, positions, order, taskbar) is saved per user and device in the daemon (`PUT /api/desktop/layout` with `If-Match`), debounced by 1 second, only by the visible tab, flushed when the page is hidden. Windows of apps you may no longer open are skipped on restore. Limits: 50 windows, 16 KB of window arguments, 48 KB for the whole layout. "Get desktop from" copies the layout of another device.
 - **Appearance.** Accent and wallpaper are saved per user and shared across devices; the light or dark choice is saved per browser.

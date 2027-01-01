@@ -13,7 +13,7 @@ The desktop is held to two kinds of budgets: gzip size limits for the code that 
 
 **Bundle size** (gzip, `pnpm build` then `pnpm check:bundle`, script `tools/checks/bundle-budget.ts`):
 
-- **Sign-in bundle:** everything `index.html` loads before the first render plus the largest `i18n-<lang>` chunk. It may not exceed 200 KB and may not exceed the recorded baseline (`tools/checks/bundle-budget.json`, 147,995 bytes) by more than 5 percent.
+- **Sign-in bundle:** everything `index.html` loads before the first render plus the largest `i18n-<lang>` chunk. It may not exceed 200 KB and may not exceed the recorded baseline (`tools/checks/bundle-budget.json`, 156,223 bytes) by more than 5 percent.
 - **Desktop bundle:** what signing in adds (the desktop chunk with its static imports and styles, plus the largest desktop translation chunk). Fixed limit of 150 KB.
 - The baseline changes only with `node tools/checks/bundle-budget.ts --update`.
 - Fonts are separate woff2 files and not part of these numbers.

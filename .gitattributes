@@ -24,3 +24,4 @@ website/public/fonts/** -text
 
 # Fixtures whose line endings are part of the test.
 sdk/schema/fixtures/compose/valid/crlf.yaml -text
+daemon/tests/fixtures/containers/*.bin binary

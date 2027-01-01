@@ -722,6 +722,26 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string ContainersImagePullFailed = "containers.image.pull_failed";
 
+    /// <summary>The container <c>params.name</c> does not run, so nothing can be opened in it.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersContainerNotRunning = "containers.container.not_running";
+
+    /// <summary>The amount of output to keep is not between <c>params.min</c> and <c>params.max</c> megabytes.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersOutputSizeInvalid = "containers.output.size_invalid";
+
+    /// <summary>Docker cannot give back the output of the container <c>params.name</c>, for example because its log driver sends it away; <c>params.reason</c> is its message.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string ContainersOutputUnreadable = "containers.output.unreadable";
+
+    /// <summary>The user or the shell of a terminal is not written as Docker takes it.</summary>
+    [ErrorStatus(HttpStatusCode.BadRequest)]
+    public const string ContainersTerminalInvalid = "containers.terminal.invalid";
+
+    /// <summary>As many terminals as the box allows (<c>params.max</c>) are open already.</summary>
+    [ErrorStatus(HttpStatusCode.Conflict)]
+    public const string ContainersTerminalTooMany = "containers.terminal.too_many";
+
     /// <summary>
     /// The service <c>params.service</c> builds its image itself (<c>build</c>), which the box does not do yet. Name a finished
     /// image.

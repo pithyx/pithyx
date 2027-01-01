@@ -25,6 +25,8 @@ export function pendingFileOf(args: unknown): PendingFile | undefined {
 export interface WindowArgs {
   launch?: DesktopLaunch;
   session?: unknown;
+  /** A further window of a `single` app, such as one container's terminal; launches of the app pass it by. */
+  extra?: true;
 }
 
 function argsRecord(args: unknown): Record<string, unknown> {
@@ -46,6 +48,11 @@ export function launchOf(args: unknown): LaunchArgs {
   return visible as unknown as LaunchArgs;
 }
 
+/** Whether a window is a further one of a `single` app. */
+export function isExtra(args: unknown): boolean {
+  return argsRecord(args).extra === true;
+}
+
 /** The state an app saved for the window with `session.save`, or null. */
 export function sessionOf(args: unknown): unknown {
   return argsRecord(args).session ?? null;
@@ -60,6 +67,9 @@ export function withArgs(args: unknown, change: WindowArgs): WindowArgs {
   }
   if ('session' in current) {
     next.session = current.session;
+  }
+  if (current.extra === true) {
+    next.extra = true;
   }
   return { ...next, ...change };
 }

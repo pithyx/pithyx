@@ -80,7 +80,7 @@ export function matches(view: LogView, entry: LogEntry): boolean {
   );
 }
 
-export type SourceGroup = 'daemon' | 'system' | 'app';
+export type SourceGroup = 'daemon' | 'system' | 'app' | 'project';
 
 /**
  * Which group a source belongs to and its name within the group. A core app's entries from before migration 0022 keep
@@ -89,6 +89,9 @@ export type SourceGroup = 'daemon' | 'system' | 'app';
 export function describeSource(source: string): { group: SourceGroup; name: string } {
   if (source.startsWith('system/')) {
     return { group: 'system', name: source.slice('system/'.length) };
+  }
+  if (source.startsWith('project/')) {
+    return { group: 'project', name: source.slice('project/'.length) };
   }
   if (source.startsWith('app/')) {
     return { group: 'app', name: currentAppId(source.slice('app/'.length)) };
@@ -104,7 +107,12 @@ export function currentSource(source: string): string {
 
 /** Sources by group, the daemon first, then system services, then apps, each by name. */
 export function groupSources(sources: readonly string[]): Record<SourceGroup, string[]> {
-  const groups: Record<SourceGroup, string[]> = { daemon: [], system: [], app: [] };
+  const groups: Record<SourceGroup, string[]> = {
+    daemon: [],
+    system: [],
+    app: [],
+    project: [],
+  };
   for (const source of [...sources].sort()) {
     groups[describeSource(source).group].push(source);
   }

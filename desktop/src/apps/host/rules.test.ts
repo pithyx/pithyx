@@ -32,6 +32,7 @@ describe('window arguments', () => {
     });
     expect(withArgs(args, { session: null })).toEqual({ launch: { args: 1 }, session: null });
     expect(withArgs(undefined, { session: 1 })).toEqual({ session: 1 });
+    expect(withArgs({ extra: true }, { session: 1 })).toEqual({ extra: true, session: 1 });
   });
 });
 
