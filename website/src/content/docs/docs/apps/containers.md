@@ -1,6 +1,6 @@
 ---
 title: 'Containers'
-description: 'The Containers app: run your own Docker Compose projects next to the Store apps, see what they use, give them rights and shared folders, and remove them again.'
+description: 'The Containers app: run your own Docker Compose projects next to the Store apps, read their logs, open a terminal, give them rights and shared folders, and remove them again.'
 status: ready
 audience: admin
 since: '1.5.0'
@@ -20,7 +20,7 @@ _The projects of a box. The address opens the web interface of a project._
 
 A project is a Compose file with one or more containers that belong together, for example a photo app with its database. **Projects** lists them with their status, their address, and the CPU and memory they use now; **Cards** and **List** switch the view. The address is made of the name you opened the desktop with and the port the project publishes. Ports that are known not to be web pages, such as those of databases, are left out.
 
-**Open project**, a double click or Enter shows the project's own page with its containers, its Compose file and its settings.
+**Open project**, a double click or Enter shows the project's own page with its containers, its logs, a terminal, its Compose file and its settings.
 
 **Containers** in the navigation lists the containers of all projects together, with image, ports, network traffic and restarts. CPU and memory are measured only while the app is open.
 
@@ -61,6 +61,32 @@ Containers reach the internet and your network, but not the box's own services. 
 :::caution
 The ports a project publishes are open to your whole network, also when the box's [firewall](/docs/admin/network/) is on. Publish only ports you need, and give a web interface a password.
 :::
+
+## Logs
+
+![A project's page with the tab Logs: lines of its containers with their times, one warning marked, and the toolbar with container, level, search and Pause](../../../../assets/screenshots/containers-logs.webp)
+
+_The logs of a project, with the lines of all its containers in one list._
+
+**Logs** on a project's page shows what its containers write, live and in order of time. Choose a single container or a level, or search for a text; **Load older lines** goes further back. **Pause** stops the list while you read, **Live** goes back to the newest line. The level comes from what the line says about itself, so a program that names none shows without one.
+
+- **Download** saves everything the box still has of a container as a text file.
+- **Clear** stops showing what was written so far, for every administrator. This cannot be undone.
+- **Own window** opens the logs next to the rest, so you can watch them while you work on something else.
+
+Each container keeps at most 50 MB, and the oldest lines go first. **Settings** of the app changes that for all projects, **Settings** on a project's page for one project. A file that sets up its `logging` itself keeps its own limits.
+
+The logs stay out of the [Log Center](/docs/apps/log-center/), which would fill up quickly. **Also write into the Log Center** in the settings of a project adds them from then on, for searching them together with the rest of the box. A container that ends with an error or keeps restarting is always reported there.
+
+## Terminal
+
+**Terminal** opens a command line in a running container, on a project's page or from the list of containers. You are in the container, not on the box. Use it to look around or to run a command its instructions ask for; what you change outside of volumes and shared folders is gone when the container is made again.
+
+The terminal starts as root in the container, with bash if the image has it and sh otherwise. Choose the image's own user when files should belong to it. An image without any shell has no terminal.
+
+If a project has a right marked **High risk** or **Root access**, the box asks for your password first, because the terminal can do what the container can. The same goes for the containers of the system. Every terminal you open is in the audit log. Closing the window or signing out ends it.
+
+**Ctrl+F6** leaves the terminal with the keyboard, **Ctrl+Shift+C** copies and **Ctrl+Shift+V** pastes.
 
 ## Special rights
 
@@ -104,7 +130,7 @@ Some Store apps run containers too. The box starts and stops them by itself, so 
 ## When something does not work
 
 - **The status is "Not running" or "Partly running"**: the project shows the reason the box got from Docker. A start that failed because an image could not be downloaded is tried again after 1, 5 and 15 minutes.
-- **"Keeps restarting"**: the container ends right after its start, often because a variable or a folder is missing.
+- **"Keeps restarting"**: the container ends right after its start, often because a variable or a folder is missing. Its **Logs** usually name the reason.
 - **The project waits for a pool**: a shared folder it uses is on a pool that is locked or missing. It starts once the pool is back.
 - **No address**: the project publishes no port, or only ports that are not web pages.
 - **The address does not open**: wait until the status is **Running**, and check that the container's web server listens on the port the file names.

@@ -13,7 +13,7 @@ Der Daemon bietet eine REST-API unter `/api` und einen WebSocket unter `/ws`. Be
 
 Das OpenAPI-Dokument ist `packages/api-client/openapi.json` ("Pithyx API", Version `v1`). Ein laufender Daemon liefert es anonym unter `GET /api/openapi.json` aus. Es gibt kein Präfix `/api/v1`. Die Endpunkte sind nach Tags gruppiert: App API, Apps, Auth, Desktop, FileServices, Files, Installer, Jobs, Logs, Notifications, Permissions, Setup, Shares, Storage, Store, System und Users. Siehe die [API-Referenz](/de/docs/reference/api/).
 
-Nicht Teil des OpenAPI-Dokuments: der WebSocket unter `/ws`, WebDAV unter `/webdav/`, die App-Frontends und der Backend-Proxy unter `/apps/<id>/` sowie die statischen Dateien des Desktops.
+Nicht Teil des OpenAPI-Dokuments: der WebSocket unter `/ws`, der eines [Terminals in einem Container](/de/docs/developers/daemon/containers/#terminals) unter `/ws/containers/terminal`, WebDAV unter `/webdav/`, die App-Frontends und der Backend-Proxy unter `/apps/<id>/` sowie die statischen Dateien des Desktops.
 
 Konventionen:
 
@@ -55,7 +55,7 @@ Client-Nachrichten sind `sub` und `unsub` mit einer ID und einem Topic. Der Serv
 | 4401       | Sitzung beendet      | Anmeldung anzeigen    |
 | 4403       | Verboten             | anhalten              |
 
-Topic-Muster dürfen `+` für eine Ebene und `#` für den Rest nutzen. Berechtigungen werden für jeden Snapshot und jedes Ereignis geprüft. Topics heute: `system/info`, `system/resources`, `system/processes`, `system/network`, `system/updates`, `system/ups`, `storage/disks`, `storage/pools`, `storage/alerts`, `storage/snapshots`, `shares/list`, `jobs`, `jobs/+`, `notifications`, `session/permissions`, `files/+/+`, `files/recent` (nur eine Revision der zuletzt verwendeten Dateien des Benutzers), `thumbnails/+/+`, `apps`, `apps/admin`, `containers`, `apps/+/context`, `store/admin` und `system/logs` (Administratoren, nur ein genaues Abonnement: jeder Schreibvorgang der Protokolle mit seinen Einträgen, höchstens 200; der Snapshot hat keine).
+Topic-Muster dürfen `+` für eine Ebene und `#` für den Rest nutzen. Berechtigungen werden für jeden Snapshot und jedes Ereignis geprüft. Topics heute: `system/info`, `system/resources`, `system/processes`, `system/network`, `system/updates`, `system/ups`, `storage/disks`, `storage/pools`, `storage/alerts`, `storage/snapshots`, `shares/list`, `jobs`, `jobs/+`, `notifications`, `session/permissions`, `files/+/+`, `files/recent` (nur eine Revision der zuletzt verwendeten Dateien des Benutzers), `thumbnails/+/+`, `apps`, `apps/admin`, `containers`, `containers/usage`, `containers/output/+`, `apps/+/context`, `store/admin` und `system/logs` (Administratoren, nur ein genaues Abonnement: jeder Schreibvorgang der Protokolle mit seinen Einträgen, höchstens 200; der Snapshot hat keine).
 
 ## Generierter Client
 

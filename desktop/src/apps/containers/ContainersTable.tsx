@@ -17,7 +17,7 @@ import { describeProblem } from '../storage/shared';
 import { useControl, useCpuFormat, useDateTime } from './data';
 import { SystemDialog } from './Dialogs';
 import { ContainerBadge, PowerButtons } from './parts';
-import { containerState } from './model';
+import { containerState, imageLabel } from './model';
 import styles from './Containers.module.css';
 
 /**
@@ -87,7 +87,7 @@ export function ContainersTable({
       id: 'image',
       label: t('containers.image'),
       hideWhenNarrow: true,
-      cell: (container) => <span className={styles.mono}>{container.image}</span>,
+      cell: (container) => <span className={styles.mono}>{imageLabel(container.image)}</span>,
       sortValue: (container) => container.image,
     },
     {
