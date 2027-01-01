@@ -340,8 +340,10 @@ if (!installer.Active)
 }
 app.MapDesktop(paths.DesktopDirectory);
 
+// Resolved first: RunAsync disposes the services before it returns.
+var restart = app.Services.GetRequiredService<DaemonRestart>();
 await app.RunAsync();
-return app.Services.GetRequiredService<DaemonRestart>().Restarting ? DaemonExitCode.RestartRequested : 0;
+return restart.Restarting ? DaemonExitCode.RestartRequested : 0;
 
 static bool IsApiRequest(PathString path) => path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
 

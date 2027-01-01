@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Apps with access to Docker (`docker.socket`) no longer lose an answer now and then on a busy box (#537).
+- Stopping or restarting the daemon no longer ends with a crash in the system log (#538).
 
 ## [1.4.1] - 2026-12-31
 

@@ -484,6 +484,10 @@ public sealed partial class ProjectRuntime(
                 LogLeftover(exception, entry);
             }
         }
+        if (keep is null && !Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            Directory.Delete(root);
+        }
     }
 
     private async Task ComposeAsync(string name, string? run, TimeSpan timeout, IReadOnlyList<string> command, CancellationToken cancellationToken)
