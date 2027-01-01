@@ -1,16 +1,20 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Claims;
+using System.Text;
 using Dapper;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Pithyx.Daemon.Apps;
 using Pithyx.Daemon.Apps.Docker;
+using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Containers;
 using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Hosting;
+using Pithyx.Daemon.Logs;
 using Pithyx.Daemon.Realtime;
 using Pithyx.Daemon.Storage;
 using Pithyx.Daemon.Storage.Zfs;
@@ -23,7 +27,8 @@ namespace Pithyx.Daemon.Tests.Containers;
 /// A Compose project on Debian's real Docker (#522, D447), only on the dev VM through
 /// <c>tools/dev-vm/integration.sh --docker</c>: Compose reads the file without the box's rights, a container with its own
 /// user and group writes into a shared folder whose files keep the shared folder's group, named volumes lie in the
-/// project's dataset, and the box's own services are out of reach until the project may reach them.
+/// project's dataset, and the box's own services are out of reach until the project may reach them. The output and a
+/// terminal of its containers work (#524).
 /// </summary>
 [Trait("Category", DockerIntegrationTests.Category)]
 [Collection(DockerIntegrationTests.Category)]
@@ -61,6 +66,29 @@ public sealed class ProjectDockerTests
         {{more}}
         volumes:
           data:
+        """;
+
+    /// <summary>A service that writes what programs write, and one with a terminal of its own.</summary>
+    private const string Writers =
+        $$"""
+          writer:
+            image: {{Image}}
+            command:
+              - /bin/sh
+              - -c
+              - |
+                echo started
+                echo '{"level":"warning","msg":"slow disk"}'
+                echo 'ERROR: broken' >&2
+                busybox printf 'gr\303\274n\n'
+                busybox head -c 40000 /dev/zero | busybox tr '\000' x
+                echo
+                busybox seq 1 30
+                while busybox sleep 1; do echo tick; done
+          screen:
+            image: {{Image}}
+            tty: true
+            command: ["/bin/sh", "-c", "busybox printf '\\033[32mgreen\\033[0m\\n'; exec busybox sleep 3600"]
         """;
 
     private static async Task<string> StatAsync(FileVdevs vdevs, string path) => (await vdevs.RunAsync("stat", ["-c", "%u:%g", path])).Trim();
@@ -205,6 +233,13 @@ public sealed class ProjectDockerTests
             Assert.Equal("again\n", await File.ReadAllTextAsync(Path.Combine(media, "again.txt"), Token));
             host.Preparing = null;
 
+            await runtime.WriteFilesAsync(root, Compose(media, Writers), "", Token);
+            await runtime.StartAsync(pool, project, null, Token);
+            await watcher.RefreshAsync(Token);
+            Assert.Equal(before, states.Of(Id).Where(container => container.Service is "web" or "worker").Select(container => container.Id));
+            await CheckOutputAsync(engine, options, states, connections, staging);
+            await CheckTerminalAsync(engine, states.Of(Id).Single(container => container.Service == "worker").Id);
+
             // A link a container made must not lead a mount out of the project's folder.
             await vdevs.RunAsync("docker", ["exec", $"{Name}-worker-1", "/bin/sh", "-c", "busybox ln -s /etc /html/out"]);
             await runtime.WriteFilesAsync(root, Compose(media, $"  spy:\n    image: {Image}\n    volumes: [\"./html/out:/out\"]\n"), "", Token);
@@ -232,6 +267,96 @@ public sealed class ProjectDockerTests
             await vdevs.RunAsync("systemctl", ["stop", "docker.socket", "docker.service", "containerd.service"]);
             await UnmountAllAsync(vdevs, mounts);
             Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    /// <summary>The output of real containers: lines, levels, pages, the size Docker keeps, live lines and clearing (#524).</summary>
+    private static async Task CheckOutputAsync(DockerEngine engine, DockerOptions options, ContainerStates states, SqliteConnectionFactory connections, string staging)
+    {
+        var hub = new TopicHub(new TopicRegistry([ContainerOutputs.Definition]), TimeProvider.System, Options.Create(new JsonOptions()), NullLogger<TopicHub>.Instance);
+        using var logs = new LogStore(staging);
+        using var outputs = new ContainerOutputs(options, engine, states, new ProjectRegistry(connections), connections, logs, hub, TimeProvider.System, NullLogger<ContainerOutputs>.Instance);
+        var writer = states.Of(Id).Single(container => container.Service == "writer").Id;
+        var screen = states.Of(Id).Single(container => container.Service == "screen").Id;
+
+        await EventuallyAsync(async () => (await outputs.PageAsync(writer, null, "tick", null, 10, Token)).Lines.Count > 1, "the writer's lines");
+        var all = (await outputs.PageAsync(writer, null, null, null, 2000, Token)).Lines;
+        Assert.Equal(LogLevelName.Warn, all.Single(line => line.Text.Contains("slow disk", StringComparison.Ordinal)).Level);
+        Assert.Equal(LogLevelName.Error, all.Single(line => line.Text == "ERROR: broken").Level);
+        Assert.Contains(all, line => line.Text == "grün");
+        Assert.Equal(ContainerOutput.MaxLineCharacters + 1, all.Single(line => line.Text.StartsWith("xxx", StringComparison.Ordinal)).Text.Length);
+        Assert.Equal(Enumerable.Range(1, 30).Select(number => number.ToString(CultureInfo.InvariantCulture)), all.Where(line => int.TryParse(line.Text, out _)).Select(line => line.Text));
+        var newest = await outputs.PageAsync(writer, null, null, null, 5, Token);
+        var older = await outputs.PageAsync(writer, newest.Lines[0].At, null, null, 2000, Token);
+        Assert.True(newest.More);
+        Assert.Equal(all.Where(line => line.At < newest.Lines[0].At), older.Lines);
+        Assert.Equal("green", Assert.Single((await outputs.PageAsync(screen, null, null, null, 10, Token)).Lines).Text);
+        using (var details = await engine.InspectAsync($"containers/{writer}/json", Token))
+        {
+            Assert.Equal("""{"max-file":"5","max-size":"10240k"}""", details!.RootElement.GetProperty("HostConfig").GetProperty("LogConfig").GetProperty("Config").GetRawText());
+        }
+
+        await outputs.StartAsync(Token);
+        try
+        {
+            var admin = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, SessionAuthenticationHandler.AdminRole)], "test", null, ClaimTypes.Role));
+            var connection = hub.Connect(admin, "session");
+            await hub.SubscribeAsync(connection, "1", ContainerOutputs.TopicOf(writer), Token);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            limit.CancelAfter(TimeSpan.FromSeconds(15));
+            while (!Encoding.UTF8.GetString((await connection.Outbox.Reader.ReadAsync(limit.Token)).Span).Contains("tick", StringComparison.Ordinal))
+            {
+            }
+            hub.Disconnect(connection);
+        }
+        finally
+        {
+            await outputs.StopAsync(CancellationToken.None);
+        }
+
+        await outputs.ClearAsync(writer, Token);
+        await EventuallyAsync(async () => (await outputs.PageAsync(writer, null, null, null, 10, Token)).Lines.Count > 0, "lines after clearing");
+        Assert.All((await outputs.PageAsync(writer, null, null, null, 2000, Token)).Lines, line => Assert.Equal("tick", line.Text));
+    }
+
+    /// <summary>A shell in a real container: its size, keys, output and exit code (#524).</summary>
+    private static async Task CheckTerminalAsync(DockerEngine engine, string container)
+    {
+        var exec = await engine.CreateTerminalAsync(container, ["/bin/sh"], null, Token);
+        using var response = await engine.StartTerminalAsync(exec, 91, 27, Token);
+        await using var stream = await response.Content.ReadAsStreamAsync(Token);
+        await TypeAsync("busybox stty size\n");
+        await ReadUntilAsync("27 91");
+        await engine.ResizeTerminalAsync(exec, 120, 40, Token);
+        await TypeAsync("busybox stty size; busybox id -u\n");
+        await ReadUntilAsync("40 120\r\n0\r\n");
+        await TypeAsync("exit 3\n");
+        await ReadUntilAsync(null);
+        using var details = await engine.InspectAsync($"exec/{exec}/json", Token);
+        Assert.Equal(3, details!.RootElement.GetProperty("ExitCode").GetInt32());
+
+        async Task TypeAsync(string keys)
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(keys), Token);
+            await stream.FlushAsync(Token);
+        }
+
+        async Task ReadUntilAsync(string? text)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            limit.CancelAfter(TimeSpan.FromSeconds(15));
+            var seen = new StringBuilder();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = await stream.ReadAsync(buffer, limit.Token)) > 0)
+            {
+                seen.Append(Encoding.UTF8.GetString(buffer, 0, read));
+                if (text is not null && seen.ToString().Contains(text, StringComparison.Ordinal))
+                {
+                    return;
+                }
+            }
+            Assert.True(text is null, $"The shell ended before {text}: {seen}");
         }
     }
 

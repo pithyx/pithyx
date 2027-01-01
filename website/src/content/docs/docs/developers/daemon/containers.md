@@ -23,7 +23,7 @@ What the rewritten file changes:
 - Named volumes become folders in the project's dataset. Volumes with another driver, with options or marked `external` stay as they are.
 - Networks get bridges named `pp-<project>-<number>`, which the firewall rules know. `network_mode: bridge` means the project's default network, since the box has no `docker0`.
 - `restart: always` becomes `unless-stopped`, so a stopped project stays stopped when Docker starts.
-- Containers that say nothing about logging keep as much output as the project or the box allows (50 MB by default), in three files of Docker's driver `json-file`. A changed size makes the containers again at the next start.
+- Containers that say nothing about logging keep as much output as the project or the box allows (50 MB by default), in five files of Docker's driver `json-file`. A changed size makes the containers again at the next start.
 
 ## Isolation
 

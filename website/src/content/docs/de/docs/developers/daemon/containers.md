@@ -23,7 +23,7 @@ Was die umgeschriebene Datei ändert:
 - Benannte Volumes werden zu Ordnern im Dataset des Projekts. Volumes mit anderem Treiber, mit Optionen oder mit `external` bleiben, wie sie sind.
 - Netzwerke bekommen Bridges mit dem Namen `pp-<Projekt>-<Nummer>`, die die Firewall-Regeln kennen. `network_mode: bridge` bedeutet das Standardnetzwerk des Projekts, denn die Box hat kein `docker0`.
 - Aus `restart: always` wird `unless-stopped`, damit ein angehaltenes Projekt angehalten bleibt, wenn Docker startet.
-- Container ohne eigene Angabe zum Logging behalten so viel Ausgabe, wie das Projekt oder die Box erlaubt (standardmäßig 50 MB), in drei Dateien von Dockers Treiber `json-file`. Eine andere Größe erstellt die Container beim nächsten Start neu.
+- Container ohne eigene Angabe zum Logging behalten so viel Ausgabe, wie das Projekt oder die Box erlaubt (standardmäßig 50 MB), in fünf Dateien von Dockers Treiber `json-file`. Eine andere Größe erstellt die Container beim nächsten Start neu.
 
 ## Isolation
 

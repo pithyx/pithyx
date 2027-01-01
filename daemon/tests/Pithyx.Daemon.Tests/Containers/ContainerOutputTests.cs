@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Pithyx.Daemon.Containers;
 using Pithyx.Daemon.Logs;
+using Pithyx.Daemon.Tests.Support;
 
 namespace Pithyx.Daemon.Tests.Containers;
 
@@ -27,6 +28,24 @@ public sealed class ContainerOutputTests
         using var stream = new SlowStream([.. parts.SelectMany(part => part)]);
         return await ContainerOutput.ReadAsync(stream, terminal, Token).ToListAsync(Token);
     }
+
+    /// <summary>The bytes a real Engine (Debian's Docker) sent for the writer and the screen of <see cref="ProjectDockerTests"/>.</summary>
+    [Fact]
+    public async Task TheAnswerOfARealEngineIsRead()
+    {
+        var lines = await ReadAsync(false, Fixture("output.bin"));
+        var screen = await ReadAsync(true, Fixture("output-tty.bin"));
+
+        Assert.Equal(
+            [(LogLevelName.Error, "ERROR: broken"), (LogLevelName.Info, "started"), (LogLevelName.Warn, "{\"level\":\"warning\",\"msg\":\"slow disk\"}"), (LogLevelName.Info, "grün")],
+            lines.Where(line => !line.Text.StartsWith('x')).Take(4).Select(line => (line.Level, line.Text)));
+        // Docker cut the line of 40000 characters into three frames.
+        Assert.Equal(ContainerOutput.MaxLineCharacters + 1, Assert.Single(lines, line => line.Text.StartsWith('x')).Text.Length);
+        Assert.Equal(30, lines.Count(line => int.TryParse(line.Text, out _)));
+        Assert.Equal("green", Assert.Single(screen).Text);
+    }
+
+    private static byte[] Fixture(string name) => File.ReadAllBytes(Path.Combine(RepositoryFiles.Root, "daemon", "tests", "fixtures", "containers", name));
 
     [Fact]
     public async Task LinesOfBothOutputsAreSplitAndPutTogether()
