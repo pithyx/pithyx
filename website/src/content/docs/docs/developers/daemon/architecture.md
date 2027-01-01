@@ -11,7 +11,7 @@ The daemon (`pithyxd`) is the only privileged process on a Pithyx box: one C# bi
 
 ## Overview
 
-The daemon is a modular monolith. Each module is a folder under `daemon/src/Pithyx.Daemon`: Apps, Auth, Backup, Commands, Database, Errors, FileServices, Files, Health, Hosting, Installer, Jobs, Layouts, Localization, Logs, Monitoring, Network, Notifications, Permissions, Realtime, Shares, Storage, SystemSettings, Updates and Users. The solution is `daemon/Pithyx.slnx`, the tests are in `daemon/tests/Pithyx.Daemon.Tests`.
+The daemon is a modular monolith. Each module is a folder under `daemon/src/Pithyx.Daemon`: Apps, Auth, Backup, Commands, Containers, Database, Errors, FileServices, Files, Health, Hosting, Installer, Jobs, Layouts, Localization, Logs, Monitoring, Network, Notifications, Permissions, Realtime, Shares, Storage, SystemSettings, Updates and Users. The solution is `daemon/Pithyx.slnx`, the tests are in `daemon/tests/Pithyx.Daemon.Tests`.
 
 - **Process.** `pithyx.service` runs `/usr/lib/pithyx/daemon/pithyxd`. The unit restarts it on failure after 2 seconds, allows 5 starts in 120 seconds and does not restart on exit codes 65 and 78.
 - **Ports.** Kestrel listens on 7484. In real mode 7484 speaks TLS (`Hosting/WebTransport`): a connection whose first byte is no TLS handshake goes to plain HTTP and is redirected to `https://`. On a real box (production build) it also listens on 443 (TLS) and 80 (a development build on the ports of `PITHYX_DEV_PROXY_PORTS`). There `ReverseProxy/HostProxy` runs first: it forwards the domains of proxy hosts with YARP's `IHttpForwarder`, redirects those of redirect hosts and leaves every other name to `TransportRedirect`, which redirects to 7484, except `/api/install-id` on 80. Every TLS handshake gets its certificate by server name from `ReverseProxy/ProxyService`. Simulation and the installer's live system serve plain HTTP. The certificates come from `Tls/BoxCertificates`.
@@ -23,7 +23,7 @@ The daemon is a modular monolith. Each module is a folder under `daemon/src/Pith
 
 Per-app user ids come from 40000 to 49999, user accounts from 20000 to 29999 and groups from 30000 to 39999. Ids are never reused.
 
-Apps run as containers: the daemon talks to Docker over its unix socket and starts a backend with `docker compose up --wait` as a job. See [Backends](/docs/developers/apps/backend/).
+Apps run as containers: the daemon talks to Docker over its unix socket and starts a backend with `docker compose up --wait` as a job. See [Backends](/docs/developers/apps/backend/). Compose projects of the administrators run next to them, see [Container projects](/docs/developers/daemon/containers/).
 
 The daemon has no watchdog (`sd_notify` heartbeats) and no virtual machine module.
 
@@ -69,6 +69,6 @@ The daemon uses SQLite through Dapper with explicit SQL, no ORM and no repositor
 | `/var/cache/pithyx/`          | Caches (override with `PITHYX_CACHE_DIR`)                      |
 | `/usr/lib/pithyx/desktop/`    | The built desktop                                              |
 | `/etc/pithyx/environment`     | `dev` marks a development machine; anything else means `prod`  |
-| `/<pool>/.pithyx/`            | App data and Docker data on the app pool, never on the system disk |
+| `/<pool>/.pithyx/`            | Data of apps, projects and Docker on the app pool, never on the system disk |
 
 A machine has exactly one Pithyx installation. A daemon started from a checkout without `PITHYX_DB` on a machine that already has `/etc/pithyx/environment` refuses to start and exits with 78.

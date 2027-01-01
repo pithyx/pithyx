@@ -47,8 +47,8 @@ public sealed partial class BoxCertificates(
     // The self-signed FTPS certificate of D291; the box's own certificate replaced it.
     private const string LegacyFtpsFile = "ftps.pfx";
 
-    // Cards whose addresses no client connects to: the Docker bridges of the apps and of Docker itself.
-    private static readonly string[] _ignoredCards = ["docker", "br-", "veth", "px-", "virbr"];
+    // Cards whose addresses no client connects to: the Docker bridges of the apps, of the projects and of Docker itself.
+    private static readonly string[] _ignoredCards = ["docker", "br-", "veth", "px-", "pp-", "virbr"];
 
     private sealed record Loaded(
         SigningCertificate Root,

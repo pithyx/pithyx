@@ -46,7 +46,7 @@ public static partial class NetworkValidator
     public const int MaxNameLength = 15;
 
     /// <summary>Names Docker, the apps' networks (<c>px-*</c>, nftables <c>apps-input</c>), systemd's containers and VMs use.</summary>
-    public static readonly IReadOnlyList<string> ReservedPrefixes = ["px-", "veth", "docker", "br-", "ve-", "vb-", "vz-", "vt-", "virbr", "tun", "tap", "wg"];
+    public static readonly IReadOnlyList<string> ReservedPrefixes = ["px-", "pp-", "veth", "docker", "br-", "ve-", "vb-", "vz-", "vt-", "virbr", "tun", "tap", "wg"];
 
     /// <summary>
     /// The configuration in canonical form. <paramref name="links"/> are the interfaces the system has now,

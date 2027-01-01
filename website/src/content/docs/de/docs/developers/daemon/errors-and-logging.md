@@ -4,7 +4,7 @@ description: 'Fehlercodes und Problem Details, Request-IDs, strukturierte Logs u
 status: ready
 audience: developer
 sidebar:
-  order: 3
+  order: 4
 ---
 
 Jeder fehlgeschlagene API-Aufruf liefert ein Problem-Dokument nach RFC 9457 mit einem stabilen Fehlercode, und jede Anfrage trägt eine Request-ID, die Antwort, Logs und externe Befehle zusammenhält. Logs sind strukturiertes JSON und bleiben auf der Box; Geheimnisse werden maskiert, bevor sie geschrieben werden.
