@@ -10565,6 +10565,40 @@
         }
       }
     },
+    "/api/containers/settings": {
+      "put": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way.",
+        "operationId": "SetContainerSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContainerSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/containers/projects/check": {
       "post": {
         "tags": [
@@ -10899,6 +10933,154 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/icon": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. The picture of a project (the address in its icon), served so that nothing in it can run or load anything.",
+        "operationId": "GetContainerProjectIcon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Shows a project with a picture, the raw body: PNG, JPEG, WebP, GIF, ICO or SVG, at most 512 KB.",
+        "operationId": "UploadContainerProjectIcon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/icon/symbol": {
+      "put": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Shows a project with one of the desktop's symbols, or with null the default; its picture goes.",
+        "operationId": "SetContainerProjectSymbol",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSymbolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/projects/{id}/icon/fetch": {
+      "post": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Takes the icon the project's web interface names, asked on the published ports of its running containers and nowhere else.",
+        "operationId": "FetchContainerProjectIcon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "description": "Problem details with a stable error code.",
@@ -17333,6 +17515,7 @@
         "required": [
           "engineRunning",
           "pool",
+          "settings",
           "projects",
           "containers"
         ],
@@ -17348,6 +17531,10 @@
               "string"
             ],
             "description": "The app pool; null before the first app or project."
+          },
+          "settings": {
+            "description": "The settings of the app.",
+            "$ref": "#/components/schemas/ContainerSettings"
           },
           "projects": {
             "type": "array",
@@ -17401,6 +17588,86 @@
           }
         },
         "description": "A published port of a container or service."
+      },
+      "ContainerSettings": {
+        "required": [
+          "showSystem"
+        ],
+        "type": "object",
+        "properties": {
+          "showSystem": {
+            "type": "boolean",
+            "description": "Whether the app also shows the containers the box runs by itself, those of the store apps."
+          }
+        }
+      },
+      "ContainerUsageSample": {
+        "required": [
+          "at",
+          "containers"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was taken; null before the first one.",
+            "format": "date-time"
+          },
+          "containers": {
+            "type": "array",
+            "items": {
+              "required": [
+                "id",
+                "cpuPercent",
+                "memoryBytes",
+                "receivedBytes",
+                "sentBytes"
+              ],
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The Engine's id."
+                },
+                "cpuPercent": {
+                  "type": [
+                    "null",
+                    "number"
+                  ],
+                  "description": "Its share of all cores of the box since the sample before; null in its first sample.",
+                  "format": "double"
+                },
+                "memoryBytes": {
+                  "type": "integer",
+                  "description": "Its memory without the file cache the box can take back at any time.",
+                  "format": "int64"
+                },
+                "receivedBytes": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ],
+                  "description": "What it received since its start; null for a container on the box's own network.",
+                  "format": "int64"
+                },
+                "sentBytes": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ],
+                  "description": "What it sent since its start; null for a container on the box's own network.",
+                  "format": "int64"
+                }
+              },
+              "description": "What a running container uses."
+            },
+            "description": "The running containers."
+          }
+        },
+        "description": "One sample of the topic `containers/usage`."
       },
       "CopyLayoutRequest": {
         "required": [
@@ -18599,6 +18866,8 @@
           "containers.compose.invalid",
           "containers.container.command_failed",
           "containers.container.not_found",
+          "containers.icon.invalid",
+          "containers.icon.not_found",
           "containers.image.pull_failed",
           "containers.project.build_unsupported",
           "containers.project.busy",
@@ -23341,7 +23610,8 @@
           "compose",
           "environment",
           "groups",
-          "folder"
+          "folder",
+          "shares"
         ],
         "type": "object",
         "properties": {
@@ -23368,9 +23638,40 @@
           "folder": {
             "type": "string",
             "description": "The project's folder on the box, which relative paths of the file start from."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectShareInfo"
+            },
+            "description": "The shared folders it used at its last save or start."
           }
         },
         "description": "A project with its files."
+      },
+      "ProjectIcon": {
+        "required": [
+          "symbol",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the symbol; the desktop shows its default for one it does not know."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the picture is."
+          }
+        },
+        "description": "How a project is shown: with one of the desktop's symbols or with a picture of its own."
       },
       "ProjectProblem": {
         "required": [
@@ -23437,6 +23738,23 @@
         },
         "description": "A service of a project's file."
       },
+      "ProjectShareInfo": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "A shared folder a project uses."
+      },
       "ProjectShareMount": {
         "required": [
           "service",
@@ -23495,6 +23813,7 @@
           "problem",
           "boxAccess",
           "rights",
+          "icon",
           "createdAt",
           "updatedAt"
         ],
@@ -23540,6 +23859,18 @@
             },
             "description": "The granted rights."
           },
+          "icon": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its icon; null for the default.",
+                "$ref": "#/components/schemas/ProjectIcon"
+              }
+            ],
+            "description": "How a project is shown: with one of the desktop's symbols or with a picture of its own."
+          },
           "createdAt": {
             "type": "string",
             "description": "When it was created.",
@@ -23552,6 +23883,21 @@
           }
         },
         "description": "A project in the list."
+      },
+      "ProjectSymbolRequest": {
+        "required": [
+          "symbol"
+        ],
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the symbol: small letters, digits and `-`, at most 40; null for the default."
+          }
+        }
       },
       "ProxyBasicAuthUser": {
         "required": [
@@ -28016,6 +28362,7 @@
           "apps/+/context",
           "apps/admin",
           "containers",
+          "containers/usage",
           "files/+/+",
           "files/recent",
           "jobs",
@@ -28051,6 +28398,9 @@
           },
           "containers": {
             "$ref": "#/components/schemas/ContainerOverview"
+          },
+          "containers/usage": {
+            "$ref": "#/components/schemas/ContainerUsageSample"
           },
           "files/+/+": {
             "$ref": "#/components/schemas/FolderChanges"
@@ -28123,6 +28473,7 @@
           "apps/+/context",
           "apps/admin",
           "containers",
+          "containers/usage",
           "files/+/+",
           "files/recent",
           "jobs",
@@ -28158,6 +28509,9 @@
           },
           "containers": {
             "$ref": "#/components/schemas/ContainerOverview"
+          },
+          "containers/usage": {
+            "$ref": "#/components/schemas/ContainerUsageSample"
           },
           "files/+/+": {
             "$ref": "#/components/schemas/FolderWatchState"

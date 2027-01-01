@@ -24,19 +24,20 @@ public static class CoreApps
     public const string Preferences = "org.pithyx.preferences";
     public const string Store = "org.pithyx.store";
     public const string Backup = "org.pithyx.backup";
+    public const string Containers = "org.pithyx.containers";
 
     /// <summary>
     /// The core apps that are given to users by a grant. The administration apps (Settings, Resource Monitor, Log Center,
-    /// Store, Backup) belong to the administrator right, and About and Personal settings are for everybody.
+    /// Store, Backup, Containers) belong to the administrator right, and About and Personal settings are for everybody.
     /// </summary>
     public static readonly IReadOnlyList<string> Granted = [Files, Viewer];
 
     /// <summary>The core apps that come with the administrator right.</summary>
     /// <remarks>The Store manages apps for everybody and is for administrators only (D320); users find their apps in the menu.</remarks>
-    public static readonly IReadOnlyList<string> Admin = [Settings, Monitor, Logs, Store, Backup];
+    public static readonly IReadOnlyList<string> Admin = [Settings, Monitor, Logs, Store, Backup, Containers];
 
     /// <summary>Every core app.</summary>
-    public static readonly IReadOnlyList<string> All = [Files, Viewer, Settings, Monitor, Logs, About, Store, Preferences, Backup];
+    public static readonly IReadOnlyList<string> All = [Files, Viewer, Settings, Monitor, Logs, About, Store, Preferences, Backup, Containers];
 
     // The core apps that existed before migration 0022; later ones never had a short id.
     private static readonly IReadOnlyList<string> _beforeSystemIds = [Files, Viewer, Storage, Settings, Monitor, Logs, About, Store];

@@ -229,6 +229,10 @@
       "command_failed": "Docker hat das für den Container {name} abgelehnt: {reason}",
       "not_found": "Diesen Container gibt es nicht mehr. Ein Projekt, das neu startet, kann neue haben."
     },
+    "icon": {
+      "invalid": "Diese Datei nimmt die Box nicht als Symbol an. Nimm eine PNG-, JPEG-, WebP-, GIF-, ICO- oder SVG-Datei mit höchstens {maxKb} KB.",
+      "not_found": "Die Weboberfläche des Projekts antwortet nicht oder hat kein Symbol. Das Projekt muss laufen und einen Port veröffentlichen."
+    },
     "image": {
       "pull_failed": "Das Image {image} ließ sich nicht herunterladen: {reason}"
     },

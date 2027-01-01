@@ -124,6 +124,8 @@ export const errorCodes = [
   'containers.compose.invalid',
   'containers.container.command_failed',
   'containers.container.not_found',
+  'containers.icon.invalid',
+  'containers.icon.not_found',
   'containers.image.pull_failed',
   'containers.project.build_unsupported',
   'containers.project.busy',

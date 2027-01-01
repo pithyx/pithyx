@@ -229,6 +229,10 @@
       "command_failed": "Docker refused this for the container {name}: {reason}",
       "not_found": "This container is gone. A project that starts again may have new ones."
     },
+    "icon": {
+      "invalid": "The box does not take this file as an icon. Use a PNG, JPEG, WebP, GIF, ICO or SVG file of at most {maxKb} KB.",
+      "not_found": "The project's web interface does not answer or has no icon. The project has to run and publish a port."
+    },
     "image": {
       "pull_failed": "The image {image} could not be downloaded: {reason}"
     },

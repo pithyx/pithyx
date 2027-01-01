@@ -60,7 +60,10 @@ public sealed partial class ProjectService(
         var pool = RequirePool();
         var root = storage.RootOf(pool, project.Name) ?? throw new PithyxException(ErrorCodes.ContainersProjectFilesMissing);
         var (compose, environment) = await ProjectRuntime.ReadFilesAsync(root, cancellationToken);
-        return new ProjectDetails(overviews.Summary(project), compose, environment, project.Groups, ProjectRuntime.FilesOf(root));
+        await using var connection = await connections.OpenAsync(cancellationToken);
+        var shares = await connection.QueryAsync<ProjectShareInfo>(new CommandDefinition(
+            "SELECT id AS Id, name AS Name FROM shares WHERE id IN @ids ORDER BY name", new { ids = project.Shares }, cancellationToken: cancellationToken));
+        return new ProjectDetails(overviews.Summary(project), compose, environment, project.Groups, ProjectRuntime.FilesOf(root), [.. shares]);
     }
 
     /// <summary>Creates a project as a job, whose result names its id; one whose start fails stays with the reason.</summary>
