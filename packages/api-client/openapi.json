@@ -11095,6 +11095,114 @@
         }
       }
     },
+    "/api/containers/{containerId}/output": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. What a container wrote, oldest first: the newest lines before the time before (or the newest of all) that match level (repeat for several: debug, info, warn, error) and search (text in the line). limit is 1 to 2000 (default 500); more says whether older lines match too. New lines arrive on the topic containers/output/<id>.",
+        "operationId": "GetContainerOutput",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerOutputPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/containers/{containerId}/output/file": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Everything Docker still holds of a container's output as a text file, a line with its time each.",
+        "operationId": "DownloadContainerOutput",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/containers/{containerId}/start": {
       "post": {
         "tags": [
@@ -17511,6 +17619,98 @@
         },
         "description": "A container on the box."
       },
+      "ContainerLine": {
+        "required": [
+          "at",
+          "level",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When Docker received it.",
+            "format": "date-time"
+          },
+          "level": {
+            "description": "Its level, as far as the line names one; an unnamed one is `info`.",
+            "$ref": "#/components/schemas/LogLevelName"
+          },
+          "text": {
+            "type": "string",
+            "description": "The line without terminal colors, at most 8 KB."
+          }
+        },
+        "description": "A line a container wrote."
+      },
+      "ContainerOutputAdded": {
+        "required": [
+          "lines",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "required": [
+                "at",
+                "level",
+                "text"
+              ],
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "description": "When Docker received it.",
+                  "format": "date-time"
+                },
+                "level": {
+                  "enum": [
+                    "debug",
+                    "info",
+                    "warn",
+                    "error"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The line without terminal colors, at most 8 KB."
+                }
+              },
+              "description": "A line a container wrote."
+            },
+            "description": "The new lines, oldest first, at most 500."
+          },
+          "skipped": {
+            "type": "integer",
+            "description": "How many older lines were left out because the container wrote too many at once.",
+            "format": "int32"
+          }
+        },
+        "description": "An event of `containers/output/&lt;id&gt;`: what the container wrote since the event before. The snapshot has no\nlines; the ones before it are read over the API. The first event may repeat lines of the last seconds, so a client\nleaves out those up to the newest time it has."
+      },
+      "ContainerOutputPage": {
+        "required": [
+          "lines",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerLine"
+            },
+            "description": "The newest lines that match, oldest first."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether older lines match too; ask with the time of the first line as `before`."
+          }
+        },
+        "description": "A page of a container's output."
+      },
       "ContainerOverview": {
         "required": [
           "engineRunning",
@@ -18869,6 +19069,7 @@
           "containers.icon.invalid",
           "containers.icon.not_found",
           "containers.image.pull_failed",
+          "containers.output.unreadable",
           "containers.project.build_unsupported",
           "containers.project.busy",
           "containers.project.command_failed",
@@ -28362,6 +28563,7 @@
           "apps/+/context",
           "apps/admin",
           "containers",
+          "containers/output/+",
           "containers/usage",
           "files/+/+",
           "files/recent",
@@ -28398,6 +28600,9 @@
           },
           "containers": {
             "$ref": "#/components/schemas/ContainerOverview"
+          },
+          "containers/output/+": {
+            "$ref": "#/components/schemas/ContainerOutputAdded"
           },
           "containers/usage": {
             "$ref": "#/components/schemas/ContainerUsageSample"
@@ -28473,6 +28678,7 @@
           "apps/+/context",
           "apps/admin",
           "containers",
+          "containers/output/+",
           "containers/usage",
           "files/+/+",
           "files/recent",
@@ -28509,6 +28715,9 @@
           },
           "containers": {
             "$ref": "#/components/schemas/ContainerOverview"
+          },
+          "containers/output/+": {
+            "$ref": "#/components/schemas/ContainerOutputAdded"
           },
           "containers/usage": {
             "$ref": "#/components/schemas/ContainerUsageSample"

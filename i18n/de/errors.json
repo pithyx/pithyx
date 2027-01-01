@@ -236,6 +236,9 @@
     "image": {
       "pull_failed": "Das Image {image} ließ sich nicht herunterladen: {reason}"
     },
+    "output": {
+      "unreadable": "Docker kann die Ausgabe des Containers {name} nicht zurückgeben: {reason}"
+    },
     "project": {
       "build_unsupported": "Der Dienst {service} baut sein Image selbst (build), was die Box noch nicht kann. Nenne stattdessen ein fertiges Image.",
       "busy": "Das Projekt {name} wird gerade gestartet, gestoppt, geändert oder entfernt. Warte, bis das fertig ist.",

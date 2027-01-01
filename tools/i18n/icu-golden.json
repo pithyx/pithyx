@@ -2704,6 +2704,13 @@
     "backup.target.rsync_missing": {
       "params": {},
       "expected": "A mirror needs rsync over SSH on the target, but the target has no rsync or lets the box in for SFTP only. On another box, use a user who may sign in over SSH."
+    },
+    "containers.output.unreadable": {
+      "params": {
+        "name": "media-web-1",
+        "reason": "configured logging driver does not support reading"
+      },
+      "expected": "Docker cannot give back the output of the container media-web-1: configured logging driver does not support reading"
     }
   },
   "cases": [

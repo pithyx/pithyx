@@ -120,6 +120,21 @@ public static class LogEndpoints
             .WithDescription("Stores log entries a core app wrote through the SDK for the signed-in user, as source app/<app>; only for a core app the user may open (auth.permission.denied otherwise; third-party apps write through /api/app/logs). Debug entries are left out. At most 100 entries per request; each app may write bursts of 200 and then 20 entries a second, the rest is dropped and counted.");
     }
 
+    /// <summary>The levels a query names, or null for all.</summary>
+    internal static IReadOnlySet<LogLevelName>? Levels(string[]? levels)
+    {
+        var levelSet = new HashSet<LogLevelName>();
+        foreach (var level in levels ?? [])
+        {
+            if (!Enum.TryParse<LogLevelName>(level, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed) || int.TryParse(level, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+            {
+                throw new PithyxException(ErrorCodes.LogsQueryInvalid);
+            }
+            levelSet.Add(parsed);
+        }
+        return levelSet.Count == 0 ? null : levelSet;
+    }
+
     private static LogQuery Query(DateTimeOffset? from, DateTimeOffset? to, string[]? levels, string[]? sources, string? search, string? cursor, int limit)
     {
         if (limit is < 1 or > LogService.MaxLimit || (from is { } start && to is { } end && start > end))
@@ -131,17 +146,8 @@ public static class LogEndpoints
         {
             throw new PithyxException(ErrorCodes.LogsQueryInvalid);
         }
-        var levelSet = new HashSet<LogLevelName>();
-        foreach (var level in levels ?? [])
-        {
-            if (!Enum.TryParse<LogLevelName>(level, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed) || int.TryParse(level, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-            {
-                throw new PithyxException(ErrorCodes.LogsQueryInvalid);
-            }
-            levelSet.Add(parsed);
-        }
         var sourceSet = sources is { Length: > 0 } ? sources.ToHashSet(StringComparer.Ordinal) : null;
-        return new LogQuery(from, to, levelSet.Count == 0 ? null : levelSet, sourceSet, search, before, limit);
+        return new LogQuery(from, to, Levels(levels), sourceSet, search, before, limit);
     }
 
     private static void RequireAdmin(ClaimsPrincipal user)

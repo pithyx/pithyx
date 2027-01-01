@@ -722,6 +722,10 @@ public static class ErrorCodes
     [ErrorStatus(HttpStatusCode.BadGateway)]
     public const string ContainersImagePullFailed = "containers.image.pull_failed";
 
+    /// <summary>Docker cannot give back the output of the container <c>params.name</c>, for example because its log driver sends it away; <c>params.reason</c> is its message.</summary>
+    [ErrorStatus(HttpStatusCode.BadGateway)]
+    public const string ContainersOutputUnreadable = "containers.output.unreadable";
+
     /// <summary>
     /// The service <c>params.service</c> builds its image itself (<c>build</c>), which the box does not do yet. Name a finished
     /// image.

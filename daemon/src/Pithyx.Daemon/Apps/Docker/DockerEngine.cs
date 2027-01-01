@@ -240,6 +240,55 @@ public sealed class DockerEngine(DockerOptions options) : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens the output of a container, oldest first, every line with its time; the caller disposes the response. The
+    /// Engine answers with frames, or with plain text for a container with a terminal (see <see cref="Containers.ContainerOutput"/>).
+    /// </summary>
+    /// <param name="id">The container.</param>
+    /// <param name="since">Only lines from this time on, or null.</param>
+    /// <param name="until">Only lines up to this time, or null.</param>
+    /// <param name="tail">Only the last lines, or null for all.</param>
+    /// <param name="follow">Whether the answer goes on with new lines until the container ends.</param>
+    /// <param name="cancellationToken">Ends the wait for the answer.</param>
+    public async Task<HttpResponseMessage> OutputAsync(string id, DateTimeOffset? since, DateTimeOffset? until, int? tail, bool follow, CancellationToken cancellationToken)
+    {
+        var query = new System.Text.StringBuilder($"containers/{Uri.EscapeDataString(id)}/logs?stdout=1&stderr=1&timestamps=1");
+        if (follow)
+        {
+            query.Append("&follow=1");
+        }
+        if (since is { } from)
+        {
+            query.Append("&since=").Append(Seconds(from));
+        }
+        if (until is { } to)
+        {
+            query.Append("&until=").Append(Seconds(to));
+        }
+        if (tail is { } lines)
+        {
+            query.Append(System.Globalization.CultureInfo.InvariantCulture, $"&tail={lines}");
+        }
+        var response = await _client.GetAsync(query.ToString(), HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        try
+        {
+            await RequireSuccessAsync(response, cancellationToken);
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>A time as the Engine takes it: seconds since 1970 with nine decimals.</summary>
+    private static string Seconds(DateTimeOffset time)
+    {
+        var ticks = (time - DateTimeOffset.UnixEpoch).Ticks;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ticks / TimeSpan.TicksPerSecond}.{ticks % TimeSpan.TicksPerSecond * 100:D9}");
+    }
+
     /// <summary>The Engine's JSON for a path such as <c>containers/&lt;id&gt;/json</c>, or null when it does not know the object.</summary>
     public async Task<JsonDocument?> InspectAsync(string path, CancellationToken cancellationToken)
     {
