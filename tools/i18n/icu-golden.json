@@ -544,6 +544,16 @@
       "params": {},
       "expected": "This container is gone. A project that starts again may have new ones."
     },
+    "containers.icon.invalid": {
+      "params": {
+        "maxKb": 512
+      },
+      "expected": "The box does not take this file as an icon. Use a PNG, JPEG, WebP, GIF, ICO or SVG file of at most 512 KB."
+    },
+    "containers.icon.not_found": {
+      "params": {},
+      "expected": "The project's web interface does not answer or has no icon. The project has to run and publish a port."
+    },
     "containers.image.pull_failed": {
       "params": {
         "image": "nginx:1",
