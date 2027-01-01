@@ -37,6 +37,8 @@ const project = (state: ProjectSummary['state']): ProjectSummary => ({
   wanted: true,
   problem: null,
   boxAccess: false,
+  outputMb: null,
+  outputToLogs: false,
   rights: [],
   icon: null,
   createdAt: '2027-01-01T00:00:00Z',

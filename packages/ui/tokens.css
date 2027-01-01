@@ -125,6 +125,9 @@
   /* The opaque shell of D394: the full-width taskbar and the Pithyx menu attached to it. */
   --color-shell-bar: light-dark(var(--neutral-50), var(--neutral-950));
   --color-shell-menu: light-dark(var(--neutral-25), var(--neutral-900));
+  /* A terminal is dark in both themes, as the colors programs print with expect. */
+  --color-terminal: var(--neutral-950);
+  --color-terminal-text: #e6f0f2;
   --shadow-desktop-label: 0 1px 3px rgb(0 0 0 / 75%);
 
   /* Typography. */

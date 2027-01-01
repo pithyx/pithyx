@@ -283,6 +283,7 @@ function ReviewDialog({
             ...files,
             ...consent.params,
             boxAccess,
+            outputToLogs: false,
             start,
             ...(needsPool && chosenPool !== null ? { pool: chosenPool } : {}),
           })
@@ -292,6 +293,8 @@ function ReviewDialog({
             environment: files.environment,
             groups: details.groups,
             boxAccess,
+            outputMb: details.project.outputMb,
+            outputToLogs: details.project.outputToLogs,
             ...consent.params,
           }),
     onSuccess: () => {

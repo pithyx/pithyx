@@ -5,8 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../desktop/format';
 import { ErrorNotice } from '../../errors/ErrorNotice';
 import { useFormatLocale } from '../../i18n';
-import { IconListDetails } from '../../ui/icons';
-import type { ContainerInfo, ContainerUsage, PowerAction, ProjectSummary } from '../sdk/containers';
+import { IconFileText, IconListDetails, IconTerminal2 } from '../../ui/icons';
+import type {
+  ContainerInfo,
+  ContainerUsage,
+  ContainerWindow,
+  PowerAction,
+  ProjectSummary,
+} from '../sdk/containers';
 import { describeProblem } from '../storage/shared';
 import { useControl, useCpuFormat, useDateTime } from './data';
 import { SystemDialog } from './Dialogs';
@@ -24,6 +30,7 @@ export function ContainersTable({
   projects,
   usage,
   onShowProject,
+  onView,
 }: {
   app: PithyxApp;
   containers: readonly ContainerInfo[];
@@ -31,6 +38,8 @@ export function ContainersTable({
   usage: ReadonlyMap<string, ContainerUsage>;
   /** Opens a container's project; left out on the project's own page. */
   onShowProject?: (id: number) => void;
+  /** Shows what a container writes, or a terminal in it. */
+  onView: (view: ContainerWindow) => void;
 }) {
   const { t } = useTranslation('containers');
   const locale = useFormatLocale();
@@ -166,6 +175,9 @@ export function ContainersTable({
                   usage={usage.get(selected.id)}
                   // The project's page has its own toolbar above for the whole project.
                   actions={withProject ? null : power}
+                  onView={(view) => {
+                    onView({ view, container: selected.name });
+                  }}
                 />
               ),
             })}
@@ -193,11 +205,13 @@ function ContainerDetails({
   owner,
   usage,
   actions,
+  onView,
 }: {
   container: ContainerInfo;
   owner: string;
   usage: ContainerUsage | undefined;
   actions: ReactNode;
+  onView: (view: ContainerWindow['view']) => void;
 }) {
   const { t } = useTranslation('containers');
   const locale = useFormatLocale();
@@ -212,6 +226,27 @@ function ContainerDetails({
         </span>
       </div>
       {actions !== null && <div className={styles.buttons}>{actions}</div>}
+      <div className={styles.buttons}>
+        <Button
+          size="sm"
+          onPress={() => {
+            onView('logs');
+          }}
+        >
+          <IconFileText size={16} stroke={1.75} aria-hidden />
+          {t('output.title')}
+        </Button>
+        <Button
+          size="sm"
+          isDisabled={container.state !== 'running'}
+          onPress={() => {
+            onView('terminal');
+          }}
+        >
+          <IconTerminal2 size={16} stroke={1.75} aria-hidden />
+          {t('terminal.title')}
+        </Button>
+      </div>
       <dl className={styles.facts}>
         <dt>{t('containers.project')}</dt>
         <dd>{owner}</dd>

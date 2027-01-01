@@ -1,3 +1,4 @@
+import { isExtra } from '../apps/host/rules';
 import type { TaskbarPosition } from '../shell/types';
 import { cascade, clampRect, clampSize } from './geometry';
 import type { Action, DesktopState, Placement, Rect, Size, WindowState } from './types';
@@ -32,7 +33,8 @@ export function visibleRect(window: Pick<WindowState, 'rect' | 'minSize'>, works
 
 /**
  * Where a launch of an app goes: a `single` app that already has a window on this device goes to that window (the
- * top-most one, should a restored layout hold several), anything else opens a new window unless the desktop is full.
+ * top-most one, should a restored layout hold several; never a further window the app opened beside it), anything else
+ * opens a new window unless the desktop is full.
  */
 export function launchTarget(
   state: Pick<DesktopState, 'windows' | 'order'>,
@@ -40,7 +42,10 @@ export function launchTarget(
   instances: 'single' | 'multi',
 ): { kind: 'existing'; id: string } | { kind: 'new' } | { kind: 'full' } {
   if (instances === 'single') {
-    const id = state.order.findLast((candidate) => state.windows[candidate]?.app === app);
+    const id = state.order.findLast((candidate) => {
+      const window = state.windows[candidate];
+      return window?.app === app && !isExtra(window.args);
+    });
     if (id !== undefined) {
       return { kind: 'existing', id };
     }

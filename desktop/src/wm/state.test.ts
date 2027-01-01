@@ -99,6 +99,20 @@ describe('open', () => {
     expect(launchTarget(openMany(MAX_WINDOWS), 'other', 'single')).toEqual({ kind: 'full' });
   });
 
+  it('never sends a launch to a further window the app opened beside its own', () => {
+    const extra = { launch: { args: null }, extra: true };
+    const only = run({ type: 'open', app: 'demo', options: multi, args: extra });
+    expect(launchTarget(only, 'demo', 'single')).toEqual({ kind: 'new' });
+    const both = reduce(
+      run(
+        { type: 'open', app: 'demo', options: single },
+        { type: 'open', app: 'demo', options: multi, args: extra },
+      ),
+      { type: 'focus', id: 'w2' },
+    );
+    expect(launchTarget(both, 'demo', 'single')).toEqual({ kind: 'existing', id: 'w1' });
+  });
+
   it('refuses more than the maximum number of windows', () => {
     const full = openMany(MAX_WINDOWS);
     expect(canOpen(full, 'notes', 'multi')).toBe(false);

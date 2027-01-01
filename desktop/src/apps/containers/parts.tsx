@@ -1,8 +1,10 @@
 import type { PithyxApp } from '@pithyx/sdk';
-import { Button, ProgressBar, StatusBadge } from '@pithyx/ui';
+import { Button, ProgressBar, Select, StatusBadge } from '@pithyx/ui';
 import { useTranslation } from 'react-i18next';
+import { formatBytes } from '../../desktop/format';
 import { AppIcon } from '../../shell/AppIcon';
 import { ErrorNotice } from '../../errors/ErrorNotice';
+import { useFormatLocale } from '../../i18n';
 import {
   IconExternalLink,
   IconPlayerPlay,
@@ -192,3 +194,44 @@ export function projectPower(project: ProjectSummary | undefined) {
 
 /** The user's two-factor state decides whether a confirmation asks for a code. */
 export const usesTwoFactor = (app: PithyxApp): boolean => app.context.user.twoFactor;
+
+const OUTPUT_LIMITS = [10, 50, 100, 250, 500, 1000];
+const MEGABYTE = 1_000_000;
+
+/** How much output a container keeps; a project can leave it to the app's settings with null. */
+export function OutputLimit({
+  value,
+  boxLimit,
+  isDisabled,
+  onChange,
+}: {
+  value: number | null;
+  /** The setting of the app, offered as the first choice of a project; left out in the app's own settings. */
+  boxLimit?: number;
+  isDisabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  const { t } = useTranslation('containers');
+  const locale = useFormatLocale();
+  const size = (megabytes: number) => formatBytes(megabytes * MEGABYTE, locale);
+  // A size set over the API is offered too.
+  const sizes = [...new Set([...OUTPUT_LIMITS, ...(value === null ? [] : [value])])].sort(
+    (a, b) => a - b,
+  );
+  return (
+    <Select
+      aria-label={t('output.limitLabel')}
+      isDisabled={isDisabled}
+      options={[
+        ...(boxLimit === undefined
+          ? []
+          : [{ id: 'box', label: t('output.boxLimit', { size: size(boxLimit) }) }]),
+        ...sizes.map((entry) => ({ id: String(entry), label: size(entry) })),
+      ]}
+      value={value === null ? 'box' : String(value)}
+      onChange={(key) => {
+        onChange(key === null || key === 'box' ? null : Number(key));
+      }}
+    />
+  );
+}

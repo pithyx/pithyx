@@ -17,19 +17,20 @@ export function dispatch(action: Action): void {
 /**
  * Launches an app for a user action: opens a window, or for a `single` app focuses the user's window on this device
  * and sends it the new launch arguments as `launch` (an open window keeps its saved state). `session` is state for a
- * new window, as if the app had saved it. False if the app is unknown, not allowed for the user or the desktop is full.
+ * new window, as if the app had saved it; `extra` opens a further window of a `single` app beside its own. False if the app is unknown, not allowed for the user or the desktop is full.
  */
 export function openApp(
   id: string,
   launch: DesktopLaunch = { args: null },
-  options: { session?: unknown } = {},
+  options: { session?: unknown; extra?: true } = {},
 ): boolean {
   const app = findApp(id);
   if (app === undefined || !isAppAllowed(id)) {
     return false;
   }
   const state = useDesktop.getState();
-  const target = launchTarget(state, id, app.window.instances);
+  const instances = options.extra === true ? 'multi' : app.window.instances;
+  const target = launchTarget(state, id, instances);
   if (target.kind === 'full') {
     return false;
   }
@@ -54,12 +55,11 @@ export function openApp(
     return true;
   }
   const size = preferredSize(id);
-  const args: WindowArgs =
-    options.session === undefined ? { launch } : { launch, session: options.session };
+  const args: WindowArgs = { launch, ...options };
   dispatch({
     type: 'open',
     app: id,
-    options: app.window,
+    options: { ...app.window, instances },
     args,
     ...(size === undefined ? {} : { size }),
   });

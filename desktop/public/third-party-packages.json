@@ -1,5 +1,5 @@
 {
-  "inputsHash": "a168aef42fbf40f50e3b42b8dda29117c069436041336490f0f1f50cc405bae7",
+  "inputsHash": "ed671ceb1cf5e2f1cdfff728bcaf52c0af7a48e0891f7415107de8aaa388c7cb",
   "entries": [
     {
       "name": "@babel/runtime",
@@ -98,6 +98,20 @@
       "license": "MIT",
       "source": "https://tanstack.com/virtual",
       "licenseFile": "licenses/generated/a405ee70c632.txt"
+    },
+    {
+      "name": "@xterm/addon-fit",
+      "version": "0.11.0",
+      "license": "MIT",
+      "source": "https://github.com/xtermjs/xterm.js/tree/master#readme",
+      "licenseFile": "licenses/generated/e256f01188af.txt"
+    },
+    {
+      "name": "@xterm/xterm",
+      "version": "6.0.0",
+      "license": "MIT",
+      "source": "https://github.com/xtermjs/xterm.js#readme",
+      "licenseFile": "licenses/generated/b569f629d00f.txt"
     },
     {
       "name": "aria-hidden",

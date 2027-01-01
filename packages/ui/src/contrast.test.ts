@@ -155,6 +155,7 @@ const pairs: [string, string, number][] = [
   ['--color-text', '--color-taskbar-solid', TEXT],
   ['--color-text-muted', '--color-taskbar-solid', TEXT],
   ['--color-text', '--color-menu-solid', TEXT],
+  ['--color-terminal-text', '--color-terminal', TEXT],
   ['--color-accent-contrast', '--color-accent', TEXT],
   ['--color-accent-contrast', '--color-accent-hover', TEXT],
   ['--color-accent-contrast', '--color-accent-pressed', TEXT],

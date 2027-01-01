@@ -65,6 +65,8 @@ export const reducers: { [K in TopicName]: Reducer<K> } = {
   // Every event is the whole overview of containers and projects.
   containers: (_, event) => event,
   'containers/usage': (_, event) => event,
+  // New output goes to the app's window as it comes; the store keeps none of it.
+  'containers/output/+': () => ({ lines: [], skipped: 0 }),
   // Every event is the app's whole context for this user; app windows follow it with their own listener.
   'apps/+/context': (_, event) => event,
   // Pools are few; every event is the whole state.

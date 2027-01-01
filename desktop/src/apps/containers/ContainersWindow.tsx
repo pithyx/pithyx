@@ -11,7 +11,7 @@ export function ContainersWindow({ windowId }: AppProps) {
       windowId={windowId}
       app={coreAppIds.containers}
       permissions={[]}
-      internal={() => ({ extensions: containersHost(), close: () => undefined })}
+      internal={containersHost}
       Component={ContainersApp}
     />
   );

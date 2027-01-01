@@ -63,15 +63,23 @@ describe('log filters', () => {
     ).toBe('level=warn&level=error&source=system%2Fkernel&format=text');
   });
 
-  it('groups sources: the daemon, system services, apps', () => {
+  it('groups sources: the daemon, system services, apps, projects', () => {
     expect(
-      groupSources(['app/org.pithyx.files', 'system/smbd', 'daemon', 'system/kernel']),
+      groupSources([
+        'project/paperless',
+        'app/org.pithyx.files',
+        'system/smbd',
+        'daemon',
+        'system/kernel',
+      ]),
     ).toEqual({
       daemon: ['daemon'],
       system: ['system/kernel', 'system/smbd'],
       app: ['app/org.pithyx.files'],
+      project: ['project/paperless'],
     });
     expect(describeSource('system/zfs-zed')).toEqual({ group: 'system', name: 'zfs-zed' });
+    expect(describeSource('project/paperless')).toEqual({ group: 'project', name: 'paperless' });
   });
 
   it("names a core app's entries from before its org.pithyx id after the app", () => {

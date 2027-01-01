@@ -29,7 +29,7 @@ import {
   backupNoJobsAnswers,
   seedRunningBackup,
 } from './backupSample';
-import { containersAnswers, seedContainers } from './containerSample';
+import { containersAnswers, seedContainers, seedTerminal } from './containerSample';
 import { CoreAppScene, type ScriptStep } from './CoreAppScene';
 import { sampleNetwork, type ExtraAnswers } from './storageSample';
 import type { ScreenDefinition } from './screens';
@@ -412,6 +412,54 @@ export const appScreens: ScreenDefinition[] = [
         answers={containersAnswers}
         seed={seedContainers()}
         script={[{ open: 'paperless' }, { press: 'webserver' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-project-logs',
+    group: 'apps',
+    title: 'Containers: the logs of a project',
+    description: 'What the containers of a project write, by time, with a warning and an error.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ open: 'paperless' }, { tab: 'containers:project.tab.logs' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-project-terminal',
+    group: 'apps',
+    title: 'Containers: a terminal',
+    description: 'A shell in a running container, dark in both themes.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedTerminal()}
+        script={[{ open: 'paperless' }, { tab: 'containers:project.tab.terminal' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-window-logs',
+    group: 'apps',
+    title: 'Containers: one container in its own window',
+    description: 'The logs of one container without the navigation of the app.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        launch={{ view: 'logs', container: 'paperless-webserver-1' }}
       />
     ),
   },

@@ -15,15 +15,22 @@ import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../../errors/ErrorNotice';
 import { IconBox, IconSettings, IconStack2 } from '../../ui/icons';
 import type { SdkAppProps } from '../sdk/CoreSdkApp';
-import { containersCall, type ContainerOverview, type ProjectDetails } from '../sdk/containers';
+import {
+  containersCall,
+  type ContainerOverview,
+  type ContainerSettings,
+  type ContainerWindow,
+  type ProjectDetails,
+} from '../sdk/containers';
 import { describeProblem } from '../storage/shared';
 import { ContainersTable } from './ContainersTable';
 import { containersOf, useOverview, useUsage } from './data';
 import { IconDialog, RemoveDialog } from './Dialogs';
-import { ProjectBadge, ProjectTile } from './parts';
+import { OutputLimit, ProjectBadge, ProjectTile } from './parts';
 import { ProjectDialog } from './ProjectDialog';
-import { ProjectPage } from './ProjectPage';
+import { fillsWindow, ProjectPage, type ProjectTab } from './ProjectPage';
 import { ProjectsPage, type ProjectsView } from './ProjectsPage';
+import { SingleView, singleView } from './SingleView';
 import styles from './Containers.module.css';
 
 const PAGES = ['projects', 'containers', 'settings'] as const;
@@ -44,6 +51,11 @@ const savedView = (session: unknown): ProjectsView =>
  * topics `containers` and `containers/usage`.
  */
 export function ContainersApp({ app }: SdkAppProps) {
+  const single = singleView(app.context.launch.args);
+  return single === null ? <Overview app={app} /> : <SingleView app={app} {...single} />;
+}
+
+function Overview({ app }: SdkAppProps) {
   const { t } = useTranslation('containers');
   const overview = useOverview();
   const usage = useUsage();
@@ -52,7 +64,15 @@ export function ContainersApp({ app }: SdkAppProps) {
   const [view, setView] = useState<ProjectsView>(() => savedView(app.context.session));
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [shownId, setShownId] = useState<number | null>(null);
+  const [tab, setTab] = useState<ProjectTab>('containers');
   const [opened, setOpened] = useState<Opened>(null);
+  const show = (id: number) => {
+    setTab('containers');
+    setShownId(id);
+  };
+  const openWindow = (window: ContainerWindow) => {
+    void containersCall(app, 'internal.admin.containers.window', window);
+  };
   const close = () => {
     setOpened(null);
   };
@@ -101,6 +121,7 @@ export function ContainersApp({ app }: SdkAppProps) {
       <AppFrame
         view={frame}
         onViewChange={setFrame}
+        scroll={shown !== undefined && fillsWindow(tab) ? 'content' : 'page'}
         pageKey={shown === undefined ? page : `project-${String(shown.id)}`}
         navigation={
           <NavList
@@ -145,6 +166,9 @@ export function ContainersApp({ app }: SdkAppProps) {
             project={shown}
             overview={overview}
             usage={usage}
+            tab={tab}
+            onTab={setTab}
+            onWindow={openWindow}
             onBack={() => {
               setShownId(null);
             }}
@@ -174,7 +198,7 @@ export function ContainersApp({ app }: SdkAppProps) {
               setOpened({ kind: 'add' });
             }}
             onShow={(project) => {
-              setShownId(project.id);
+              show(project.id);
             }}
             onRemove={(project) => {
               setOpened({ kind: 'remove', id: project.id });
@@ -188,8 +212,9 @@ export function ContainersApp({ app }: SdkAppProps) {
             usage={usage}
             onShowProject={(id) => {
               setPage('projects');
-              setShownId(id);
+              show(id);
             }}
+            onView={openWindow}
           />
         ) : (
           <SettingsPage app={app} overview={overview} />
@@ -215,22 +240,36 @@ export function ContainersApp({ app }: SdkAppProps) {
 function SettingsPage({ app, overview }: { app: PithyxApp; overview: ContainerOverview }) {
   const { t } = useTranslation('containers');
   const change = useMutation({
-    mutationFn: (showSystem: boolean) =>
-      containersCall(app, 'internal.admin.containers.settings', { showSystem }),
+    mutationFn: (next: Partial<ContainerSettings>) =>
+      containersCall(app, 'internal.admin.containers.settings', { ...overview.settings, ...next }),
   });
+  const shown = { ...overview.settings, ...(change.isPending ? change.variables : {}) };
   return (
     <div className={styles.page}>
       <FormSection title={t('settings.view')}>
         <FormRow label={t('settings.showSystem')} hint={t('settings.showSystemHint')}>
           <Switch
-            isSelected={change.isPending ? change.variables : overview.settings.showSystem}
+            isSelected={shown.showSystem}
             isDisabled={change.isPending}
             onChange={(showSystem) => {
-              change.mutate(showSystem);
+              change.mutate({ showSystem });
             }}
           >
             <span className="visually-hidden">{t('settings.showSystem')}</span>
           </Switch>
+        </FormRow>
+      </FormSection>
+      <FormSection title={t('output.title')}>
+        <FormRow label={t('output.limitLabel')} hint={t('settings.limitHint')}>
+          <OutputLimit
+            value={shown.outputMb}
+            isDisabled={change.isPending}
+            onChange={(outputMb) => {
+              if (outputMb !== null) {
+                change.mutate({ outputMb });
+              }
+            }}
+          />
         </FormRow>
       </FormSection>
       {change.isError && <ErrorNotice error={describeProblem(change.error)} />}

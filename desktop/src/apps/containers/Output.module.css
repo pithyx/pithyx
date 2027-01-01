@@ -1,0 +1,126 @@
+.view {
+  container: container-output / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.search {
+  width: 11rem;
+}
+
+.select {
+  min-width: 9.5rem;
+}
+
+.list {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+}
+
+.list:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.rows {
+  position: relative;
+  width: 100%;
+}
+
+.line {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  display: flex;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: 2px var(--space-3);
+  border-inline-start: 3px solid transparent;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+.line[data-level='warn'] {
+  border-inline-start-color: var(--color-warning);
+  background: var(--color-warning-surface);
+}
+
+.line[data-level='error'] {
+  border-inline-start-color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
+.time {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  flex: none;
+  width: 9rem;
+  overflow: hidden;
+  color: var(--color-accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line[data-level='debug'] .text {
+  color: var(--color-text-muted);
+}
+
+.line[data-level='warn'] :is(.time, .source),
+.line[data-level='error'] :is(.time, .source) {
+  color: var(--color-text);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@container container-output (width < 640px) {
+  .line {
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+  }
+
+  .source {
+    width: auto;
+  }
+
+  .text {
+    flex-basis: 100%;
+  }
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.statusEnd {
+  margin-inline-start: auto;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}

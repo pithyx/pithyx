@@ -4,6 +4,20 @@
   gap: var(--space-4);
 }
 
+/* A page whose list or terminal takes the room that is left; a low window scrolls instead. */
+.fill {
+  height: 100%;
+}
+
+.fill .tabs,
+.fill .panel {
+  flex: 1;
+}
+
+.panel[data-inert] {
+  display: none;
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);
