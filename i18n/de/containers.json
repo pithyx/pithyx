@@ -193,7 +193,7 @@
     "ended": "Die Shell endete mit Code {code}.",
     "again": "Neu verbinden",
     "keys": "Strg+F6 verlässt das Terminal, Strg+Umschalt+C kopiert, Strg+Umschalt+V fügt ein.",
-    "stepUp": "Wer in diesem Container ist, könnte an die Box selbst kommen. Bestätige mit deinem Passwort, das gilt fünf Minuten.",
+    "stepUp": "Wer in diesem Container ist, könnte an die Box selbst kommen. Bestätige mit deinem Passwort{twoFactor, select, true { und einem Code aus deiner Authenticator-App} other {}}, das gilt fünf Minuten.",
     "connect": "Verbinden"
   },
   "system": {
