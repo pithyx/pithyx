@@ -125,6 +125,35 @@ public sealed class ProjectIconTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AWebInterfaceThatNeverFinishesEndsTheSearch()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        await using var web = builder.Build();
+        web.MapGet("/", async (HttpContext context) =>
+        {
+            while (!context.RequestAborted.IsCancellationRequested)
+            {
+                await context.Response.WriteAsync(" ", context.RequestAborted);
+                await context.Response.Body.FlushAsync(context.RequestAborted);
+                await Task.Delay(100, context.RequestAborted);
+            }
+        });
+        await web.StartAsync(Token);
+        var id = await ProjectAsync(new Uri(web.Urls.Single()).Port);
+        var asked = _admin.PostAsync($"/api/containers/projects/{id}/icon/fetch", null, Token);
+        await ExpectAsync(await asked.WaitAsync(TimeSpan.FromSeconds(30), Token), ErrorCodes.ContainersIconNotFound);
+    }
+
+    [Theory]
+    [InlineData("<link ")]
+    [InlineData("<link rel=icon href=")]
+    [InlineData("a")]
+    public void APageMadeToKeepTheBoxBusyHasNoIcons(string part) =>
+        Assert.Empty(ProjectIcons.IconLinks("<link " + string.Concat(Enumerable.Repeat(part, 1024 * 1024 / part.Length))));
+
+    [Fact]
     public void DrawingsComeBeforeTheLargestPicture() =>
         Assert.Equal(
             ["a.svg?v=1&x=2", "touch.png", "b.png", "c.ico"],

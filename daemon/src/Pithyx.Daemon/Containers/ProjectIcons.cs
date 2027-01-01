@@ -26,6 +26,8 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
 
     private const int MaxPageBytes = 1024 * 1024;
     private const int MaxRedirects = 5;
+    private static readonly TimeSpan _fileLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _searchLimit = TimeSpan.FromSeconds(30);
 
     private static readonly string[] _schemes = ["http", "https"];
     private static readonly string[] _usualPaths = ["/favicon.svg", "/favicon.ico", "/favicon.png", "/apple-touch-icon.png"];
@@ -43,7 +45,8 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
 #pragma warning restore CA5359
     })
     {
-        Timeout = TimeSpan.FromSeconds(5),
+        // It would end only the wait for the headers; GetAsync limits the whole file.
+        Timeout = Timeout.InfiniteTimeSpan,
     };
 
     public void Dispose() => _http.Dispose();
@@ -69,15 +72,29 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
     public async Task FetchAsync(long id, CancellationToken cancellationToken)
     {
         Require(id);
-        foreach (var origin in OriginsOf(states.Of(id)))
+        var picture = await SearchAsync(id, cancellationToken) ?? throw new PithyxException(ErrorCodes.ContainersIconNotFound);
+        await SaveAsync(id, null, picture, cancellationToken);
+    }
+
+    private async Task<ProjectPicture?> SearchAsync(long id, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(_searchLimit);
+        try
         {
-            if (await FindAsync(origin, cancellationToken) is { } picture)
+            foreach (var origin in OriginsOf(states.Of(id)))
             {
-                await SaveAsync(id, null, picture, cancellationToken);
-                return;
+                if (await FindAsync(origin, limit.Token) is { } picture)
+                {
+                    return picture;
+                }
             }
         }
-        throw new PithyxException(ErrorCodes.ContainersIconNotFound);
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Many ports that answer slowly or not at all.
+        }
+        return null;
     }
 
     public async Task<ProjectPicture> PictureAsync(long id, CancellationToken cancellationToken)
@@ -107,7 +124,19 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
     public static IReadOnlyList<string> IconLinks(string page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return [.. LinkTag().Matches(page)
+        try
+        {
+            return LinksOf(page);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // Written to keep the box busy, not to be shown.
+            return [];
+        }
+    }
+
+    private static IReadOnlyList<string> LinksOf(string page) =>
+        [.. LinkTag().Matches(page)
             .Select(tag => Attribute().Matches(tag.Value)
                 .GroupBy(attribute => attribute.Groups["name"].Value.ToUpperInvariant(), StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => WebUtility.HtmlDecode(group.First().Groups["value"].Value.Trim('"', '\'')), StringComparer.Ordinal))
@@ -116,7 +145,6 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
             .OrderByDescending(Size)
             .Select(link => link["HREF"])
             .Distinct(StringComparer.Ordinal)];
-    }
 
     private static int Size(Dictionary<string, string> link)
     {
@@ -161,6 +189,8 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
     private async Task<(Uri Address, byte[] Data)?> GetAsync(Uri address, int limit, CancellationToken cancellationToken, Uri? origin = null)
     {
         origin ??= address;
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        time.CancelAfter(_fileLimit);
         try
         {
             for (var redirects = 0; redirects <= MaxRedirects; redirects++)
@@ -171,15 +201,15 @@ public sealed partial class ProjectIcons(ProjectRegistry projects, ContainerStat
                 }
                 using var request = new HttpRequestMessage(HttpMethod.Get, address);
                 request.Headers.Accept.ParseAdd("text/html, image/*, */*");
-                using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, time.Token);
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
                 {
                     address = new Uri(address, location);
                     continue;
                 }
                 // A sign-in page may come with an error status and still names its icon.
-                await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-                return await ReadAsync(body, limit, cancellationToken) is { } data ? (address, data) : null;
+                await using var body = await response.Content.ReadAsStreamAsync(time.Token);
+                return await ReadAsync(body, limit, time.Token) is { } data ? (address, data) : null;
             }
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or UriFormatException
