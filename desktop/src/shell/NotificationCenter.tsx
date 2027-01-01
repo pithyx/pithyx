@@ -78,7 +78,9 @@ export function sourceApp(
           ? coreAppIds.store
           : kind.startsWith('backup.')
             ? coreAppIds.backup
-            : undefined;
+            : kind.startsWith('containers.')
+              ? coreAppIds.containers
+              : undefined;
   }
   return undefined;
 }

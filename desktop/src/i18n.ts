@@ -17,6 +17,7 @@ import type notifications from '../../i18n/en/notifications.json';
 import type security from '../../i18n/en/security.json';
 import type settings from '../../i18n/en/settings.json';
 import type storage from '../../i18n/en/storage.json';
+import type containers from '../../i18n/en/containers.json';
 import type store from '../../i18n/en/store.json';
 import type users from '../../i18n/en/users.json';
 import type viewer from '../../i18n/en/viewer.json';
@@ -26,6 +27,7 @@ export interface Resources {
   desktop: typeof desktop;
   auth: typeof auth;
   backup: typeof backup;
+  containers: typeof containers;
   errors: typeof errors;
   files: typeof files;
   installer: typeof installer;
