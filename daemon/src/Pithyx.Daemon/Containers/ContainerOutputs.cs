@@ -174,6 +174,8 @@ public sealed partial class ContainerOutputs(
         hub.SubscribersRemoved += Signal;
         states.Changed += Signal;
         projects.Changed += Signal;
+        // This runs next to the start of the daemon: somebody may look or a container may run already.
+        Signal();
         try
         {
             while (true)
