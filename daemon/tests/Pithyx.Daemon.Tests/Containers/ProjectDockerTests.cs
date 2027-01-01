@@ -219,10 +219,12 @@ public sealed class ProjectDockerTests
             await runtime.RemoveAsync(pool, project, Token);
             await watcher.RefreshAsync(Token);
             Assert.Empty(states.Of(Id));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(mounts));
             Assert.Equal("kept\n", await File.ReadAllTextAsync(Path.Combine(root, "volumes", "data", "kept.txt"), Token));
             Assert.True(File.Exists(Path.Combine(media, "made.txt")));
             await storage.DestroyAsync(pool, Name, Token);
             Assert.Null(storage.RootOf(pool, Name));
+            Assert.False(Directory.Exists(root));
         }
         finally
         {

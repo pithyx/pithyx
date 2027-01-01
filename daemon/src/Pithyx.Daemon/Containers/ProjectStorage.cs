@@ -84,8 +84,14 @@ public sealed partial class ProjectStorage(ICommandRunner commands, PoolInventor
         }
         if (pools.Current.Datasets.Any(dataset => dataset.Name == ZfsPlans.ProjectDataset(pool, name)))
         {
+            var folder = RootOf(pool, name);
             await RunAsync(ZfsPlans.DestroyProjectDataset(pool, name), cancellationToken);
             await state.RefreshPoolsAsync(cancellationToken);
+            // ZFS leaves the folder of a mount point that is not inherited.
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
         }
     }
 
