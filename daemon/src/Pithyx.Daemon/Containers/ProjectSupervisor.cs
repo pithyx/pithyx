@@ -216,7 +216,7 @@ public sealed partial class ProjectSupervisor(
 
     /// <summary>Whether a start that failed this way may go through later without anybody changing the project.</summary>
     public static bool MayPass(Exception exception) =>
-        exception is not PithyxException { Code: not (ErrorCodes.ContainersImagePullFailed or ErrorCodes.ContainersProjectCommandFailed or ErrorCodes.AppDockerUnavailable) };
+        exception is not PithyxException { Code: not (ErrorCodes.ContainersImagePullFailed or ErrorCodes.ContainersProjectCommandFailed or ErrorCodes.ContainersPortTaken or ErrorCodes.AppDockerUnavailable) };
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

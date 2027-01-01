@@ -231,7 +231,7 @@ function StepUp({
         }
       }}
     >
-      <p className={styles.stepUpText}>{t('terminal.stepUp')}</p>
+      <p className={styles.stepUpText}>{t('terminal.stepUp', { twoFactor: String(twoFactor) })}</p>
       <PasswordField
         label={t('rights.password')}
         value={password}

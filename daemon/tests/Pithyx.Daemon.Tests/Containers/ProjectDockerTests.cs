@@ -176,6 +176,21 @@ public sealed class ProjectDockerTests
             Assert.Equal(ErrorCodes.ContainersComposeInvalid, stolen.Code);
             Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(staging, "compose")));
 
+            // env_file: .env reads the variables given with the file, not those the project has on the disk or none.
+            const string OwnEnv = $"services:\n  a:\n    image: {Image}\n    env_file: .env\n    volumes: [\"./html:/html\", \"../next:/next\"]\n";
+            await File.WriteAllTextAsync(Path.Combine(files, ".env"), "GREETING=old\n", Token);
+            foreach (var folder in new[] { files, Path.Combine(Path.GetDirectoryName(root)!, "not-there", "files") })
+            {
+                var (config, _) = await compose.ReadAsync(Name, OwnEnv, "GREETING=new\n", folder, Token);
+                Assert.Equal("new", config["services"]!["a"]!["environment"]!["GREETING"]!.GetValue<string>());
+                Assert.Equal(
+                    [folder + "/html", Path.GetDirectoryName(folder) + "/next"],
+                    config["services"]!["a"]!["volumes"]!.AsArray().Select(volume => volume!["source"]!.GetValue<string>()));
+            }
+            File.Delete(Path.Combine(files, ".env"));
+            var missing = await Assert.ThrowsAsync<PithyxException>(() => compose.ReadAsync(Name, OwnEnv.Replace(".env", "other.env", StringComparison.Ordinal), "", files, Token));
+            Assert.Equal((ErrorCodes.ContainersComposeEnvFileMissing, "other.env"), (missing.Code, missing.Parameters["file"]));
+
             Assert.Equal([ShareId], await runtime.StartAsync(pool, project, null, Token));
             await watcher.RefreshAsync(Token);
             Assert.Equal([$"{Name}-web-1", $"{Name}-worker-1"], states.Of(Id).Select(container => container.Name));
@@ -245,11 +260,10 @@ public sealed class ProjectDockerTests
             await runtime.WriteFilesAsync(root, Compose(media, $"  spy:\n    image: {Image}\n    volumes: [\"./html/out:/out\"]\n"), "", Token);
             Assert.Equal(ErrorCodes.ContainersProjectFolderOutside, (await Assert.ThrowsAsync<PithyxException>(() => runtime.StartAsync(pool, project, null, Token))).Code);
 
-            // What Docker refuses comes back as its own words.
+            // A port somebody else has is named.
             await runtime.WriteFilesAsync(root, Compose(media, $"  twin:\n    image: {Image}\n    command: [\"busybox\", \"sleep\", \"60\"]\n    ports: [\"{Published}:80\"]\n"), "", Token);
             var refused = await Assert.ThrowsAsync<PithyxException>(() => runtime.StartAsync(pool, project, null, Token));
-            Assert.Equal(ErrorCodes.ContainersProjectCommandFailed, refused.Code);
-            Assert.Contains("already allocated", (string)refused.Parameters["reason"]!, StringComparison.Ordinal);
+            Assert.Equal((ErrorCodes.ContainersPortTaken, Published), (refused.Code, refused.Parameters["port"]));
 
             await runtime.RemoveAsync(pool, project, Token);
             await watcher.RefreshAsync(Token);

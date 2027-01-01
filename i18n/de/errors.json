@@ -223,6 +223,7 @@
   },
   "containers": {
     "compose": {
+      "env_file_missing": "Die Compose-Datei liest Variablen aus {file}, diese Datei gibt es aber nicht. Schreib dort stattdessen .env und trag die Variablen unter Variablen ein.",
       "invalid": "Die Compose-Datei ist nicht verwendbar: {reason}"
     },
     "container": {
@@ -240,6 +241,9 @@
     "output": {
       "size_invalid": "Behalte zwischen {min} und {max} MB Ausgabe je Container.",
       "unreadable": "Docker kann die Ausgabe des Containers {name} nicht zurückgeben: {reason}"
+    },
+    "port": {
+      "taken": "Port {port} der Box ist schon von einem anderen Programm oder Container belegt. Nimm in der Compose-Datei vor dem Doppelpunkt einen anderen."
     },
     "project": {
       "build_unsupported": "Der Dienst {service} baut sein Image selbst (build), was die Box noch nicht kann. Nenne stattdessen ein fertiges Image.",

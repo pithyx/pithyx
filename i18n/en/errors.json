@@ -223,6 +223,7 @@
   },
   "containers": {
     "compose": {
+      "env_file_missing": "The Compose file reads variables from {file}, which does not exist. Write .env there instead and enter the variables under Variables.",
       "invalid": "The Compose file cannot be used: {reason}"
     },
     "container": {
@@ -240,6 +241,9 @@
     "output": {
       "size_invalid": "Keep between {min} and {max} MB of output per container.",
       "unreadable": "Docker cannot give back the output of the container {name}: {reason}"
+    },
+    "port": {
+      "taken": "Port {port} of the box is taken by another program or container. Choose another port in front of the colon in the Compose file."
     },
     "project": {
       "build_unsupported": "The service {service} builds its image itself (build), which the box cannot do yet. Name a finished image instead.",

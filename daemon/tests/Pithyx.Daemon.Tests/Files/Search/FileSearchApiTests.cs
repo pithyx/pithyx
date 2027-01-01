@@ -48,11 +48,7 @@ public sealed class FileSearchApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         _share = (await created.JsonAsync()).GetProperty("id").GetInt64();
         await Index.IdleAsync();
-        // The administrator's home joins once the simulated pools are known; until it is read, a search is not complete.
-        for (var attempt = 0; attempt < 100 && !(await SearchAsync(_admin, "plan")).GetProperty("complete").GetBoolean(); attempt++)
-        {
-            await Task.Delay(50, Token);
-        }
+        await CompleteAsync("plan");
     }
 
     public ValueTask DisposeAsync()
@@ -73,6 +69,24 @@ public sealed class FileSearchApiTests : IAsyncLifetime
         using var response = await client.GetAsync($"/api/files/search?q={Uri.EscapeDataString(query)}{(limit is null ? "" : $"&limit={limit}")}", Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.JsonAsync();
+    }
+
+    /// <summary>
+    /// A search once everything is read. The administrator's home joins when the simulated pools are known, so a search
+    /// that was complete before may not be for a moment.
+    /// </summary>
+    private async Task<JsonElement> CompleteAsync(string query)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var result = await SearchAsync(_admin, query);
+            if (result.GetProperty("complete").GetBoolean())
+            {
+                return result;
+            }
+            Assert.True(attempt < 200, "The search never became complete.");
+            await Task.Delay(50, Token);
+        }
     }
 
     private static async Task<string[]> PathsAsync(HttpClient client, string query) =>
@@ -97,8 +111,7 @@ public sealed class FileSearchApiTests : IAsyncLifetime
     {
         Assert.Equal(["plan.md", "Plans 2026", "Docs/planning.txt", "Docs/Old/my plan notes.txt", "explanation.pdf"], await PathsAsync(_admin, "plan"));
 
-        var result = await SearchAsync(_admin, "PLAN");
-        Assert.True(result.GetProperty("complete").GetBoolean());
+        var result = await CompleteAsync("PLAN");
         Assert.False(result.GetProperty("more").GetBoolean());
         var first = result.GetProperty("hits")[0];
         Assert.Equal((_share, "plan.md", "file", 4L), (first.GetProperty("share").GetInt64(), first.GetProperty("name").GetString(), first.GetProperty("kind").GetString(), first.GetProperty("size").GetInt64()));

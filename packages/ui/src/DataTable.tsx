@@ -37,7 +37,7 @@ export interface DataTableColumn<T> {
   /** Whether the column names the row for screen readers; the first column when no column says so. */
   isRowHeader?: boolean;
   /**
-   * Whether the column is left out while the table is narrower than 600 px, for a secondary column whose value the
+   * Whether the column is left out while the rows have less than 600 px, for a secondary column whose value the
    * details pane also shows. A narrow table never scrolls sideways, so it needs the room for the others.
    */
   hideWhenNarrow?: boolean;

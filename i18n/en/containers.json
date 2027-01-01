@@ -193,7 +193,7 @@
     "ended": "The shell ended with code {code}.",
     "again": "Connect again",
     "keys": "Ctrl+F6 leaves the terminal, Ctrl+Shift+C copies, Ctrl+Shift+V pastes.",
-    "stepUp": "Whoever is in this container could reach the box itself. Confirm with your password; it holds for five minutes.",
+    "stepUp": "Whoever is in this container could reach the box itself. Confirm with your password{twoFactor, select, true { and a code from your authenticator app} other {}}; it holds for five minutes.",
     "connect": "Connect"
   },
   "system": {

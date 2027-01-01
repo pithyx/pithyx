@@ -527,6 +527,12 @@
       },
       "expected": "The box could not reach the server (the port is closed)."
     },
+    "containers.compose.env_file_missing": {
+      "params": {
+        "file": "app.env"
+      },
+      "expected": "The Compose file reads variables from app.env, which does not exist. Write .env there instead and enter the variables under Variables."
+    },
     "containers.compose.invalid": {
       "params": {
         "reason": "yaml: line 2: did not find expected node content"
@@ -566,6 +572,12 @@
         "reason": "manifest unknown"
       },
       "expected": "The image nginx:1 could not be downloaded: manifest unknown"
+    },
+    "containers.port.taken": {
+      "params": {
+        "port": 8096
+      },
+      "expected": "Port 8096 of the box is taken by another program or container. Choose another port in front of the colon in the Compose file."
     },
     "containers.project.build_unsupported": {
       "params": {

@@ -369,6 +369,42 @@ export const appScreens: ScreenDefinition[] = [
     ),
   },
   {
+    id: 'containers-projects-window',
+    group: 'apps',
+    title: 'Containers: projects in a window',
+    description:
+      'The list of projects in a window of normal size with one selected: the details take their room from the secondary columns, never from the name.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        windowed
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedContainers()}
+        script={[{ press: 'paperless' }]}
+      />
+    ),
+  },
+  {
+    id: 'containers-terminal-window',
+    group: 'apps',
+    title: 'Containers: a terminal in a window',
+    description:
+      'The terminal of a project in a window of normal size, with the line on its keys in view.',
+    render: (context) => (
+      <CoreAppScene
+        context={context}
+        app="containers"
+        windowed
+        Component={ContainersApp}
+        answers={containersAnswers}
+        seed={seedTerminal()}
+        script={[{ open: 'paperless' }, { tab: 'containers:project.tab.terminal' }]}
+      />
+    ),
+  },
+  {
     id: 'containers-cards',
     group: 'apps',
     title: 'Containers: projects as cards',

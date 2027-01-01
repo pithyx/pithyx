@@ -13,7 +13,7 @@
 .frame {
   display: flex;
   flex: 1 1 0;
-  min-height: 16rem;
+  min-height: 12rem;
   padding: var(--space-2);
   border-radius: var(--radius-card);
   background: var(--color-terminal);

@@ -18,7 +18,9 @@ public sealed record ComposeConfigOptions(string WorkFolder);
 /// Reads the Compose files of projects with <c>docker compose config</c>, so the whole format works: variables, anchors,
 /// <c>extends</c>, <c>include</c>, <c>env_file</c> and every short form come back as plain data. Compose runs as the
 /// remapped root of the containers, not as root: a file could otherwise pull a secret of the box into itself through
-/// <c>env_file</c> or <c>include</c>. In simulation <see cref="SimulatedCompose"/> reads the common forms.
+/// <c>env_file</c> or <c>include</c>. It reads in a copy of the project's folder that links to what lies there but has the
+/// given Compose file and <c>.env</c>: <c>env_file: .env</c> works before the project exists, and never gives the values
+/// from before a change. In simulation <see cref="SimulatedCompose"/> reads the common forms.
 /// </summary>
 public sealed partial class ComposeConfig(ICommandRunner commands, DockerOptions docker, ComposeConfigOptions options)
 {
@@ -48,8 +50,9 @@ public sealed partial class ComposeConfig(ICommandRunner commands, DockerOptions
         Directory.CreateDirectory(work);
         try
         {
-            var file = Path.Combine(work, "compose.yaml");
-            var env = Path.Combine(work, ".env");
+            var mirror = Mirror(work, folder);
+            var file = Path.Combine(mirror, ProjectRuntime.ComposeFile);
+            var env = Path.Combine(mirror, ProjectRuntime.EnvironmentFile);
             await File.WriteAllTextAsync(file, compose, cancellationToken);
             await File.WriteAllTextAsync(env, environment, cancellationToken);
             if (OperatingSystem.IsLinux())
@@ -57,7 +60,7 @@ public sealed partial class ComposeConfig(ICommandRunner commands, DockerOptions
                 File.SetUnixFileMode(work, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
             var root = DockerHost.RemapBase.ToString(CultureInfo.InvariantCulture);
-            var owned = await commands.RunAsync(new CommandRequest("chown", ["-R", $"{root}:{root}", work]), cancellationToken);
+            var owned = await commands.RunAsync(new CommandRequest("chown", ["-R", "--no-dereference", $"{root}:{root}", work]), cancellationToken);
             if (owned.ExitCode != 0)
             {
                 throw Storage.StorageCommandError.Of("chown", owned);
@@ -68,22 +71,95 @@ public sealed partial class ComposeConfig(ICommandRunner commands, DockerOptions
                     [
                         $"--reuid={root}", $"--regid={root}", "--clear-groups", "--no-new-privs", "--",
                         "env", "-i", "HOME=/nonexistent", "PATH=/usr/bin:/bin", "LC_ALL=C.UTF-8",
-                        "docker", "compose", "--project-name", project, "--project-directory", folder, "--file", file, "--env-file", env, "config", "--format", "json",
+                        "docker", "compose", "--project-name", project, "--project-directory", mirror, "--file", file, "--env-file", env, "config", "--format", "json",
                     ],
                     TimeSpan.FromSeconds(30),
                     SecretOutput: true),
                 cancellationToken);
             if (result.ExitCode != 0)
             {
-                throw Invalid(Reason(result.StandardError, work));
+                var reason = Reason(result.StandardError, mirror);
+                throw MissingEnvironmentFile(reason) is { } missing
+                    ? new PithyxException(ErrorCodes.ContainersComposeEnvFileMissing, new Dictionary<string, object?> { ["file"] = missing })
+                    : Invalid(reason);
             }
-            return new NormalizedCompose(Parse(result.StandardOutput), Missing(result.StandardError));
+            var config = Parse(result.StandardOutput);
+            Relocate(config, mirror, folder);
+            return new NormalizedCompose(config, Missing(result.StandardError));
         }
         finally
         {
             Directory.Delete(work, recursive: true);
         }
     }
+
+    /// <summary>
+    /// A folder that looks like the project's: links to its entries, without the Compose file and the <c>.env</c>. It lies
+    /// below the work folder under the project's full path.
+    /// </summary>
+    public static string Mirror(string work, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var mirror = Path.Combine(work, folder.TrimStart('/'));
+        Directory.CreateDirectory(mirror);
+        if (Directory.Exists(folder))
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+            {
+                var name = Path.GetFileName(entry);
+                if (name is not (ProjectRuntime.ComposeFile or ProjectRuntime.EnvironmentFile))
+                {
+                    File.CreateSymbolicLink(Path.Combine(mirror, name), entry);
+                }
+            }
+        }
+        return mirror;
+    }
+
+    /// <summary>Turns the paths below the copy back into those of the project's folder.</summary>
+    public static void Relocate(JsonNode? node, string mirror, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(mirror);
+        ArgumentNullException.ThrowIfNull(folder);
+        // ../data starts next to the project's folder, so everything below the work folder moves, not only the copy.
+        var work = mirror[..^folder.Length];
+        switch (node)
+        {
+            case JsonObject map:
+                foreach (var (name, value) in map.ToList())
+                {
+                    if (Moved(value) is { } path)
+                    {
+                        map[name] = path;
+                    }
+                    else
+                    {
+                        Relocate(value, mirror, folder);
+                    }
+                }
+                break;
+            case JsonArray list:
+                for (var index = 0; index < list.Count; index++)
+                {
+                    if (Moved(list[index]) is { } path)
+                    {
+                        list[index] = path;
+                    }
+                    else
+                    {
+                        Relocate(list[index], mirror, folder);
+                    }
+                }
+                break;
+        }
+
+        string? Moved(JsonNode? value) =>
+            value is JsonValue text && text.TryGetValue<string>(out var path) && path.StartsWith(work + "/", StringComparison.Ordinal) ? path[work.Length..] : null;
+    }
+
+    /// <summary>The file of an <c>env_file</c> that does not exist, from Compose's <c>env file (path) not found</c>.</summary>
+    public static string? MissingEnvironmentFile(string reason) =>
+        MissingFile().Match(reason) is { Success: true } match ? match.Groups[1].Value : null;
 
     public static PithyxException Invalid(string reason) =>
         new(ErrorCodes.ContainersComposeInvalid, new Dictionary<string, object?> { ["reason"] = reason });
@@ -114,6 +190,9 @@ public sealed partial class ComposeConfig(ICommandRunner commands, DockerOptions
             throw Invalid("Compose gave no valid answer.");
         }
     }
+
+    [GeneratedRegex("^env file (.+?) not found: ", RegexOptions.CultureInvariant)]
+    private static partial Regex MissingFile();
 
     // logfmt escapes the quotes around the name.
     [GeneratedRegex(@"The \\?""([^""\\]+)\\?"" variable is not set", RegexOptions.CultureInvariant)]
