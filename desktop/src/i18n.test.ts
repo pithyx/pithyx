@@ -4,7 +4,7 @@ import { errorCodes } from '@pithyx/api-client';
 import { sdkErrorCodes } from '@pithyx/sdk';
 import { coreApps } from './apps/registry';
 import { applySystemRegion, detectLanguage, formatLocale, languages } from './i18n';
-import { desktopNamespaces, signInNamespaces } from './i18nNamespaces';
+import { desktopNamespaces, signInErrorAreas, signInNamespaces } from './i18nNamespaces';
 
 const files = import.meta.glob<object>('../../i18n/*/*.json', { eager: true, import: 'default' });
 
@@ -48,6 +48,12 @@ describe('translations', () => {
       expect(Object.keys(textsOf(language)).sort(), language).toEqual(namespaces);
     }
     expect(namespaces).toEqual(expect.arrayContaining([...signInNamespaces, ...desktopNamespaces]));
+  });
+
+  it('have the error areas of the sign-in screen', () => {
+    expect(Object.keys(textsOf('en').errors ?? {})).toEqual(
+      expect.arrayContaining([...signInErrorAreas]),
+    );
   });
 
   it('explain every SDK transport code in en and de', () => {

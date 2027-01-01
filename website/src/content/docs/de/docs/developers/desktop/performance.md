@@ -13,7 +13,7 @@ Der Desktop unterliegt zwei Arten von Budgets: Größenlimits (gzip) für den Co
 
 **Bundle-Größe** (gzip, `pnpm build`, dann `pnpm check:bundle`, Skript `tools/checks/bundle-budget.ts`):
 
-- **Anmelde-Bundle:** alles, was `index.html` vor dem ersten Rendern lädt, plus der größte Chunk `i18n-<lang>`. Es darf 200 KB nicht überschreiten und die aufgezeichnete Baseline (`tools/checks/bundle-budget.json`, 147.995 Bytes) um nicht mehr als 5 Prozent übersteigen.
+- **Anmelde-Bundle:** alles, was `index.html` vor dem ersten Rendern lädt, plus der größte Chunk `i18n-<lang>`. Es darf 200 KB nicht überschreiten und die aufgezeichnete Baseline (`tools/checks/bundle-budget.json`, 156.223 Bytes) um nicht mehr als 5 Prozent übersteigen.
 - **Desktop-Bundle:** was die Anmeldung hinzufügt (der Desktop-Chunk mit seinen statischen Importen und Styles, plus der größte Übersetzungs-Chunk des Desktops). Festes Limit von 150 KB.
 - Die Baseline ändert sich nur mit `node tools/checks/bundle-budget.ts --update`.
 - Schriften sind eigene woff2-Dateien und gehören nicht zu diesen Zahlen.
