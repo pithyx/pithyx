@@ -28,8 +28,10 @@ Eine Platte ist **Nicht verfügbar**, wenn:
 Bei einer Platte ist **Bestätigung nötig**, wenn sie Partitionen, Dateisysteme oder andere Signaturen hat oder noch nicht geprüft wurde. Bei einer Platte mit Inhalt sagt Pithyx „Enthält Daten“ und listet die gefundenen Partitionen, Dateisysteme und Signaturen auf. Gib ihre Seriennummer genau so ein, wie sie angezeigt wird, um sie zu verwenden. Leere Platten sind **Verfügbar**. Eine Ersatzplatte (siehe unten) braucht immer ihre Seriennummer, auch wenn sie leer ist.
 
 :::danger[Alles auf einer bestätigten Platte geht verloren]
-Die Bestätigung mit der Seriennummer löscht die Platte: Pithyx führt bei Pool-Mitgliedern `zpool labelclear -f` aus, danach `wipefs --all` auf den Partitionen und der Platte. Es gibt kein Rückgängigmachen. Vergleiche die Seriennummer mit dem Aufkleber auf der Platte.
+Die Bestätigung mit der Seriennummer löscht die Platte: Pithyx stoppt Software-RAIDs eines anderen Systems darauf (`mdadm --stop`), führt bei Pool-Mitgliedern `zpool labelclear -f` aus, danach `wipefs --all` auf den Partitionen und der Platte. Es gibt kein Rückgängigmachen. Vergleiche die Seriennummer mit dem Aufkleber auf der Platte.
 :::
+
+Bricht das Anlegen eines Pools auf gebrauchten Platten mit „Device or resource busy“ ab, hilft die [Fehlerhilfe](/de/docs/admin/troubleshooting/#wipefs-device-or-resource-busy).
 
 Wenn sich eine Platte geändert hat, nachdem der Plan angezeigt wurde, wird nichts geändert, und du bekommst [`storage.plan.stale`](/de/docs/reference/errors/#storage.plan.stale). Ein Plan läuft nach 10 Minuten ab ([`storage.plan.expired`](/de/docs/reference/errors/#storage.plan.expired)); zeige ihn dann erneut an.
 
@@ -89,9 +91,20 @@ Ein Pool, der zuletzt von einem anderen System benutzt wurde, zeigt „Von einem
 
 **Um eine Platte erweitern…** erweitert eine RAID-Z-Gruppe um eine Platte. Der Pool bleibt nutzbar, der Schritt ist nicht umkehrbar und verlangt den Pool-Namen, es läuft immer nur eine Erweiterung ([`storage.pool.expanding`](/de/docs/reference/errors/#storage.pool.expanding)), und Daten, die schon auf dem Pool liegen, behalten ihr altes Verhältnis von Daten zu Parität, bis sie neu geschrieben werden.
 
-:::note
-Speicher hat keine Schaltfläche, um eine einzelne Platte später in einen Spiegel zu verwandeln.
+**Spiegelplatte hinzufügen…** macht aus einer einzelnen Platte einen Spiegel und fügt einem Spiegel eine weitere Kopie hinzu. ZFS kopiert die Daten auf die neue Platte, während der Pool nutzbar bleibt; geschützt sind sie, sobald diese Kopie fertig ist. Der Pool wird nicht größer, und die neue Platte muss mindestens so groß sein wie der Pool ([`storage.disk.too_small`](/de/docs/reference/errors/#storage.disk.too_small)). RAID-Z-Gruppen können keine Spiegelplatten bekommen ([`storage.vdev.not_mirror`](/de/docs/reference/errors/#storage.vdev.not_mirror)).
+
+:::caution
+Um einen Pool aus einer Platte zu schützen, nimm **Spiegelplatte hinzufügen…** und nicht **Platten hinzufügen…**: Eine zweite einzelne Platte macht den Pool nur größer, und fällt dann eine der beiden aus, ist alles verloren.
 :::
+
+## Wenn ein Speicherbefehl fehlschlägt
+
+Lehnt ZFS oder ein anderes Werkzeug einen Schritt ab, zeigt der Dialog den Fehler [`storage.command.failed`](/de/docs/reference/errors/#storage.command.failed) mit dem Grund in einfachen Worten, wenn Pithyx ihn kennt, darunter die Meldung des Werkzeugs auf Englisch und einen Link zum Eintrag des Fehlers in dieser Doku. Schritte nach dem fehlgeschlagenen werden nicht ausgeführt. Das Log Center hat den ganzen Befehl unter **System**.
+
+- **Etwas benutzt es noch** ("Device or resource busy", "pool is busy"): Ein Programm oder ein Benutzer hat dort eine Datei offen. Schließ sie und versuch es erneut. Nach einem Neustart der Box hält nichts mehr etwas offen.
+- **Kein Platz mehr**: Lösch Dateien und die Snapshots, die gelöschte Dateien festhalten.
+- **Nur lesen**: Ein Pool, der nur lesend importiert wurde, bleibt es, bis du ihn exportierst und neu importierst.
+- **Eine Platte hat nicht geantwortet** ("Input/output error"): Sieh dir die Platte unter **Platten** und ihre Kabel an, bevor du es erneut versuchst.
 
 ## Verschlüsselung
 
@@ -143,4 +156,4 @@ Schlüssel gehen über die Standardeingabe an ZFS, nie als Befehlsargument, und 
 Administratoren bekommen eine Desktop-Benachrichtigung, wenn eine Speicherwarnung auftritt oder sich verschlimmert, und eine zweite, die mit „Behoben:“ beginnt und das Problem nennt, wenn es verschwindet. Die Warnungen betreffen: Pool angehalten, beeinträchtigt, ausgefallen oder offline, eine fehlende Platte, Datenfehler, Scrub-Fehler, einen zu 80 Prozent gefüllten Pool (Warnung) oder zu 90 Prozent gefüllten Pool (kritisch) und ausfallende oder bedenkliche SMART-Werte. Du kannst eine Warnung für dich stummschalten.
 
 - **Jetzt prüfen** (Scrub), anhalten, fortsetzen und stoppen. Ein Zeitplan pro Pool: Aus, Wöchentlich oder Monatlich (Standard Monatlich).
-- SMART wird mit `smartctl -n standby` gelesen (30 Sekunden Zeitlimit), sodass schlafende Platten weiterschlafen. Zustände: Gesund, Warnung, Fällt aus, Kein SMART, Unbekannt. Kurze Selbsttests laufen standardmäßig wöchentlich und lange monatlich; eine schlafende Platte wird übersprungen und später erneut versucht, nie geweckt.
+- SMART wird mit `smartctl -n standby` gelesen (30 Sekunden Zeitlimit), sodass schlafende Platten weiterschlafen. Zustände: Gesund, Warnung, Fällt aus, Kein SMART, Unbekannt. Umgelagerte oder ausstehende Sektoren, Medienfehler oder ein fehlgeschlagener Selbsttest ergeben eine Warnung; bei SAS-Platten sind das die hinzugekommenen Defekte, die ausstehenden Defekte und die nicht korrigierten Lese-, Schreib- und Prüffehler. Kurze Selbsttests laufen standardmäßig wöchentlich und lange monatlich; eine schlafende Platte wird übersprungen und später erneut versucht, nie geweckt.

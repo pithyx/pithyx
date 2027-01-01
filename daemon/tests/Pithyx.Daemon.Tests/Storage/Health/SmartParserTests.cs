@@ -71,6 +71,40 @@ public sealed class SmartParserTests
     }
 
     [Fact]
+    public void ASasDiskWarnsAboutDefectsUncorrectedErrorsAndAFailedSelfTestBeforeItCallsItselfFailing()
+    {
+        var healthy = Parse("sas-healthy", 0);
+        var warning = Parse("sas-warning", 0);
+
+        Assert.Equal(("passed", 0L, 0L, 0L, "passed"), (healthy.State, healthy.ReallocatedSectors, healthy.PendingSectors, healthy.MediaErrors, healthy.LastSelfTest));
+        Assert.Equal((36, 41200L), (healthy.TemperatureCelsius, healthy.PowerOnHours));
+        Assert.Equal(("warning", 24L, 2L, 5L, "failed"), (warning.State, warning.ReallocatedSectors, warning.PendingSectors, warning.MediaErrors, warning.LastSelfTest));
+    }
+
+    // The output of a real SAS disk (smartmontools 7.5) without its name and serial number.
+    [Fact]
+    public void ARealSasDiskIsReadAsTheHandWrittenOnes()
+    {
+        var reading = SmartParser.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "smart", "real-sas-healthy.json")), 0);
+
+        Assert.Equal(("passed", 0L, 0L, 0L, "passed"), (reading.State, reading.ReallocatedSectors, reading.PendingSectors, reading.MediaErrors, reading.LastSelfTest));
+        Assert.Equal((38, 39165L), (reading.TemperatureCelsius, reading.PowerOnHours));
+    }
+
+    [Theory]
+    [InlineData(0, "passed")]
+    [InlineData(2, "aborted")]
+    [InlineData(3, "failed")]
+    [InlineData(7, "failed")]
+    [InlineData(15, "running")]
+    public void TheNewestSelfTestOfASasDiskCounts(int result, string expected)
+    {
+        var json = $$"""{ "smart_status": { "passed": true }, "scsi_self_test_0": { "result": { "value": {{result}} } }, "scsi_self_test_1": { "result": { "value": 5 } } }""";
+
+        Assert.Equal(expected, SmartParser.Parse(json, 0).LastSelfTest);
+    }
+
+    [Fact]
     public void AQemuDiskIsUnsupportedBecauseItIsVirtual()
     {
         var reading = Parse("qemu-scsi", 4);

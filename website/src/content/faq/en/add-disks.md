@@ -6,6 +6,6 @@ order: 40
 status: ready
 ---
 
-Yes, in two ways: **Add disks…** adds a new group of disks to the pool, and **Expand with a disk…** widens a RAID-Z group by one disk. Both are irreversible. Settings has no button to turn a single disk into a mirror later.
+Yes, in three ways: **Add a mirror disk…** turns a single disk into a mirror, so the data survives a failed disk, **Add disks…** adds a new group of disks to the pool, and **Expand with a disk…** widens a RAID-Z group by one disk. The last two make the pool larger and cannot be undone.
 
 Details: [Growing a pool](/docs/admin/storage/#growing-a-pool).

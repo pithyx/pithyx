@@ -409,7 +409,7 @@ public sealed partial class BackupApps(
                 var result = await commands.RunAsync(new CommandRequest("chown", ["-R", "-h", "-P", .. change, "--", folder], Users.ShareAcls.WalkTimeout), cancellationToken);
                 if (result.ExitCode != 0)
                 {
-                    throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "chown", ["exitCode"] = result.ExitCode });
+                    throw StorageCommandError.Of("chown", result);
                 }
             }
         }

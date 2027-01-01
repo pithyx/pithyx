@@ -14,6 +14,7 @@ public static class SmartParser
 
     private static readonly string[] _virtualVendors = ["QEMU", "VBOX", "VMware", "Virtual", "Msft", "BHYVE", "Xen"];
     private static readonly string[] _lowPowerModes = ["STANDBY", "SLEEP"];
+    private static readonly string[] _scsiErrorCounters = ["read", "write", "verify"];
 
     public static SmartReading Parse(string json, int exitCode)
     {
@@ -55,10 +56,10 @@ public static class SmartParser
             SmartOutcome.Read,
             TemperatureCelsius: Number(root, "temperature", "current") is { } temperature ? (int)temperature : null,
             PowerOnHours: Number(root, "power_on_time", "hours"),
-            ReallocatedSectors: attributes.GetValueOrDefault(5),
-            PendingSectors: attributes.GetValueOrDefault(197),
+            ReallocatedSectors: Number(root, "scsi_grown_defect_list") ?? attributes.GetValueOrDefault(5),
+            PendingSectors: Number(root, "scsi_pending_defects", "count") ?? attributes.GetValueOrDefault(197),
             UncorrectableSectors: attributes.GetValueOrDefault(198),
-            MediaErrors: nvme is { } health ? Number(health, "media_errors") : null,
+            MediaErrors: nvme is { } health ? Number(health, "media_errors") : ScsiUncorrectedErrors(root),
             CriticalWarning: nvme is { } warning && Number(warning, "critical_warning") is { } bits ? (int)bits : null,
             LastSelfTest: LastSelfTest(root));
         var passed = !hasHealth || smartStatus.GetProperty("passed").ValueKind != JsonValueKind.False;
@@ -108,6 +109,13 @@ public static class SmartParser
         return attributes;
     }
 
+    /// <summary>What a SAS disk could not correct while reading, writing and verifying; null without the counters.</summary>
+    private static long? ScsiUncorrectedErrors(JsonElement root)
+    {
+        long?[] counters = [.. _scsiErrorCounters.Select(kind => Number(root, "scsi_error_counter_log", kind, "total_uncorrected_errors"))];
+        return counters.Any(counter => counter is not null) ? counters.Sum() : null;
+    }
+
     private static string? LastSelfTest(JsonElement root)
     {
         // ATA: status values 0xF0 to 0xFF mean a test is running now.
@@ -149,7 +157,15 @@ public static class SmartParser
                 };
             }
         }
-        return null;
+        // SCSI: test 0 is the newest; results 1 and 2 are aborted, 3 to 7 failed, 15 is running.
+        return Number(root, "scsi_self_test_0", "result", "value") switch
+        {
+            null => null,
+            0 => "passed",
+            >= 3 and <= 7 => "failed",
+            15 => "running",
+            _ => "aborted",
+        };
     }
 
     private static string? Text(JsonElement element, string property) =>

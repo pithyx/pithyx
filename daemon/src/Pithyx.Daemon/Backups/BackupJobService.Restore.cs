@@ -549,7 +549,7 @@ public sealed partial class BackupJobService
             var renamed = MarkDamaged(restored, failures.Damaged, version.Time);
             if (version.Mount is null)
             {
-                await AdoptAsync(restored, root, shareRoot, version.Sources, [.. items.Select(item => item.Path)], context.Cancellation);
+                await AdoptAsync(restored, root, shareRoot, version.Sources, [.. items.Select(item => item.Path)], keepOwn: into is null && version.Own, context.Cancellation);
             }
             try
             {
@@ -612,63 +612,93 @@ public sealed partial class BackupJobService
     /// Gives staged entries the rights of the shared folder or home they end up in when they carry those of another one:
     /// from another share, another box or this one before it was installed again, the groups in their ACL are nobody's or
     /// somebody else's here (D434). They then belong to the owner of the folder they go into. Entries with the share's own
-    /// groups keep owner and ACL as stored.
+    /// groups keep owner and ACL as stored. With <paramref name="keepOwn"/> a version this box made goes back to where it
+    /// was, so only groups that are gone are foreign (D446).
     /// </summary>
-    private async Task AdoptAsync(SafeFileHandle restored, SafeFileHandle place, string shareRoot, IReadOnlyList<BackupVersionSource> sources, List<string> paths, CancellationToken cancellationToken)
+    private async Task AdoptAsync(SafeFileHandle restored, SafeFileHandle place, string shareRoot, IReadOnlyList<BackupVersionSource> sources, List<string> paths, bool keepOwn, CancellationToken cancellationToken)
     {
         (long? Read, long? Write) groups;
+        HashSet<long>? known = null;
         await using (var connection = await connections.OpenAsync(cancellationToken))
         {
             groups = await connection.QuerySingleOrDefaultAsync<(long?, long?)>(new CommandDefinition(
                 "SELECT read_gid, write_gid FROM shares WHERE path = @shareRoot AND dataset IS NOT NULL", new { shareRoot }, cancellationToken: cancellationToken));
+            if (keepOwn)
+            {
+                known = [.. await connection.QueryAsync<long>(new CommandDefinition(
+                    "SELECT read_gid FROM shares WHERE read_gid IS NOT NULL UNION SELECT write_gid FROM shares WHERE write_gid IS NOT NULL UNION SELECT id FROM groups", cancellationToken: cancellationToken))];
+            }
         }
         if (groups is not ({ } read, { } write))
         {
             return;
         }
-        // Everything of one share carries the same groups, so one entry of each folder of the version tells.
         foreach (var source in sources.Where(source => !sources.Any(other => other != source && source.Path.StartsWith(other.Path + "/", StringComparison.Ordinal))))
         {
-            var held = paths.Where(path => path == source.Path || path.StartsWith(source.Path + "/", StringComparison.Ordinal)).ToList();
-            string? sample = null;
-            foreach (var path in held)
-            {
-                var slash = path.LastIndexOf('/');
-                using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
-                if (parent is not null && FileService.TryStat(parent, path[(slash + 1)..])?.Kind is FsKind.File or FsKind.Folder)
-                {
-                    sample = path;
-                    break;
-                }
-            }
-            if (sample is null)
+            var held = paths.Where(path => (path == source.Path || path.StartsWith(source.Path + "/", StringComparison.Ordinal)) && IsStaged(restored, path)).ToList();
+            var foreign = await ForeignAsync(held, path => HandlePath(restored) + path, acl => known is null ? !acl.Overlaps([read, write]) : acl.Count > 0 && !acl.Overlaps(known), cancellationToken);
+            if (foreign.Count == 0)
             {
                 continue;
             }
-            var acl = await commands.RunAsync(new Commands.CommandRequest("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", HandlePath(restored) + sample]), cancellationToken);
-            if (acl.ExitCode != 0 || Users.ShareAcls.ParseGetfacl(acl.StandardOutput).Any(entry =>
-                entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{read}:"), StringComparison.Ordinal)
-                || entry.StartsWith(string.Create(CultureInfo.InvariantCulture, $"group:{write}:"), StringComparison.Ordinal)))
+            // From another box or share as a whole, everything is; otherwise the others keep their owner and rights (#502).
+            string[] tops = foreign.Count == held.Count ? [HandlePath(restored) + source.Path] : [.. foreign.Select(path => HandlePath(restored) + path)];
+            foreach (var top in tops)
             {
-                continue;
-            }
-            var top = HandlePath(restored) + source.Path;
-            // The owner first: changing it takes setuid bits away.
-            Commands.CommandRequest[] steps =
-            [
-                new("chown", ["-R", "-h", "-P", "--reference=" + HandlePath(place) + "/.", "--", top], Users.ShareAcls.WalkTimeout),
-                .. Users.ShareAcls.Commands(top, Users.ShareAcls.Entries(read, write)),
-            ];
-            foreach (var step in steps)
-            {
-                var result = await commands.RunAsync(step, cancellationToken);
-                if (result.ExitCode != 0)
-                {
-                    LogCopyAcrossFailed(result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
-                    throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
-                }
+                await AdoptAsync(top, place, read, write, cancellationToken);
             }
             LogAdopted(source.Path, shareRoot);
+        }
+    }
+
+    private static bool IsStaged(SafeFileHandle restored, string path)
+    {
+        var slash = path.LastIndexOf('/');
+        using var parent = BackupRestoreMerge.OpenStaged(restored, slash <= 0 ? "/" : path[..slash]);
+        return parent is not null && FileService.TryStat(parent, path[(slash + 1)..])?.Kind is FsKind.File or FsKind.Folder;
+    }
+
+    /// <summary>The entries <paramref name="isForeign"/> says so of from the groups of Pithyx in their ACL; a folder stands for everything in it.</summary>
+    private async Task<List<string>> ForeignAsync(List<string> held, Func<string, string> staged, Func<HashSet<long>, bool> isForeign, CancellationToken cancellationToken)
+    {
+        var foreign = new List<string>();
+        foreach (var batch in held.Chunk(100))
+        {
+            var acls = await commands.RunAsync(new Commands.CommandRequest("getfacl", ["--omit-header", "--numeric", "--absolute-names", "--", .. batch.Select(staged)]), cancellationToken);
+            // One block per entry, in the order asked, with an empty line behind each.
+            var blocks = acls.StandardOutput.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+            if (acls.ExitCode != 0 || blocks.Length != batch.Length)
+            {
+                continue;
+            }
+            foreign.AddRange(batch.Where((_, index) => isForeign(PithyxGroups(blocks[index]))));
+        }
+        return foreign;
+    }
+
+    private static HashSet<long> PithyxGroups(string acl) =>
+        [.. Users.ShareAcls.ParseGetfacl(acl)
+            .Select(entry => entry.Split(':'))
+            .Where(parts => parts[0] == "group")
+            .Select(parts => long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var gid) ? gid : 0)
+            .Where(gid => gid is >= Users.GroupReconciler.MinGid and <= Users.GroupReconciler.MaxGid)];
+
+    private async Task AdoptAsync(string top, SafeFileHandle place, long read, long write, CancellationToken cancellationToken)
+    {
+        // The owner first: changing it takes setuid bits away.
+        Commands.CommandRequest[] steps =
+        [
+            new("chown", ["-R", "-h", "-P", "--reference=" + HandlePath(place) + "/.", "--", top], Users.ShareAcls.WalkTimeout),
+            .. Users.ShareAcls.Commands(top, Users.ShareAcls.Entries(read, write)),
+        ];
+        foreach (var step in steps)
+        {
+            var result = await commands.RunAsync(step, cancellationToken);
+            if (result.ExitCode != 0)
+            {
+                LogCopyAcrossFailed(result.ExitCode, result.StandardError.Length > 4000 ? result.StandardError[..4000] : result.StandardError);
+                throw new PithyxException(ErrorCodes.BackupRestoreFailed, new Dictionary<string, object?> { ["reason"] = "errors", ["count"] = 1, ["path"] = "" });
+            }
         }
     }
 
@@ -906,7 +936,8 @@ public sealed partial class BackupJobService
                 version.Snapshot,
                 SessionService.Parse(version.Time),
                 row.Name,
-                [.. paths.Select(path => new BackupVersionSource(BackupRestorePaths.Name(path, roots), path))]);
+                [.. paths.Select(path => new BackupVersionSource(BackupRestorePaths.Name(path, roots), path))],
+                Own: version.Own != 0);
         }).ToList();
         return (versions, roots);
     }
@@ -1022,7 +1053,8 @@ public sealed partial class BackupJobService
     /// <param name="JobName">The backup's name.</param>
     /// <param name="Sources">The folders it holds.</param>
     /// <param name="Mount">Where a server backup's dataset is mounted; null for a version in a repository.</param>
-    private sealed record BrowseVersion(long Id, string Snapshot, DateTimeOffset Time, string JobName, IReadOnlyList<BackupVersionSource> Sources, string? Mount = null);
+    /// <param name="Own">This box made it, so the owners and groups stored in it are those of this box.</param>
+    private sealed record BrowseVersion(long Id, string Snapshot, DateTimeOffset Time, string JobName, IReadOnlyList<BackupVersionSource> Sources, string? Mount = null, bool Own = false);
 
     private sealed record ResolvedRestoreTarget(string Root, string Folder, string Share);
 

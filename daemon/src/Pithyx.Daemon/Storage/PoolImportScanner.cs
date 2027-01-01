@@ -1,5 +1,4 @@
 using Pithyx.Daemon.Commands;
-using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Storage.Zfs;
 
 namespace Pithyx.Daemon.Storage;
@@ -25,7 +24,7 @@ public sealed class PoolImportScanner(ICommandRunner commands, SystemStateServic
         var result = await commands.RunAsync(ImportPlans.Scan, cancellationToken);
         if (result.ExitCode != 0)
         {
-            throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "zpool", ["exitCode"] = result.ExitCode });
+            throw StorageCommandError.Of("zpool", result);
         }
         return Evaluate(ZpoolImportParser.Parse(result.StandardOutput), facts.Current(), pools.Current);
     }

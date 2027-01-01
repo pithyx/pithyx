@@ -522,7 +522,7 @@ public sealed partial class AppBackendRuntime(
             var result = await commands.RunAsync(new CommandRequest("chown", [$"{ids}:{ids}", path]), cancellationToken);
             if (result.ExitCode != 0)
             {
-                throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = "chown", ["exitCode"] = result.ExitCode });
+                throw StorageCommandError.Of("chown", result);
             }
             if (OperatingSystem.IsLinux())
             {

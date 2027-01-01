@@ -186,7 +186,7 @@ public sealed class AppStorage(ICommandRunner commands, PoolInventory pools, Sys
         var result = await commands.RunAsync(request, cancellationToken);
         if (result.ExitCode != 0)
         {
-            throw new PithyxException(ErrorCodes.StorageCommandFailed, new Dictionary<string, object?> { ["command"] = request.FileName, ["exitCode"] = result.ExitCode });
+            throw StorageCommandError.Of(request.FileName, result);
         }
     }
 }

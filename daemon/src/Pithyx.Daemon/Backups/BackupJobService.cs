@@ -700,13 +700,17 @@ public sealed partial class BackupJobService(
                 // The new version uses blocks of the ones before, so it is damaged as well.
                 (state, warning) = (BackupRunState.Warning, new PithyxException(ErrorCodes.BackupRepositoryDamaged));
             }
+            if (repairing && await RemoveLostAsync(row, location, report, context.Cancellation) is { } lost)
+            {
+                (state, warning) = (BackupRunState.Warning, lost);
+            }
             IReadOnlyDictionary<string, IReadOnlyList<BackupKeepReason>>? keep = new Dictionary<string, IReadOnlyList<BackupKeepReason>>();
             if (await restic.ForgetAsync(location, settings.Retention, context.Cancellation) is { } forget)
             {
                 if (forget.ExitCode != 0)
                 {
                     LogForgetFailed(row.Id, forget.ExitCode, forget.StandardError.Length > 4000 ? forget.StandardError[..4000] : forget.StandardError);
-                    (state, warning) = (BackupRunState.Warning, ResticOutput.Failure(forget.ExitCode, forget.StandardError, location.RemotePath));
+                    (state, warning) = (BackupRunState.Warning, warning ?? ResticOutput.Failure(forget.ExitCode, forget.StandardError, location.RemotePath));
                 }
                 keep = ResticVersions.KeepReasons(forget.StandardOutput);
             }
@@ -787,7 +791,7 @@ public sealed partial class BackupJobService(
         {
             await NoteConnectionFailureAsync(row.TargetId, error, CancellationToken.None);
         }
-        if (state == BackupRunState.Failed && error?.Code is ErrorCodes.BackupRepositoryDamaged or ErrorCodes.BackupCheckFailed)
+        if (error?.Code is ErrorCodes.BackupRepositoryDamaged or ErrorCodes.BackupCheckFailed)
         {
             await NoteDamageAsync(row.Id);
         }

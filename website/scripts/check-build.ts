@@ -37,8 +37,12 @@ for (const required of [
   'llms.txt',
   'llms-full.txt',
   'llms/faq.txt',
+  'llms/developers-index.txt',
+  'llms/reference-index.txt',
   'de/llms.txt',
   'de/llms-full.txt',
+  'de/llms/developers-index.txt',
+  'de/llms/reference-index.txt',
   'robots.txt',
   'CNAME',
   'sitemap-index.xml',
@@ -81,12 +85,25 @@ for (const file of files) {
   }
 }
 
-for (const index of ['llms.txt', 'de/llms.txt']) {
-  const text = existsSync(join(dist, index)) ? readFileSync(join(dist, index), 'utf8') : '';
-  for (const [, url] of text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) {
-    const path = new URL(url ?? '').pathname.replace(/^\//, '');
-    if (!files.includes(path)) {
-      problems.push(`${index} links to ${path}, which is not built`);
+// What a model reads links only to pages that exist, with full addresses it can fetch.
+for (const file of files.filter((name) =>
+  /^(de\/)?(llms\.txt$|llms\/|docs(\/|\.md$))/.test(name),
+)) {
+  if (!/\.(txt|md)$/.test(file)) {
+    continue;
+  }
+  const prose = readFileSync(join(dist, file), 'utf8').replace(
+    /^(\s*(?:```|~~~))[^\n]*\n[\s\S]*?^\1\s*$/gm,
+    '',
+  );
+  for (const [, url = ''] of prose.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (url.startsWith('/')) {
+      problems.push(`${file} links to ${url} without the site's address`);
+    } else if (url.startsWith('https://pithyx.org/')) {
+      const path = decodeURI(new URL(url).pathname).replace(/^\//, '');
+      if (!files.includes(path) && !files.includes(join(path, 'index.html'))) {
+        problems.push(`${file} links to ${path}, which is not built`);
+      }
     }
   }
 }

@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-31
+
+Still codename Phoenix (D374). Mostly fixes for the **Backup** app, found by tests on a box with a real disk and rented storage whose files, connection, power and stored data were broken on purpose: a backup with lost data can be restored and cleaned up again, and restored files keep their owner and rights. Also new: a pool of a single disk becomes a mirror, failed storage commands say why, SAS disks warn before they fail, and the image brings the guest agent for virtual machines. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.1. Like the releases before it is marked beta on the stable channel. A box on 1.0.0 or newer updates to it with one file.
+
+### Added
+
+- Storage: **Add a mirror disk…** turns a pool of a single disk into a mirror, so the data survives a failed disk, and adds further copies to a mirror. **Add disks…** points to it when the pool is a single disk (#484).
+- When a storage command fails, the dialog says why: the reason in plain words when Pithyx knows it, such as a disk that is still in use, the tool's own message and a link to the docs. Snapshots, scrubs, imports and app data report the message too, not only pool actions (#495).
+- The image includes the QEMU guest agent: in a virtual machine the host shows the addresses of the box, shuts it down cleanly and freezes the system disk for its backups. It stays off on real hardware (#497).
+- The README, the release descriptions and a new `AGENTS.md` point AI assistants to https://pithyx.org/llms.txt, so they read the docs instead of the source code (D440, #491).
+- Docs: **Pithyx in a virtual machine** with Proxmox VE as the example (#493), **Troubleshooting** with error messages word for word, and the way to an SSH login step by step (#494).
+
+### Changed
+
+- Updated the build tools and the website's packages (Vite 8.4, Vitest 5.1, Astro 7.5), which fixes the known weaknesses in them. Nothing of it ships on the box (#507).
+- Docs for AI assistants: `llms.txt` starts with common tasks and the version, lists the pages for people who use or run a box and leaves the rest to `llms/developers-index.txt` and `llms/reference-index.txt`; the bundles come last, with their size. Links in the Markdown pages and the FAQ bundle lead to Markdown pages with their full address (D442, #492).
+
+### Fixed
+
+- **Activity** in the **Backup** app: beside the details of a run the backup's name stays readable, and a long file path uses the whole width instead of a narrow column (#516).
+- On phones, the details below a table keep to the width of the screen; long text was cut off at the edge, in every app that shows details this way (#516).
+- **Backup**: after a repair, a single file that could not be healed kept the older versions from being restored at all and the target from being cleaned up, and the next check marked the whole backup as damaged again. The repair now takes such files out of the older versions and lists them, and a restore from a damaged backup brings back everything else (D445, #514).
+- **Backup**: when a shared folder was deleted, the next new one could take its place in a backup, a mirror or a server backup without a word. The backup now reports the folder as missing. The same holds when a configuration backup restores only the backups or only the shared folders (D444, #512).
+- Disk health: a SAS disk with new defects, uncorrected errors or a failed self-test shows a warning. Until now it counted as healthy until it reported its own failure (#498).
+- Pools: when an export or destroy fails because something still uses the pool, the folders ZFS had already unmounted are mounted again; home folders could be empty until the next restart (#500).
+- **Restore** in the **Backup** app decides for each restored entry whether it needs the rights of the folder it goes into. One file with the rights of another folder, such as one moved there over SSH, made every file restored with it lose its owner and its own rights (D441, #502).
+- **Restore** in the **Backup** app: what the box backed up itself comes back to **Where it was** with its owner and rights, also a file with the rights of another folder. Such files belonged to the folder's owner afterwards (D446, #518).
+- Storage: a disk that was in a software RAID of another system can be used for a pool. The box started the old RAID by itself, which held the disk, so erasing it failed with "Device or resource busy"; now the RAID is stopped first, after you confirmed the disk with its serial number (#489).
+- `pithyx pack --images` finds an image `pithyx build` made on a Docker with the containerd image store, the default of new installations of Docker 29; it asked for a digest that store does not know and said to build again (#486).
+
 ## [1.4.0] - 2026-12-26
 
 Codename Phoenix (D430), after the bird that rises from its ashes. Pithyx gets the **Backup** app: box backups send shared folders, homes and the data of apps to another NAS or PC in the network, rented storage, a second box or your own server, encrypted and with versions, or as a plain mirror; server backups pull Linux servers onto the box; and **Restore** finds, previews and brings back files from any version. The box proves every month that a backup can be restored, and repairs one that was damaged on its target. A short guide sets up a backup with the password of the place, asked once; only for a network folder the box keeps it, since it signs in with it each time. A run the box missed or whose target was away is made up for by itself. Also new are the file search in the Pithyx menu and in Files, recently used files, the special folder **Apps**, quotas per user and previous versions per shared folder, and support bundles. `@pithyx/sdk`, `@pithyx/ui` and `@pithyx/cli` go to 2.3.0. It includes everything planned for 1.3.0, which was not released on its own. Like the releases before it is marked beta on the stable channel. A box on 1.0.0, 1.1.0 or 1.2.0 updates to it with one file.
@@ -572,7 +602,8 @@ The first release, codename Pyxis (D345, D366): the NAS core, the file services,
 - SMB sessions end when their user's groups change (D353): smbd kept a session's groups from its start, so a new right did not apply and a revoked shared folder stayed usable over SMB until the user signed out of the computer. The daemon now ends the user's sessions after the change, and the client reconnects with the current rights.
 - The command log no longer records the output of commands that print secrets: creating a configuration backup ran `pdbedit -L -w` and wrote every user's NT password hash into the Log Center and the log files at Info level. The output of `pdbedit`, `smbpasswd` and `chpasswd` is now always masked, and other callers mark secret output per command (the catalog deploy key's `ssh-keygen`).
 
-[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.4.0...dev
+[Unreleased]: https://github.com/pithyx/pithyx/compare/v1.4.1...dev
+[1.4.1]: https://github.com/pithyx/pithyx/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/pithyx/pithyx/compare/v1.2.0...v1.4.0
 [1.2.0]: https://github.com/pithyx/pithyx/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/pithyx/pithyx/compare/v1.0.0...v1.1.0

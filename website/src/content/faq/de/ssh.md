@@ -8,4 +8,4 @@ status: ready
 
 SSH ist standardmäßig aus, und root bleibt gesperrt. Ein Administrator gibt dem Benutzer das Recht "Über SSH mit einer Shell anmelden" und schaltet in Einstellungen > **Dateidienste** die **SSH-Anmeldungen** ein. SFTP für Dateiübertragungen ist ein eigener Schalter und gibt keine Shell.
 
-Details: [Sicherheit](/de/docs/admin/security/).
+Details: [SSH Schritt für Schritt](/de/docs/admin/security/#ssh-schritt-für-schritt).
