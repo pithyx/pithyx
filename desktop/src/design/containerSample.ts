@@ -6,7 +6,7 @@ import type {
   ProjectDetails,
   ProjectSummary,
 } from '../apps/sdk/containers';
-import { useRealtime } from '../realtime/connection';
+import { realtime, useRealtime } from '../realtime/connection';
 import { now } from './sampleData';
 import type { ExtraAnswers } from './storageSample';
 
@@ -130,9 +130,11 @@ const overview: ContainerOverview = {
   containers,
 };
 
-/** The topics the app follows; the gallery has no connection of its own. */
+/** The topics the app follows; the gallery has no connection, so it holds them for the sample to stay. */
 export function seedContainers(change: Partial<ContainerOverview> = {}) {
   return () => {
+    realtime.subscribe('containers');
+    realtime.subscribe('containers/usage');
     useRealtime.setState((state) => ({
       data: {
         ...state.data,

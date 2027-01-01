@@ -427,7 +427,7 @@ export const appScreens: ScreenDefinition[] = [
         Component={ContainersApp}
         answers={containersAnswers}
         seed={seedContainers()}
-        script={[{ open: 'paperless' }, { press: 'containers:project.tab.files' }]}
+        script={[{ open: 'paperless' }, { tab: 'containers:project.tab.files' }]}
       />
     ),
   },
@@ -443,7 +443,7 @@ export const appScreens: ScreenDefinition[] = [
         Component={ContainersApp}
         answers={containersAnswers}
         seed={seedContainers()}
-        script={[{ open: 'tailscale' }, { press: 'containers:project.tab.settings' }]}
+        script={[{ open: 'tailscale' }, { tab: 'containers:project.tab.settings' }]}
       />
     ),
   },
@@ -462,7 +462,7 @@ export const appScreens: ScreenDefinition[] = [
         seed={seedContainers()}
         script={[
           { open: 'paperless' },
-          { press: 'containers:project.tab.settings' },
+          { tab: 'containers:project.tab.settings' },
           { press: 'containers:project.changeIcon' },
         ]}
       />

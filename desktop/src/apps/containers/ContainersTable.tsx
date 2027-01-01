@@ -1,6 +1,6 @@
 import type { PithyxApp } from '@pithyx/sdk';
 import { Button, DataTable, Toolbar, type DataTableColumn } from '@pithyx/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../desktop/format';
 import { ErrorNotice } from '../../errors/ErrorNotice';
@@ -105,26 +105,29 @@ export function ContainersTable({
       sortValue: (container) => usage.get(container.id)?.memoryBytes ?? -1,
     },
   ];
+  const power = (
+    <PowerButtons
+      running={
+        selected !== undefined && ['running', 'restarting', 'paused'].includes(selected.state)
+      }
+      stopped={selected !== undefined && ['exited', 'created', 'dead'].includes(selected.state)}
+      isDisabled={
+        selected === undefined || control.isPending || selectedProject?.state === 'working'
+      }
+      onPower={(action) => {
+        if (selected?.appId != null) {
+          setAsked({ container: selected, action });
+        } else if (selected !== undefined) {
+          run(selected, action);
+        }
+      }}
+    />
+  );
   return (
     <div className={styles.page}>
-      <Toolbar aria-label={t('containers.toolbar')}>
-        <PowerButtons
-          running={
-            selected !== undefined && ['running', 'restarting', 'paused'].includes(selected.state)
-          }
-          stopped={selected !== undefined && ['exited', 'created', 'dead'].includes(selected.state)}
-          isDisabled={
-            selected === undefined || control.isPending || selectedProject?.state === 'working'
-          }
-          onPower={(action) => {
-            if (selected?.appId != null) {
-              setAsked({ container: selected, action });
-            } else if (selected !== undefined) {
-              run(selected, action);
-            }
-          }}
-        />
-        {onShowProject !== undefined && (
+      {onShowProject !== undefined && (
+        <Toolbar aria-label={t('containers.toolbar')}>
+          {power}
           <Button
             isDisabled={selectedProject === undefined}
             onPress={() => {
@@ -136,8 +139,8 @@ export function ContainersTable({
             <IconListDetails size={18} stroke={1.75} aria-hidden />
             {t('containers.showProject')}
           </Button>
-        )}
-      </Toolbar>
+        </Toolbar>
+      )}
       {control.isError && <ErrorNotice error={describeProblem(control.error)} />}
       <DataTable
         aria-label={t('containers.list')}
@@ -161,6 +164,8 @@ export function ContainersTable({
                   container={selected}
                   owner={ownerOf(selected)}
                   usage={usage.get(selected.id)}
+                  // The project's page has its own toolbar above for the whole project.
+                  actions={withProject ? null : power}
                 />
               ),
             })}
@@ -187,10 +192,12 @@ function ContainerDetails({
   container,
   owner,
   usage,
+  actions,
 }: {
   container: ContainerInfo;
   owner: string;
   usage: ContainerUsage | undefined;
+  actions: ReactNode;
 }) {
   const { t } = useTranslation('containers');
   const locale = useFormatLocale();
@@ -204,6 +211,7 @@ function ContainerDetails({
           <ContainerBadge container={container} />
         </span>
       </div>
+      {actions !== null && <div className={styles.buttons}>{actions}</div>}
       <dl className={styles.facts}>
         <dt>{t('containers.project')}</dt>
         <dd>{owner}</dd>

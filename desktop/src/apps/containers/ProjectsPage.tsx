@@ -247,6 +247,7 @@ export function ProjectsPage({
         <ul className={styles.cards}>
           {projects.map((project) => {
             const used = usedBy(project);
+            const [first] = addressesOf(project);
             return (
               <li key={project.id}>
                 <Card
@@ -254,10 +255,15 @@ export function ProjectsPage({
                   icon={<ProjectTile project={project} />}
                   title={project.name}
                   badge={<ProjectBadge project={project} containers={of(project)} />}
-                  facts={[
-                    t('status.containers', { count: of(project).length }),
-                    ...(used === null ? [] : [formatBytes(used.memoryBytes, locale)]),
-                  ].join(' · ')}
+                  facts={
+                    <span className={styles.address}>
+                      {[
+                        t('status.containers', { count: of(project).length }),
+                        ...(used === null ? [] : [formatBytes(used.memoryBytes, locale)]),
+                      ].join(' · ')}
+                      {first !== undefined && <AddressLink address={first} />}
+                    </span>
+                  }
                   actions={
                     <>
                       <Button

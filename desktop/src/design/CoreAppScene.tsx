@@ -19,6 +19,7 @@ import { sampleApp, type ExtraAnswers, type SampleAppOptions } from './storageSa
 export type ScriptStep = (
   | { press: string; inside?: string }
   | { open: string }
+  | { tab: string }
   | { check: string }
   | { fill: string; value: string; inside?: string }
   | { select: string; value: string }
@@ -122,6 +123,12 @@ function attempt(step: ScriptStep): boolean {
       new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, detail: 2 }),
     );
     return true;
+  }
+  if ('tab' in step) {
+    // A tab whose name the navigation has too.
+    const tab = byText(document, '[role="tab"]', text(step.tab, step.params));
+    tab?.click();
+    return tab !== undefined;
   }
   if ('press' in step) {
     const wanted = text(step.press, step.params);

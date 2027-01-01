@@ -236,9 +236,11 @@ function SettingsPage({ app, overview }: { app: PithyxApp; overview: ContainerOv
       {change.isError && <ErrorNotice error={describeProblem(change.error)} />}
       <FormSection title={t('settings.docker')}>
         <FormRow label={t('settings.engine')} hint={t('settings.engineHint')}>
-          <StatusBadge tone={overview.engineRunning ? 'success' : 'neutral'}>
-            {t(overview.engineRunning ? 'settings.engineOn' : 'settings.engineOff')}
-          </StatusBadge>
+          <span>
+            <StatusBadge tone={overview.engineRunning ? 'success' : 'neutral'}>
+              {t(overview.engineRunning ? 'settings.engineOn' : 'settings.engineOff')}
+            </StatusBadge>
+          </span>
         </FormRow>
         <FormRow label={t('settings.pool')} hint={t('settings.poolHint')}>
           {overview.pool ?? t('settings.noPool')}

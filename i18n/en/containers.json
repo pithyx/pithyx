@@ -11,7 +11,7 @@
     "engineOn": "Docker runs on the pool {pool}",
     "engineOff": "Docker is stopped. It starts with the first project or app that needs it.",
     "projects": "{count, plural, one {# project} other {# projects}}",
-    "containers": "{count, plural, one {# container} other {# containers}}"
+    "containers": "{count, plural, =0 {No containers} one {# container} other {# containers}}"
   },
   "projects": {
     "title": "Projects",
