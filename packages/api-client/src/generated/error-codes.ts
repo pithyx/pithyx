@@ -128,6 +128,7 @@ export const errorCodes = [
   'containers.icon.invalid',
   'containers.icon.not_found',
   'containers.image.pull_failed',
+  'containers.output.size_invalid',
   'containers.output.unreadable',
   'containers.project.build_unsupported',
   'containers.project.busy',

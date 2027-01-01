@@ -238,6 +238,7 @@
       "pull_failed": "The image {image} could not be downloaded: {reason}"
     },
     "output": {
+      "size_invalid": "Keep between {min} and {max} MB of output per container.",
       "unreadable": "Docker cannot give back the output of the container {name}: {reason}"
     },
     "project": {

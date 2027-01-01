@@ -73,7 +73,7 @@ public static class BackupDatabase
         [BackupCategory.System] = [Logs.LogService.SettingsKey, Ups.UpsService.SettingsKey, Notifications.ChannelService.SmtpSettingsKey],
         [BackupCategory.SharedFolders] = [Users.Homes.PoolSetting, Users.Homes.QuotaSetting],
         [BackupCategory.Certificates] = [Tls.BoxCertificates.ExtraNamesSetting],
-        [BackupCategory.Apps] = [Apps.AppRegistry.PoolSetting, .. Apps.Catalog.StoreService.BackupSettings],
+        [BackupCategory.Apps] = [Apps.AppRegistry.PoolSetting, Containers.ProjectRegistry.ShowSystemSetting, Containers.ProjectRegistry.OutputSetting, .. Apps.Catalog.StoreService.BackupSettings],
         [BackupCategory.ReverseProxy] = [ReverseProxy.ProxyService.UnknownHostsSetting, ReverseProxy.ProxyService.SignInAddressSetting, ReverseProxy.AcmeService.SettingsKey],
     }.ToFrozenDictionary();
 
@@ -84,13 +84,13 @@ public static class BackupDatabase
     /// Runtime state: emptied in the backup's copy and never restored. The network settings belong here too (D337): a
     /// restore would change the network without the confirmation timer, and another box has other card names. So do the
     /// muted notification categories (D390): they tie users to apps, which a restore of one category alone would break, and
-    /// the recently opened files, which tie users to shared folders.
+    /// the recently opened files, which tie users to shared folders, and the marks of cleared output, which name containers of this box.
     /// </summary>
     public static readonly FrozenSet<string> NotBackedUp = new[]
     {
         "sessions", "jobs", "notifications", "storage_alert_notices", "storage_schedule_runs", "trash_items",
         "network_config", "network_pending", "system_updates", "proxy_sessions", "proxy_acme", "audit_log", "notification_mutes",
-        "recent_files",
+        "recent_files", "container_output_marks",
     }.ToFrozenSet();
 
     /// <summary>Copies the live database to <paramref name="path"/> without its runtime state.</summary>

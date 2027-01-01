@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Dapper;
 using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Auth;
+using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Logs;
 using Pithyx.Daemon.Realtime;
@@ -30,12 +32,16 @@ public sealed record ContainerOutputAdded(IReadOnlyList<ContainerLine> Lines, in
 
 /// <summary>
 /// The output of the containers (#524): pages with search over the Engine's log API, and the live lines of those an
-/// administrator looks at. Nothing is kept or copied by the box: Docker holds the output, within the project's limit.
+/// administrator looks at. Docker holds the output, within the project's limit; the box only remembers from when on it is
+/// shown, and copies it into the Log Center for the projects that want that.
 /// </summary>
 public sealed partial class ContainerOutputs(
     DockerOptions options,
     DockerEngine engine,
     ContainerStates states,
+    ProjectRegistry projects,
+    SqliteConnectionFactory connections,
+    LogStore logs,
     TopicHub hub,
     TimeProvider time,
     ILogger<ContainerOutputs> logger) : BackgroundService
@@ -49,6 +55,9 @@ public sealed partial class ContainerOutputs(
     /// <summary>How far back the live lines begin, so that none is lost between the page read first and them.</summary>
     private static readonly TimeSpan Overlap = TimeSpan.FromSeconds(5);
 
+    /// <summary>At most this many lines of a batch go into the Log Center, so a container that floods does not push out the rest.</summary>
+    private const int MaxLogged = 100;
+
     private static readonly TimeSpan AfterEnd = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(15);
 
@@ -56,6 +65,9 @@ public sealed partial class ContainerOutputs(
 
     private readonly ConcurrentDictionary<string, Following> _following = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _changed = new(0, 1);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _logged = new(StringComparer.Ordinal);
+    private readonly Lock _marksLock = new();
+    private Dictionary<string, DateTimeOffset>? _marks;
 
     /// <summary>The live lines of one container; only an exact subscription takes them.</summary>
     public static TopicDefinition Definition { get; } = new(
@@ -92,6 +104,28 @@ public sealed partial class ContainerOutputs(
         return new ContainerOutputPage([.. more ? kept.Skip(1) : kept], more);
     }
 
+    /// <summary>Hides what a container wrote up to now.</summary>
+    public async Task ClearAsync(string id, CancellationToken cancellationToken)
+    {
+        _ = states.Find(id) ?? throw NotFound(id);
+        var now = time.GetUtcNow();
+        await using var connection = await connections.OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "INSERT INTO container_output_marks (container_id, cleared_at) VALUES (@id, @now) ON CONFLICT (container_id) DO UPDATE SET cleared_at = excluded.cleared_at",
+            new { id, now = now.ToString("O", CultureInfo.InvariantCulture) },
+            cancellationToken: cancellationToken));
+        if (states.EngineRunning)
+        {
+            // Containers that are gone need no mark; while Docker is off the box knows none.
+            await connection.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM container_output_marks WHERE container_id NOT IN @ids", new { ids = states.All.Select(container => container.Id).Append(id).Distinct() }, cancellationToken: cancellationToken));
+        }
+        lock (_marksLock)
+        {
+            _marks = null;
+        }
+    }
+
     /// <summary>Writes the whole output of a container as text, a line with its time each.</summary>
     public async Task WriteTextAsync(string id, Stream stream, CancellationToken cancellationToken)
     {
@@ -109,7 +143,7 @@ public sealed partial class ContainerOutputs(
         var container = states.Find(id) ?? throw NotFound(id);
         if (!options.Apply)
         {
-            foreach (var line in Simulated(container).Where(line => until is null || line.At <= until).TakeLast(tail ?? int.MaxValue))
+            foreach (var line in Simulated(container).Where(line => (until is null || line.At <= until) && (MarkOf(id) is not { } cleared || line.At > cleared)).TakeLast(tail ?? int.MaxValue))
             {
                 yield return line;
             }
@@ -139,6 +173,7 @@ public sealed partial class ContainerOutputs(
         hub.SubscribersAdded += Signal;
         hub.SubscribersRemoved += Signal;
         states.Changed += Signal;
+        projects.Changed += Signal;
         try
         {
             while (true)
@@ -156,6 +191,7 @@ public sealed partial class ContainerOutputs(
             hub.SubscribersAdded -= Signal;
             hub.SubscribersRemoved -= Signal;
             states.Changed -= Signal;
+            projects.Changed -= Signal;
             foreach (var following in _following.Values)
             {
                 await following.EndAsync();
@@ -163,13 +199,13 @@ public sealed partial class ContainerOutputs(
         }
     }
 
-    /// <summary>Follows every running container somebody looks at, and no other.</summary>
+    /// <summary>Follows every running container somebody looks at or the Log Center takes, and no other.</summary>
     private void Reconcile(CancellationToken stoppingToken)
     {
-        var watched = states.All.Where(container => container.State == "running" && hub.HasSubscribers(TopicOf(container.Id))).Select(container => container.Id).ToHashSet(StringComparer.Ordinal);
+        var watched = states.All.Where(container => container.State == "running" && IsWatched(container.Id)).Select(container => container.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var (id, following) in _following)
         {
-            if (!hub.HasSubscribers(TopicOf(id)))
+            if (!IsWatched(id))
             {
                 following.Stop();
             }
@@ -238,12 +274,61 @@ public sealed partial class ContainerOutputs(
                 while (await Task.WhenAny(next, close) == next && await next);
                 await close;
                 hub.Publish(TopicOf(id), new ContainerOutputAdded([.. batch], skipped));
+                Log(id, batch, skipped);
             }
         }
         finally
         {
             // The reader cannot be given back while it still reads; a cancelled token ends that at once.
             await ((Task)next).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private bool IsWatched(string id) => hub.HasSubscribers(TopicOf(id)) || LoggedProject(id) is not null;
+
+    /// <summary>The project of a container whose output goes into the Log Center, or null.</summary>
+    private ContainerProject? LoggedProject(string id) =>
+        states.Find(id)?.ProjectId is { } project && projects.Find(project) is { OutputToLogs: true } found ? found : null;
+
+    private void Log(string id, IReadOnlyCollection<ContainerLine> lines, int skipped)
+    {
+        if (LoggedProject(id) is not { } project || states.Find(id) is not { } container)
+        {
+            return;
+        }
+        // A stream that was opened again begins a little earlier than it ended.
+        var last = _logged.GetValueOrDefault(id);
+        var fresh = lines.Where(line => line.At > last).ToList();
+        if (fresh.Count == 0)
+        {
+            return;
+        }
+        _logged[id] = fresh[^1].At;
+        var source = LogSources.ProjectPrefix + project.Name;
+        var data = new Dictionary<string, string> { ["container"] = container.Name };
+        var left = skipped + Math.Max(fresh.Count - MaxLogged, 0);
+        if (left > 0)
+        {
+            logs.Enqueue(new PendingLogEntry(fresh[0].At, LogLevelName.Warn, source, string.Create(CultureInfo.InvariantCulture, $"{left} lines were left out because the container wrote too much at once"), Data: data));
+        }
+        foreach (var line in fresh.TakeLast(MaxLogged))
+        {
+            logs.Enqueue(new PendingLogEntry(line.At, line.Level, source, line.Text, Data: data));
+        }
+    }
+
+    /// <summary>From when on the output of a container is shown, or null for all of it.</summary>
+    private DateTimeOffset? MarkOf(string id)
+    {
+        lock (_marksLock)
+        {
+            if (_marks is null)
+            {
+                using var connection = connections.Open();
+                _marks = connection.Query<(string Id, string At)>("SELECT container_id, cleared_at FROM container_output_marks")
+                    .ToDictionary(row => row.Id, row => DateTimeOffset.Parse(row.At, CultureInfo.InvariantCulture), StringComparer.Ordinal);
+            }
+            return _marks.TryGetValue(id, out var cleared) ? cleared : null;
         }
     }
 
@@ -257,7 +342,7 @@ public sealed partial class ContainerOutputs(
     {
         try
         {
-            return await engine.OutputAsync(container.Id, null, until, tail, follow: false, cancellationToken);
+            return await engine.OutputAsync(container.Id, MarkOf(container.Id), until, tail, follow: false, cancellationToken);
         }
         catch (DockerEngineException exception)
         {

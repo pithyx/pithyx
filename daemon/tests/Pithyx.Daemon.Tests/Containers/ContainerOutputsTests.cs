@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using Dapper;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Options;
 using Pithyx.Daemon.Apps.Docker;
 using Pithyx.Daemon.Auth;
 using Pithyx.Daemon.Containers;
+using Pithyx.Daemon.Database;
 using Pithyx.Daemon.Errors;
 using Pithyx.Daemon.Logs;
 using Pithyx.Daemon.Realtime;
@@ -34,6 +36,9 @@ public sealed class ContainerOutputsTests : IAsyncLifetime
     private WebApplication? _engineHost;
     private DockerEngine? _engine;
     private ContainerOutputs? _outputs;
+    private SqliteConnectionFactory? _connections;
+    private ProjectRegistry? _projects;
+    private LogStore? _logs;
     private TopicHub? _hub;
     private bool _unreadable;
 
@@ -53,7 +58,11 @@ public sealed class ContainerOutputsTests : IAsyncLifetime
         await _engineHost.StartAsync(Token);
         _engine = new DockerEngine(options);
         _hub = new TopicHub(new TopicRegistry([ContainerOutputs.Definition]), TimeProvider.System, Options.Create(new JsonOptions()), NullLogger<TopicHub>.Instance);
-        _outputs = new ContainerOutputs(options, _engine, _states, _hub, TimeProvider.System, NullLogger<ContainerOutputs>.Instance);
+        _connections = new SqliteConnectionFactory(Path.Combine(_folder, "pithyx.db"));
+        await new MigrationRunner(_connections, TimeProvider.System, NullLogger<MigrationRunner>.Instance).RunAsync(Migration.Embedded(), Token);
+        _projects = new ProjectRegistry(_connections);
+        _logs = new LogStore(_folder);
+        _outputs = NewOutputs(options);
         _states.Set(true, [Container("running")]);
     }
 
@@ -65,6 +74,7 @@ public sealed class ContainerOutputsTests : IAsyncLifetime
             await _outputs.StopAsync(CancellationToken.None);
             _outputs.Dispose();
         }
+        _logs?.Dispose();
         _engine?.Dispose();
         if (_engineHost is not null)
         {
@@ -190,6 +200,55 @@ public sealed class ContainerOutputsTests : IAsyncLifetime
         Assert.False(ContainerOutputs.Definition.IsAllowed(new ClaimsPrincipal(new ClaimsIdentity("test")), ContainerOutputs.TopicOf("c1")));
     }
 
+    [Fact]
+    public async Task ClearedOutputStaysHiddenAlsoAfterARestartOfTheDaemon()
+    {
+        Fill(3);
+        await Outputs.ClearAsync("c1", Token);
+        _log.Add((DateTimeOffset.UtcNow.AddSeconds(1), "after"));
+
+        Assert.Equal(["after"], (await Outputs.PageAsync("c1", null, null, null, 10, Token)).Lines.Select(line => line.Text));
+        using var restarted = NewOutputs(new DockerOptions(Apply: true, SocketPath: Path.Combine(_folder, "docker.sock")));
+        Assert.Equal(["after"], (await restarted.PageAsync("c1", null, null, null, 10, Token)).Lines.Select(line => line.Text));
+    }
+
+    [Fact]
+    public async Task TheLogCenterTakesTheOutputOnlyOfProjectsThatWantIt()
+    {
+        await using (var connection = await _connections!.OpenAsync(Token))
+        {
+            await connection.ExecuteAsync("INSERT INTO container_projects (id, name, wanted, output_to_logs, created_at, updated_at) VALUES (1, 'media', 1, 0, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')");
+        }
+        await _projects!.ReloadAsync(Token);
+        await Outputs.StartAsync(Token);
+        Assert.False(await _follows.WaitAsync(TimeSpan.FromMilliseconds(300), Token));
+
+        await using (var connection = await _connections.OpenAsync(Token))
+        {
+            await connection.ExecuteAsync("UPDATE container_projects SET output_to_logs = 1");
+        }
+        await _projects.ReloadAsync(Token);
+        await FollowedAsync();
+        for (var line = 1; line <= 150; line++)
+        {
+            _live.Writer.TryWrite("ERROR line " + line.ToString(CultureInfo.InvariantCulture));
+        }
+
+        var entries = new List<PendingLogEntry>();
+        while (entries.Count == 0 || entries[^1].Message != "ERROR line 150")
+        {
+            entries.Add(await _logs!.Pending.ReadAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
+        }
+        Assert.All(entries, entry => Assert.Equal("project/media", entry.Source));
+        Assert.All(entries, entry => Assert.Equal("web-1", entry.Data!["container"]));
+        // What was too much at once is counted, never lost in silence.
+        var left = entries.Where(entry => entry.Level == LogLevelName.Warn).Sum(entry => int.Parse(entry.Message.Split(' ')[0], CultureInfo.InvariantCulture));
+        Assert.Equal(150, left + entries.Count(entry => entry.Level == LogLevelName.Error));
+    }
+
+    private ContainerOutputs NewOutputs(DockerOptions options) =>
+        new(options, _engine!, _states, _projects!, _connections!, _logs!, _hub!, TimeProvider.System, NullLogger<ContainerOutputs>.Instance);
+
     private static ContainerInfo Container(string state) =>
         new("c1", "web-1", "web:1", 1, "web", null, state, null, null, 0, _start, null, [], _start);
 
@@ -259,7 +318,8 @@ public sealed class ContainerOutputsTests : IAsyncLifetime
         }
         var tail = query["tail"].Count == 0 ? int.MaxValue : int.Parse(query["tail"]!, CultureInfo.InvariantCulture);
         var until = query["until"].Count == 0 ? DateTimeOffset.MaxValue : _start.AddTicks((long)((decimal.Parse(query["until"]!, CultureInfo.InvariantCulture) - _start.ToUnixTimeSeconds()) * TimeSpan.TicksPerSecond));
-        foreach (var (at, text) in _log.TakeLast(tail).Where(line => line.At <= until))
+        var since = query["since"].Count == 0 ? DateTimeOffset.MinValue : _start.AddTicks((long)((decimal.Parse(query["since"]!, CultureInfo.InvariantCulture) - _start.ToUnixTimeSeconds()) * TimeSpan.TicksPerSecond));
+        foreach (var (at, text) in _log.TakeLast(tail).Where(line => line.At >= since && line.At <= until))
         {
             await FrameAsync(context, at, text);
         }

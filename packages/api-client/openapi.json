@@ -10570,7 +10570,7 @@
         "tags": [
           "Containers"
         ],
-        "description": "Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way.",
+        "description": "Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way. outputMb is how much output a container keeps whose project says nothing about it.",
         "operationId": "SetContainerSettings",
         "requestBody": {
           "content": {
@@ -11155,6 +11155,38 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Problem details with a stable error code.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Containers"
+        ],
+        "description": "Administrators only. Hides everything a container wrote up to now, for every administrator. Docker drops the lines by itself when newer ones need the space; the Log Center keeps what it took.",
+        "operationId": "ClearContainerOutput",
+        "parameters": [
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "description": "Problem details with a stable error code.",
@@ -17849,6 +17881,12 @@
           "showSystem": {
             "type": "boolean",
             "description": "Whether the app also shows the containers the box runs by itself, those of the store apps."
+          },
+          "outputMb": {
+            "type": "integer",
+            "description": "How many megabytes of output a container keeps whose project says nothing about it (1 to 10240); a running project takes a change at its next start.",
+            "format": "int32",
+            "default": 50
           }
         }
       },
@@ -18044,6 +18082,19 @@
               "string"
             ],
             "description": "The code of the second factor, when it is on."
+          },
+          "outputMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many megabytes of output each container keeps (1 to 10240); null for the box's default. A service with a `logging` of its own keeps that.",
+            "format": "int32"
+          },
+          "outputToLogs": {
+            "type": "boolean",
+            "description": "Whether the Log Center takes the output as well, as source `project/&lt;name&gt;`.",
+            "default": false
           }
         }
       },
@@ -19121,6 +19172,7 @@
           "containers.icon.invalid",
           "containers.icon.not_found",
           "containers.image.pull_failed",
+          "containers.output.size_invalid",
           "containers.output.unreadable",
           "containers.project.build_unsupported",
           "containers.project.busy",
@@ -24116,7 +24168,9 @@
           "rights",
           "icon",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "outputMb",
+          "outputToLogs"
         ],
         "type": "object",
         "properties": {
@@ -24181,6 +24235,18 @@
             "type": "string",
             "description": "When its file or settings changed last.",
             "format": "date-time"
+          },
+          "outputMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many megabytes of output each container keeps; null for the box's default.",
+            "format": "int32"
+          },
+          "outputToLogs": {
+            "type": "boolean",
+            "description": "Whether the Log Center takes the output as well."
           }
         },
         "description": "A project in the list."
@@ -29302,6 +29368,17 @@
               "null",
               "string"
             ]
+          },
+          "outputMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "outputToLogs": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "The same as CreateProjectRequest for an existing project; a running one starts again with the change."

@@ -544,6 +544,12 @@
       "params": {},
       "expected": "This container is gone. A project that starts again may have new ones."
     },
+    "containers.container.not_running": {
+      "params": {
+        "name": "media-web-1"
+      },
+      "expected": "The container media-web-1 is not running."
+    },
     "containers.icon.invalid": {
       "params": {
         "maxKb": 512
@@ -2705,12 +2711,29 @@
       "params": {},
       "expected": "A mirror needs rsync over SSH on the target, but the target has no rsync or lets the box in for SFTP only. On another box, use a user who may sign in over SSH."
     },
+    "containers.output.size_invalid": {
+      "params": {
+        "min": 1,
+        "max": 10240
+      },
+      "expected": "Keep between 1 and 10240 MB of output per container."
+    },
     "containers.output.unreadable": {
       "params": {
         "name": "media-web-1",
         "reason": "configured logging driver does not support reading"
       },
       "expected": "Docker cannot give back the output of the container media-web-1: configured logging driver does not support reading"
+    },
+    "containers.terminal.invalid": {
+      "params": {},
+      "expected": "Write the user as a name or number, with a group after a colon if you like, and the shell as a single program such as /bin/sh."
+    },
+    "containers.terminal.too_many": {
+      "params": {
+        "max": 32
+      },
+      "expected": "32 terminals are open already. Close one first."
     }
   },
   "cases": [

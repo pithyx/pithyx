@@ -171,5 +171,6 @@ public sealed class ProjectIconTests : IAsyncLifetime
         await ExpectAsync(await _admin.PutAsJsonAsync("/api/containers/settings", new { showSystem = true }, Token), null);
         Assert.True(await ShownAsync());
         Assert.Equal("true", await _factory.ScalarAsync<string>("SELECT value FROM settings WHERE key = 'containers.show_system'"));
+        Assert.Equal("50", await _factory.ScalarAsync<string>("SELECT value FROM settings WHERE key = 'containers.output_mb'"));
     }
 }

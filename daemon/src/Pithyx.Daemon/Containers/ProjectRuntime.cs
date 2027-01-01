@@ -34,6 +34,7 @@ public sealed partial class ProjectRuntime(
     ComposeConfig compose,
     ProjectStorage storage,
     ContainerStates states,
+    ProjectRegistry projects,
     SqliteConnectionFactory connections,
     PoolInventory pools,
     SystemFiles files,
@@ -133,7 +134,7 @@ public sealed partial class ProjectRuntime(
         await ImagesAsync(config, progress, cancellationToken);
 
         var groups = await GroupsAsync(project, config, reading.Binds, cancellationToken);
-        var run = ProjectRewriter.Rewrite(config, reading.Binds, new ProjectHost(project.Id, project.Name, root, MountRootOf(project.Id), groups));
+        var run = ProjectRewriter.Rewrite(config, reading.Binds, new ProjectHost(project.Id, project.Name, root, MountRootOf(project.Id), groups, project.OutputMb ?? projects.OutputMb));
         await FoldersAsync(root, run, cancellationToken);
         // Secrets and configs are mounted as they are, so a link in them must not lead anywhere else either.
         foreach (var file in reading.Binds.Where(bind => bind is { Index: < 0, Place: MountPlace.Project or MountPlace.Share } && Path.Exists(bind.Source)))

@@ -126,7 +126,7 @@ public sealed class ProjectDockerTests
         var compose = new ComposeConfig(commands, options, new ComposeConfigOptions(Path.Combine(staging, "compose")));
         var mounts = Directory.CreateDirectory(Path.Combine(staging, "mounts")).FullName;
         var states = new ContainerStates();
-        var runtime = new ProjectRuntime(host, engine, options, new ProjectRuntimeOptions(mounts), commands, compose, storage, states, connections, pools, SystemFiles.Host, TimeProvider.System, NullLogger<ProjectRuntime>.Instance);
+        var runtime = new ProjectRuntime(host, engine, options, new ProjectRuntimeOptions(mounts), commands, compose, storage, states, new ProjectRegistry(connections), connections, pools, SystemFiles.Host, TimeProvider.System, NullLogger<ProjectRuntime>.Instance);
         using var watcher = new ContainerWatcher(options, host, engine, states, new ProjectRegistry(connections), TimeProvider.System, NullLogger<ContainerWatcher>.Instance);
         var project = new ContainerProject(Id, Name, true, false, [], new Dictionary<string, int>(), [ShareId], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
         string? imageId = null;

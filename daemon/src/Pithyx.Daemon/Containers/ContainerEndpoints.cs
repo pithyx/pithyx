@@ -55,11 +55,11 @@ public static class ContainerEndpoints
         containers.MapPut("/settings", async Task<NoContent> (ContainerSettings request, ProjectRegistry projects, CancellationToken cancellationToken) =>
             {
                 ArgumentNullException.ThrowIfNull(request);
-                await projects.SetShowSystemAsync(request.ShowSystem, cancellationToken);
+                await projects.SetSettingsAsync(request, cancellationToken);
                 return TypedResults.NoContent();
             })
             .WithName("SetContainerSettings")
-            .WithDescription("Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way.");
+            .WithDescription("Administrators only. Whether the app also shows the containers the box runs by itself (those of the store apps). They are in the list and the topic either way. outputMb is how much output a container keeps whose project says nothing about it.");
         containers.MapPost("/projects/check", async Task<Ok<ProjectCheck>> (ProjectCheckRequest request, ProjectService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.CheckAsync(request, cancellationToken)))
             .WithName("CheckContainerProject")
@@ -142,6 +142,13 @@ public static class ContainerEndpoints
                 TypedResults.Ok(await outputs.PageAsync(containerId, before, search, LogEndpoints.Levels(level), limit ?? 500, cancellationToken)))
             .WithName("GetContainerOutput")
             .WithDescription("Administrators only. What a container wrote, oldest first: the newest lines before the time before (or the newest of all) that match level (repeat for several: debug, info, warn, error) and search (text in the line). limit is 1 to 2000 (default 500); more says whether older lines match too. New lines arrive on the topic containers/output/<id>.");
+        containers.MapDelete("/{containerId}/output", async Task<NoContent> (string containerId, ContainerOutputs outputs, CancellationToken cancellationToken) =>
+            {
+                await outputs.ClearAsync(containerId, cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .WithName("ClearContainerOutput")
+            .WithDescription("Administrators only. Hides everything a container wrote up to now, for every administrator. Docker drops the lines by itself when newer ones need the space; the Log Center keeps what it took.");
         containers.MapGet("/{containerId}/output/file", (string containerId, ContainerStates states, ContainerOutputs outputs, TimeProvider time, HttpContext context) =>
             {
                 var container = states.Find(containerId) ?? throw ContainerOutputs.NotFound(containerId);

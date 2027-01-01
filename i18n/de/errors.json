@@ -238,6 +238,7 @@
       "pull_failed": "Das Image {image} ließ sich nicht herunterladen: {reason}"
     },
     "output": {
+      "size_invalid": "Behalte zwischen {min} und {max} MB Ausgabe je Container.",
       "unreadable": "Docker kann die Ausgabe des Containers {name} nicht zurückgeben: {reason}"
     },
     "project": {
